@@ -17,5 +17,5 @@ class ExtraNetworkHypernet(extra_networks.ExtraNetwork):
 
         hypernetwork.load_hypernetworks(names, multipliers)
 
-    def deactivate(p, self):
+    def deactivate(self, p):
         pass
