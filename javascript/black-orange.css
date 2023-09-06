@@ -158,7 +158,7 @@ svg.feather.feather-image, .feather .feather-image { display: none }
   --checkbox-border-color: var(--neutral-700);
   --checkbox-border-color-focus: var(--secondary-500);
   --checkbox-border-color-hover: var(--neutral-600);
-  --checkbox-border-color-selected: var(--secondary-600);
+  --checkbox-border-color-selected: var(--primary-600);
   --checkbox-border-width: var(--input-border-width);
   --checkbox-label-background-fill: None;
   --checkbox-label-background-fill-hover: None;
