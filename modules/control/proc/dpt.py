@@ -31,4 +31,5 @@ class DPTDetector:
             output = prediction.squeeze().cpu().numpy()
             formatted = (output * 255 / np.max(output)).astype("uint8")
             depth = Image.fromarray(formatted)
+            depth = depth.convert('RGB')
             return depth
