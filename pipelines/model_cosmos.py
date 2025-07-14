@@ -19,7 +19,7 @@ def load_transformer(repo_id, diffusers_load_config={}):
         shared.log.error('Load model: type=Cosmos format="gguf" unsupported')
         transformer = None
     elif fn is not None and 'safetensors' in fn.lower():
-        shared.log.debug(f'Load model: type=Cosmos transformer="{repo_id}" quant="{model_quant.get_quant(repo_id)}" args={load_args}')
+        shared.log.debug(f'Load model: type=Cosmos transformer="{fn}" quant="{model_quant.get_quant(repo_id)}" args={load_args}')
         transformer = diffusers.CosmosTransformer3DModel.from_single_file(fn, cache_dir=shared.opts.hfcache_dir, **load_args)
     else:
         shared.log.debug(f'Load model: type=Cosmos transformer="{repo_id}" quant="{model_quant.get_quant_type(quant_args)}" args={load_args}')
@@ -71,9 +71,13 @@ def load_cosmos_t2i(checkpoint_info, diffusers_load_config={}):
         **load_args,
     )
 
-    sd_hijack_te.init_hijack(pipe)
     del text_encoder
     del transformer
+
+    sd_hijack_te.init_hijack(pipe)
+    from modules.video_models import video_vae
+    pipe.vae.orig_decode = pipe.vae.decode
+    pipe.vae.decode = video_vae.hijack_vae_decode
 
     devices.torch_gc()
     return pipe
