@@ -1,84 +1,93 @@
+#!/usr/bin/env python
+from dataclasses import dataclass
 import os
 import sys
 import json
 import time
 import logging
-import bs4
 
 
+full_dct = False
+full_html = False
 debug = False
 logging.basicConfig(level = logging.INFO, format = '%(asctime)s %(levelname)s: %(message)s')
 log = logging.getLogger(__name__)
 
 
-class ModelImage(object):
+@dataclass
+class ModelImage():
     def __init__(self, dct: dict):
         if isinstance(dct, str):
             dct = json.loads(dct)
-        self.dct: dict = dct
         self.id: int = dct.get('id', 0)
         self.url: str = dct.get('url', '')
         self.width: int = dct.get('width', 0)
         self.height: int = dct.get('height', 0)
         self.type: str = dct.get('type', 'Unknown')
+        self.dct: dict = dct if full_dct else {}
 
     def __str__(self):
         return f'ModelImage(id={self.id} url="{self.url}" width={self.width} height={self.height} type="{self.type}")'
 
-class ModelFile(object):
+@dataclass
+class ModelFile():
     def __init__(self, dct: dict):
         if isinstance(dct, str):
             dct = json.loads(dct)
-        self.dct: dict = dct
         self.id: int = dct.get('id', 0)
         self.size: int = int(1024 * dct.get('sizeKB', 0))
         self.name: str = dct.get('name', 'Unknown')
         self.type: str = dct.get('type', 'Unknown')
         self.hashes: list[str] = dct.get('hashes', {}).values()
         self.url: str = dct.get('downloadUrl', '')
+        self.dct: dict = dct if full_dct else {}
 
     def __str__(self):
         return f'ModelFile(id={self.id} name="{self.name}" size={self.size} type="{self.type}" url="{self.url}")'
 
 
-class ModelVersion(object):
+@dataclass
+class ModelVersion():
     def __init__(self, dct: dict):
+        import bs4
         if isinstance(dct, str):
             dct = json.loads(dct)
-        self.dct = dct
-        self.id = dct.get('id', 0)
-        self.name = dct.get('name', 'Unknown')
-        self.base = dct.get('baseModel', 'Unknown')
-        self.mtime = dct.get('publishedAt', '')
-        self.downloads = dct.get('stats', {}).get('downloadCount', 0)
-        self.availability = dct.get('availability', 'Unknown')
-        self.html = dct.get('description', '') or ''
-        self.desc = bs4.BeautifulSoup(self.html, features="html.parser").get_text()
+        self.id: int = dct.get('id', 0)
+        self.name: str = dct.get('name', 'Unknown')
+        self.base: str = dct.get('baseModel', 'Unknown')
+        self.mtime: str = dct.get('publishedAt', '')
+        self.downloads: int = dct.get('stats', {}).get('downloadCount', 0)
+        self.availability: str = dct.get('availability', 'Unknown')
+        self.html: str = dct.get('description', '') or '' if full_html else ''
+        self.desc: str = bs4.BeautifulSoup(dct.get('description', '') or '', features="html.parser").get_text()
         self.files = [ModelFile(f) for f in dct.get('files', [])]
         self.images = [ModelImage(i) for i in dct.get('images', [])]
+        self.dct: dict = dct if full_dct else {}
 
     def __str__(self):
         return f'ModelVersion(id={self.id} name="{self.name}" base="{self.base}" mtime="{self.mtime}" downloads={self.downloads} availability={self.availability} desc="{self.desc[:30]}...")'
 
 
-class Model(object):
+@dataclass
+class Model():
     def __init__(self, dct: dict):
+        import bs4
         if isinstance(dct, str):
             dct = json.loads(dct)
-        self.id = dct.get('id', 0)
-        self.dct = dct
-        self.url = f'https://civitai.com/models/{self.id}'
-        self.type = dct.get('type', 'Unknown')
-        self.name = dct.get('name', 'Unknown')
-        self.html = dct.get('description', '')
-        self.desc = bs4.BeautifulSoup(self.html, features="html.parser").get_text()
-        self.tags = dct.get('tags', [])
-        self.nsfw = dct.get('nsfw', False)
-        self.level = dct.get('nsfwLevel', 0)
-        self.availability = dct.get('availability', 'Unknown')
-        self.downloads = dct.get('stats', {}).get('downloadCount', 0)
-        self.creator = dct.get('creator', {}).get('username', 'Unknown')
-        self.versions = [ModelVersion(v) for v in dct.get('modelVersions', [])]
+        self.id: int = dct.get('id', 0)
+        self.url: str = f'https://civitai.com/models/{self.id}'
+        self.type: str = dct.get('type', 'Unknown')
+        self.name: str = dct.get('name', 'Unknown')
+        self.html: str = dct.get('description', '') or '' if full_html else ''
+        self.desc: str = bs4.BeautifulSoup(dct.get('description', '') or '', features="html.parser").get_text()
+        self.tags: list[str] = dct.get('tags', [])
+        self.nsfw: bool = dct.get('nsfw', False)
+        self.level: str = dct.get('nsfwLevel', 0)
+        self.availability: str = dct.get('availability', 'Unknown')
+        self.downloads: int = dct.get('stats', {}).get('downloadCount', 0)
+        self.creator: str = dct.get('creator', {}).get('username', 'Unknown')
+        self.versions: list[ModelVersion] = [ModelVersion(v) for v in dct.get('modelVersions', [])]
+        self.dct: dict = dct if full_dct else {}
 
     def __str__(self):
         return f'Model(id={self.id} type={self.type} name="{self.name}" versions={len(self.versions)} nsfw={self.nsfw}/{self.level} downloads={self.downloads} author="{self.creator}" tags={self.tags} desc="{self.desc[:30]}...")'
@@ -153,6 +162,23 @@ def search_civitai(
     t1 = time.time()
     log.info(f'CivitAI result: code={result.status_code} exact={len(exact_models)} total={len(models)} time={t1-t0:.2f}')
     return exact_models if len(exact_models) > 0 else models
+
+
+def models_to_dct(all_models:list, model_id:int=None):
+    dct = []
+    for model in all_models:
+        if model_id is not None and model.id != model_id:
+            continue
+        model_dct = model.__dict__.copy()
+        versions_dct = []
+        for version in model.versions:
+            version_dct = version.__dict__.copy()
+            version_dct['files'] = [f.__dict__.copy() for f in version.files]
+            version_dct['images'] = [i.__dict__.copy() for i in version.images]
+            versions_dct.append(version_dct)
+        model_dct['versions'] = versions_dct
+        dct.append(model_dct)
+    return dct
 
 
 def print_models(models: list[Model]):
