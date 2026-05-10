@@ -654,8 +654,14 @@ class FlowUniPCMultistepScheduler(SchedulerMixin, ConfigMixin):
              model_output: torch.Tensor,
              timestep: Union[int, torch.Tensor],
              sample: torch.Tensor,
+             s_churn: float = 0.0,
+             s_tmin: float = 0.0,
+             s_tmax: float = float("inf"),
+             s_noise: float = 1.0,
+             noise_clip_std: float = 0.0,
              return_dict: bool = True,
-             generator=None) -> Union[SchedulerOutput, Tuple]:
+             generator=None,
+             **kwargs) -> Union[SchedulerOutput, Tuple]:
         """
         Predict the sample from the previous timestep by reversing the SDE. This function propagates the sample with
         the multistep UniPC.
