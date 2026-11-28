@@ -112,7 +112,8 @@ def create_settings(cmd_opts):
 
     # --- Model Options ---
     options_templates.update(options_section(('model_options', "Model Options"), {
-        "model_modular_sep": OptionInfo("<h2>Modular Pipelines</h2>", "", gr.HTML),
+        "model_moss_sep": OptionInfo("<h2>MOSS-Image</h2>", "", gr.HTML),
+        "model_moss_ref": OptionInfo(False, "MOSS-Image use reference image"),
         "model_google_sep": OptionInfo("<h2>Google GenAI</h2>", "", gr.HTML),
         "google_use_vertexai": OptionInfo(False, "Google cloud use VertexAI endpoints"),
         "google_api_key": OptionInfo("", "Google cloud API key", gr.Textbox, secret=True, env_var='GOOGLE_API_KEY'),
@@ -131,7 +132,7 @@ def create_settings(cmd_opts):
         "model_wan_boundary": OptionInfo(-1, "Stage boundary ratio", gr.Slider, {"minimum": -1, "maximum": 1.0, "step": 0.05 }),
         "model_chrono_sep": OptionInfo("<h2>ChronoEdit</h2>", "", gr.HTML),
         "model_chrono_temporal_steps": OptionInfo(0, "Temporal steps", gr.Slider, {"minimum": 0, "maximum": 50, "step": 1 }),
-        "model_qwen_layer_sep": OptionInfo("<h2>Qwen layered</h2>", "", gr.HTML),
+        "model_qwen_layer_sep": OptionInfo("<h2>Qwen-Layered</h2>", "", gr.HTML),
         "model_qwen_layers": OptionInfo(2, "Qwen layered number of layers", gr.Slider, {"minimum": 2, "maximum": 9, "step": 1 }),
         "model_ernie_sep": OptionInfo("<h2>ERNIE-Image</h2>", "", gr.HTML),
         "model_ernie_enable_pe": OptionInfo(False, "Enable prompt-enhance"),
