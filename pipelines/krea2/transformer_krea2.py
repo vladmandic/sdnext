@@ -322,6 +322,7 @@ class Krea2Transformer2DModel(ModelMixin, ConfigMixin, PeftAdapterMixin, FromOri
         position_ids: torch.Tensor,
         attention_mask: torch.Tensor | None,
         return_dict: bool = True,
+        reference_seq_len: int = 0,
     ):
         r"""
         Args:
@@ -343,6 +344,19 @@ class Krea2Transformer2DModel(ModelMixin, ConfigMixin, PeftAdapterMixin, FromOri
         context = self.txtmlp(context)
 
         txtlen, imglen = context.shape[1], img.shape[1]
+        if reference_seq_len:
+            if reference_seq_len < 0 or reference_seq_len > imglen:
+                raise ValueError(f"Invalid reference_seq_len={reference_seq_len} for image sequence length {imglen}.")
+            zero_t = self.tmlp(time_embed(torch.zeros_like(timestep), self.tdim, device=img.device, dtype=img.dtype))
+            zero_tvec = self.tproj(zero_t)
+            target_len = imglen - reference_seq_len
+            tvec = torch.cat(
+                [
+                    tvec.expand(img.shape[0], txtlen + target_len, -1),
+                    zero_tvec.expand(img.shape[0], reference_seq_len, -1),
+                ],
+                dim=1,
+            )
         combined = torch.cat((context, img), dim=1)
 
         if attention_mask is not None:
@@ -352,6 +366,8 @@ class Krea2Transformer2DModel(ModelMixin, ConfigMixin, PeftAdapterMixin, FromOri
                 combined = F.pad(combined, (0, 0, 0, padlen))
                 attention_mask = F.pad(attention_mask, (0, padlen), value=False)
                 position_ids = F.pad(position_ids, (0, 0, 0, padlen))
+                if tvec.shape[1] > 1:
+                    tvec = F.pad(tvec, (0, 0, 0, padlen))
 
             mask = segment_mask(attention_mask)
         else:

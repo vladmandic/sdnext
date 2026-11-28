@@ -112,8 +112,11 @@ def create_settings(cmd_opts):
 
     # --- Model Options ---
     options_templates.update(options_section(('model_options', "Model Options"), {
+        "model_krea2_sep": OptionInfo("<h2>Krea 2</h2>", "", gr.HTML),
+        "model_krea2_ref": OptionInfo("disabled", "Krea 2 reference mode", gr.Radio, {"choices": ['disabled', 'vision-only', 'append', 'prepend'] }),
+        "model_krea2_dense": OptionInfo(False, "Use dense masking"),
         "model_moss_sep": OptionInfo("<h2>MOSS-Image</h2>", "", gr.HTML),
-        "model_moss_ref": OptionInfo(False, "MOSS-Image use reference image"),
+        "model_moss_ref": OptionInfo("disabled", "MOSS-Image reference mode", gr.Radio, {"choices": ['disabled', 'vision-only', 'append', 'prepend'] }),
         "model_google_sep": OptionInfo("<h2>Google GenAI</h2>", "", gr.HTML),
         "google_use_vertexai": OptionInfo(False, "Google cloud use VertexAI endpoints"),
         "google_api_key": OptionInfo("", "Google cloud API key", gr.Textbox, secret=True, env_var='GOOGLE_API_KEY'),
@@ -121,8 +124,6 @@ def create_settings(cmd_opts):
         "google_location_id": OptionInfo("", "Google Cloud location ID", gr.Textbox),
         "model_xai_sep": OptionInfo("<h2>XAI Grok</h2>", "", gr.HTML),
         "xai_api_key": OptionInfo("", "XAI Grok API key", gr.Textbox, secret=True, env_var='XAI_API_KEY'),
-        "model_krea2_sep": OptionInfo("<h2>Krea 2</h2>", "", gr.HTML),
-        "model_krea2_dense": OptionInfo(False, "Use dense masking"),
         "model_sd3_sep": OptionInfo("<h2>Stable Diffusion 3.x</h2>", "", gr.HTML),
         "model_sd3_disable_te5": OptionInfo(False, "Disable T5 text encoder"),
         "model_h1_sep": OptionInfo("<h2>HiDream</h2>", "", gr.HTML),

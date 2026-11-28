@@ -102,7 +102,7 @@ def readfile(filename: str | os.PathLike[str], silent: bool = False, error: bool
     return data
 
 
-def writefile(obj: dict | list, filename: str | os.PathLike[str], mode="w", silent=False, atomic=True):
+def writefile(obj: dict | list, filename: str | os.PathLike[str], mode="w", silent=False, atomic=True, sort=False):
     """Write obj as JSON through a temp file and replace; writes to the same path from this process run one at a time, in call order."""
     import copy
     import tempfile
@@ -121,12 +121,12 @@ def writefile(obj: dict | list, filename: str | os.PathLike[str], mode="w", sile
             data = copy.deepcopy(snapshot)
             for k, v in list(data.items()) if isinstance(data, dict) else []: # validate each key-by-key to avoid global exceptions
                 try:
-                    _tmp = json.dumps(v, indent=2, default=default, allow_nan=False, ensure_ascii=False)
+                    _tmp = json.dumps(v, indent=2, default=default, allow_nan=False, ensure_ascii=False, skipkeys=False, check_circular=True)
                 except Exception as err:
                     if not silent:
                         log.error(f'Save: file="{filename}" key="{k}" value="{v}" {err}')
                     del data[k]
-            output = json.dumps(data, indent=2, default=default)
+            output = json.dumps(data, indent=2, default=default, sort_keys=sort)
         except Exception as err:
             log.error(f'Save failed: file="{filename}" {err}')
             return

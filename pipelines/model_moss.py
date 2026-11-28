@@ -12,8 +12,9 @@ def load_moss_image(checkpoint_info, diffusers_load_config=None):
     repo_id = sd_models.path_to_repo(checkpoint_info)
     sd_models.hf_auth_check(checkpoint_info)
     load_args, _ = model_quant.get_dit_args(diffusers_load_config, allow_quant=False)
-    use_reference = shared.opts.model_moss_ref
-    log.debug(f'Load model: type=MOSSImage repo="{repo_id}" config={diffusers_load_config} offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype} args={load_args} ref={use_reference}')
+    reference_mode = shared.opts.model_moss_ref
+    use_reference = reference_mode != 'disabled'
+    log.debug(f'Load model: type=MOSSImage repo="{repo_id}" config={diffusers_load_config} offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype} args={load_args} ref={reference_mode}')
 
     from pipelines.moss.moss_image import MOSSImagePipeline, MOSSImageTransformer, MOSSImageFlowMatchScheduler
     from pipelines.moss.moss_transformer_2d import MOSSImageTransformer2DModel
@@ -114,6 +115,7 @@ def load_moss_image(checkpoint_info, diffusers_load_config=None):
     if use_reference:
         pipe.sdnext_task_type = sd_models.DiffusersTaskType.TEXT_2_IMAGE
         pipe.max_condition_images = 1
+        pipe.task_args = {'reference_mode': reference_mode}
 
     pipe.register_to_config(_name_or_path=repo_id)
     generic.load_vae_override(pipe, diffusers_load_config)

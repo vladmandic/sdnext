@@ -1,24 +1,67 @@
 """MOSS-Image reference-only generation using the Qwen3.5 vision tower."""
 
+import math
+
 import numpy as np
 import torch
-from diffusers.image_processor import PipelineImageInput
+from diffusers.image_processor import PipelineImageInput, VaeImageProcessor
+from PIL import Image
 from transformers import Qwen3_5Config, Qwen3_5Model
 
-from pipelines.moss.moss_image import MOSSImagePipeline
+from pipelines.moss.moss_image import MOSSImagePipeline, vae_precision
 
 
 REFERENCE_MAX_PIXELS = 1024 * 1024
 
 
-def _image_list(images: PipelineImageInput) -> list:
+REFERENCE_MODES = ('vision-only', 'append', 'prepend')
+REFERENCE_LATENTS_MAX_PIXELS = 1024 * 1024
+
+
+def _image_list(images: PipelineImageInput | None) -> list:
+    if images is None:
+        return []
     if isinstance(images, (list, tuple)):
-        return list(images)
+        return [image for image in images if image is not None]
     if torch.is_tensor(images) and images.ndim == 4:
         return list(images)
     if isinstance(images, np.ndarray) and images.ndim == 4:
         return list(images)
     return [images]
+
+
+def _to_rgb(image) -> Image.Image:
+    if not isinstance(image, Image.Image):
+        if torch.is_tensor(image):
+            image = image.detach().cpu().numpy()
+            if image.ndim == 3 and image.shape[0] in (1, 3, 4):
+                image = np.moveaxis(image, 0, -1)
+        image = np.asarray(image)
+        if image.dtype != np.uint8:
+            if np.issubdtype(image.dtype, np.floating) and image.size and image.max() <= 1:
+                image = image * 255
+            image = np.clip(image, 0, 255).astype(np.uint8)
+        image = Image.fromarray(image)
+    return image.convert('RGB')
+
+
+def _cap_area(image, max_pixels: int) -> Image.Image:
+    image = _to_rgb(image)
+    pixels = image.width * image.height
+    if pixels > max_pixels:
+        scale = math.sqrt(max_pixels / pixels)
+        image = image.resize((max(1, round(image.width * scale)), max(1, round(image.height * scale))))
+    return image
+
+
+def _reference_groups(reference_count: int, prompt_count: int, image_per_prompt: bool) -> list[list[int]]:
+    if image_per_prompt and reference_count > 1 and prompt_count > 1:
+        if reference_count != prompt_count:
+            raise ValueError('Provide one reference image or one image per prompt.')
+        return [[index] for index in range(reference_count)]
+    if image_per_prompt and reference_count == 1:
+        return [[0] for _ in range(prompt_count)]
+    return [list(range(reference_count)) for _ in range(prompt_count)]
 
 
 class MossRefPipeline(MOSSImagePipeline):
@@ -51,14 +94,7 @@ class MossRefPipeline(MOSSImagePipeline):
         references = _image_list(reference_images)
         if not references:
             raise ValueError("reference_images must contain at least one image.")
-        if image_per_prompt and len(references) > 1 and len(prompts) > 1:
-            if len(references) != len(prompts):
-                raise ValueError("Provide one reference image or one image per prompt.")
-            reference_groups = [[image] for image in references]
-        elif image_per_prompt and len(references) == 1:
-            reference_groups = [references] * len(prompts)
-        else:
-            reference_groups = [references] * len(prompts)
+        reference_groups = _reference_groups(len(references), len(prompts), image_per_prompt)
 
         device = self._execution_device
         pixels = self.vision_processor(
@@ -100,11 +136,7 @@ class MossRefPipeline(MOSSImagePipeline):
 
         rows = []
         for prompt_index, value in enumerate(prompts):
-            group = reference_groups[prompt_index]
-            if len(group) == len(references):
-                group_indices = list(range(len(references)))
-            else:
-                group_indices = [prompt_index]
+            group_indices = reference_groups[prompt_index]
             pictures = "".join(
                 f"Picture {index + 1}: <|vision_start|>"
                 f"{'<|image_pad|>' * image_token_counts[index]}<|vision_end|>"
@@ -164,7 +196,40 @@ class MossRefPipeline(MOSSImagePipeline):
         return embeds, mask
 
     @torch.no_grad()
-    def __call__(
+    def _encode_reference_latents(self, references: list, groups: list[list[int]]) -> list[list[torch.Tensor]]:
+        if self.vae is None:
+            raise ValueError('A VAE is required for append and prepend reference modes.')
+        from pipelines.moss.moss_image_i2i import _pack_latents
+
+        processor = VaeImageProcessor(vae_scale_factor=self.vae_scale_factor)
+        device = self._execution_device
+        encoded = []
+        for reference in references:
+            image = _cap_area(reference, REFERENCE_LATENTS_MAX_PIXELS)
+            height = max(16, int(round(image.height / 16)) * 16)
+            width = max(16, int(round(image.width / 16)) * 16)
+            pixels = processor.preprocess(image, height=height, width=width).to(device=device)
+            with vae_precision(self.vae):
+                pixels = pixels.to(dtype=self.vae.dtype)
+                latents = self.vae.encode(pixels).latent_dist.mode()
+            packed = _pack_latents(latents)
+            batch_norm = self.vae.bn
+            mean = batch_norm.running_mean.view(1, -1, 1, 1).to(device=device, dtype=torch.float32)
+            std = torch.sqrt(
+                batch_norm.running_var.view(1, -1, 1, 1).to(device=device, dtype=torch.float32)
+                + self.vae.config.batch_norm_eps
+            )
+            normalized = ((packed.float() - mean) / std).to(dtype=self.transformer.dtype)
+            latent_channels = getattr(self.transformer.config, 'latent_channels', None)
+            if latent_channels is None:
+                latent_channels = self.transformer.config.in_channels
+            if normalized.shape[1] != latent_channels:
+                raise ValueError(f'Expected {latent_channels} packed latent channels, got {normalized.shape[1]}.')
+            encoded.append(normalized)
+        return [[encoded[index] for index in group] for group in groups]
+
+    @torch.no_grad()
+    def __call__(  # pylint: disable=arguments-differ
         self,
         prompt=None,
         *,
@@ -193,9 +258,12 @@ class MossRefPipeline(MOSSImagePipeline):
         slg_stop: float = 1.0,
         callback_on_step_end=None,
         callback_on_step_end_tensor_inputs: list[str] | None = None,
+        reference_mode: str = 'vision-only',
     ):
         if image is not None and reference_images is not None:
             raise ValueError("Provide image or reference_images, not both.")
+        if reference_mode not in REFERENCE_MODES:
+            raise ValueError(f"Unknown MOSS reference mode: {reference_mode!r}.")
         references = reference_images if reference_images is not None else image
         call_args = {
             "height": height,
@@ -220,11 +288,18 @@ class MossRefPipeline(MOSSImagePipeline):
             "slg_stop": slg_stop,
             "callback_on_step_end": callback_on_step_end,
             "callback_on_step_end_tensor_inputs": callback_on_step_end_tensor_inputs,
+            "reference_mode": reference_mode,
         }
         if references is None:
+            if reference_mode != 'vision-only':
+                raise ValueError(f"MOSS reference mode {reference_mode!r} requires an image.")
             return super().__call__(prompt, **call_args)
         if prompt is None or prompt_embeds is not None or prompt_attention_mask is not None:
             raise ValueError("Reference generation requires prompt text without precomputed prompt embeddings.")
+        prompts = [prompt] if isinstance(prompt, str) else list(prompt or [])
+        if not prompts or not all(isinstance(value, str) for value in prompts):
+            raise ValueError("prompt must be a string or a nonempty list of strings.")
+        reference_groups = _reference_groups(len(_image_list(references)), len(prompts), image is not None)
         call_args["prompt_embeds"], call_args["prompt_attention_mask"] = self.encode_prompt(
             prompt,
             max_sequence_length,
@@ -232,4 +307,19 @@ class MossRefPipeline(MOSSImagePipeline):
             reference_max_pixels=reference_max_pixels,
             image_per_prompt=image is not None,
         )
+        if guidance_scale > 1.0:
+            if isinstance(negative_prompt, list):
+                if len(negative_prompt) != len(prompts):
+                    raise ValueError("negative_prompt must have the same batch size as prompt.")
+                negatives = negative_prompt
+            else:
+                negatives = [negative_prompt or ""] * len(prompts)
+            call_args["negative_prompt_embeds"], call_args["negative_prompt_attention_mask"] = (
+                MOSSImagePipeline.encode_prompt(self, negatives, max_sequence_length)
+            )
+        if reference_mode in ('append', 'prepend'):
+            call_args['reference_latents'] = self._encode_reference_latents(
+                _image_list(references),
+                reference_groups,
+            )
         return super().__call__(None, **call_args)
