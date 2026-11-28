@@ -14,6 +14,7 @@ from diffusers.models.modeling_utils import ModelMixin
 from diffusers.models.modeling_outputs import Transformer2DModelOutput
 from diffusers.pipelines.pipeline_utils import ImagePipelineOutput
 from diffusers.utils.torch_utils import randn_tensor
+from transformers import Qwen2VLImageProcessor, Qwen3_5VisionModel
 
 
 @contextmanager
@@ -237,12 +238,29 @@ class MOSSImageFlowMatchScheduler(FlowMatchEulerDiscreteScheduler):
 
 class MOSSImagePipeline(DiffusionPipeline):
     model_cpu_offload_seq = 'text_encoder->transformer->vae'
-    _optional_components = ['text_encoder', 'tokenizer', 'vae']
+    _optional_components = ['text_encoder', 'tokenizer', 'vae', 'vision_encoder', 'vision_processor']
     _callback_tensor_inputs = ['latents', 'noise_pred']
 
-    def __init__(self, transformer: MOSSImageTransformer, scheduler: FlowMatchEulerDiscreteScheduler, text_encoder=None, tokenizer=None, vae=None):
+    def __init__(
+        self,
+        transformer: MOSSImageTransformer,
+        scheduler: FlowMatchEulerDiscreteScheduler,
+        text_encoder=None,
+        tokenizer=None,
+        vae=None,
+        vision_encoder: Qwen3_5VisionModel | None = None,
+        vision_processor: Qwen2VLImageProcessor | None = None,
+    ):
         super().__init__()
-        self.register_modules(transformer=transformer, scheduler=scheduler, text_encoder=text_encoder, tokenizer=tokenizer, vae=vae)
+        self.register_modules(
+            transformer=transformer,
+            scheduler=scheduler,
+            text_encoder=text_encoder,
+            tokenizer=tokenizer,
+            vae=vae,
+            vision_encoder=vision_encoder,
+            vision_processor=vision_processor,
+        )
         self.vae_scale_factor = 8
         self.patch_size = 2 # latents pack 2x2 vae patches into 128 channels
         self.image_processor = VaeImageProcessor(vae_scale_factor=self.vae_scale_factor * self.patch_size)
