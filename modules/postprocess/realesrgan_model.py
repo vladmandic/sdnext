@@ -8,29 +8,23 @@ from modules import devices
 
 class UpscalerRealESRGAN(Upscaler):
     def __init__(self, dirname):
-        from installer import install
+        from modules.postprocess.esrgan_model_arch import RRDBNet
         from modules.postprocess.realesrgan_model_arch import SRVGGNetCompact
-        install('addict')
-        install('yapf')
-        install('--no-build-isolation git+https://github.com/Disty0/BasicSR@23c1fb6f5c559ef5ce7ad657f2fa56e41b121754', 'basicsr', ignore=True, quiet=True)
-        try:
-            from basicsr.archs.rrdbnet_arch import RRDBNet
-        except Exception:
-            log.warning("Upscaler: BasicSR not installed")
-            RRDBNet = None
         self.name = "RealESRGAN"
         self.user_path = dirname
         super().__init__()
         self.scalers = self.find_scalers()
         self.models = {}
         for scaler in self.scalers:
-            if scaler.name == 'RealESRGAN 2x+' and RRDBNet is not None:
-                scaler.model = lambda: RRDBNet(num_in_ch=3, num_out_ch=3, num_feat=64, num_block=23, num_grow_ch=32, scale=2)
+            if scaler.name == 'RealESRGAN 2x+':
+                scaler.model = lambda: RRDBNet(in_nc=12, out_nc=3, nf=64, nb=23, gc=32, upscale=4)
                 scaler.scale = 2
-            elif scaler.name == 'RealESRGAN 4x+' and RRDBNet is not None:
-                scaler.model = lambda: RRDBNet(num_in_ch=3, num_out_ch=3, num_feat=64, num_block=23, num_grow_ch=32, scale=4)
-            elif scaler.name == 'RealESRGAN 4x+ Anime6B' and RRDBNet is not None:
-                scaler.model=lambda: RRDBNet(num_in_ch=3, num_out_ch=3, num_feat=64, num_block=6, num_grow_ch=32, scale=4)
+            elif scaler.name == 'RealESRGAN 4x+':
+                scaler.model = lambda: RRDBNet(in_nc=3, out_nc=3, nf=64, nb=23, gc=32, upscale=4)
+                scaler.scale = 4
+            elif scaler.name == 'RealESRGAN 4x+ Anime6B':
+                scaler.model = lambda: RRDBNet(in_nc=3, out_nc=3, nf=64, nb=6, gc=32, upscale=4)
+                scaler.scale = 4
             elif scaler.name == 'RealESRGAN 4x General V3' and SRVGGNetCompact is not None:
                 scaler.model = lambda: SRVGGNetCompact(num_in_ch=3, num_out_ch=3, num_feat=64, num_conv=32, upscale=4, act_type='prelu')
             elif scaler.name == 'RealESRGAN 4x General WDN V3' and SRVGGNetCompact is not None:
