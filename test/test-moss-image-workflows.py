@@ -5,8 +5,11 @@ from types import SimpleNamespace
 import torch
 from PIL import Image
 
-from pipelines.moss.moss_image import MOSSImageFlowMatchScheduler, MOSSImagePipeline
+import pipelines.moss.moss_image_ref as moss_image_ref
+from pipelines.moss.moss_image import MOSSImageFlowMatchScheduler, MOSSImagePipeline, MOSSImageTransformer
 from pipelines.moss.moss_image_i2i import _encode_image, _pack_latents, _prepare_mask, _prepare_schedule
+from pipelines.moss.moss_image_ref import MossRefPipeline, REFERENCE_MAX_PIXELS
+from pipelines.moss.moss_image_inpaint import MOSSImageInpaintPipeline
 from pipelines.moss.moss_transformer_2d import MOSSImageTransformer2DModel
 
 
@@ -113,3 +116,148 @@ def test_inpaint_mask_matches_packed_latent_grid():
     prepared = _prepare_mask(pipe, mask, 1024, 1024, torch.device("cpu"))
 
     assert prepared.shape == (1, 1, 64, 64)
+
+
+def test_reference_pipeline_passes_image_as_condition_without_img2img_latents(monkeypatch):
+    image = Image.new("RGB", (32, 32))
+    encoded = (torch.zeros(1, 2, 4), torch.ones(1, 2, dtype=torch.bool))
+    recorded = {}
+
+    pipe = object.__new__(MossRefPipeline)
+    pipe.encode_prompt = lambda prompt, max_sequence_length, **kwargs: recorded.update(
+        prompt=prompt,
+        max_sequence_length=max_sequence_length,
+        **kwargs,
+    ) or encoded
+
+    def fake_call(self, prompt=None, **kwargs):
+        return prompt, kwargs
+
+    monkeypatch.setattr(MOSSImagePipeline, "__call__", fake_call)
+
+    prompt, kwargs = MossRefPipeline.__call__(pipe, "edit prompt", image=image)
+
+    assert prompt is None
+    assert recorded["reference_images"] is image
+    assert recorded["image_per_prompt"] is True
+    assert recorded["reference_max_pixels"] == REFERENCE_MAX_PIXELS
+    assert kwargs["latents"] is None
+    assert kwargs["prompt_embeds"] is encoded[0]
+    assert "image" not in kwargs
+
+
+def test_reference_pipeline_without_image_keeps_text_to_image_call(monkeypatch):
+    recorded = {}
+    pipe = object.__new__(MossRefPipeline)
+
+    def fake_call(self, prompt=None, **kwargs):
+        recorded.update(prompt=prompt, kwargs=kwargs)
+        return "t2i"
+
+    monkeypatch.setattr(MOSSImagePipeline, "__call__", fake_call)
+
+    assert MossRefPipeline.__call__(pipe, "plain prompt") == "t2i"
+    assert recorded["prompt"] == "plain prompt"
+    assert recorded["kwargs"]["latents"] is None
+
+
+def test_reference_prompt_inserts_vision_embeddings(monkeypatch):
+    class FakeTokenizer:
+        token_ids = {"<|image_pad|>": 3, "<|vision_start|>": 4, "<|vision_end|>": 5}
+
+        def convert_tokens_to_ids(self, token):
+            return self.token_ids[token]
+
+        def apply_chat_template(self, *args, **kwargs):
+            return "formatted prompt"
+
+        def __call__(self, prompt, return_tensors):
+            return SimpleNamespace(input_ids=torch.tensor([[1, 4, 3, 5, 2]]))
+
+    class FakeVisionEncoder:
+        dtype = torch.float32
+        config = SimpleNamespace(to_dict=lambda: {})
+
+        def __call__(self, pixel_values, grid_thw, return_dict):
+            return SimpleNamespace(pooler_output=torch.full((1, 4), 7.0))
+
+    class FakeVisionProcessor:
+        merge_size = 1
+
+        def __call__(self, images, return_tensors, size):
+            assert size["longest_edge"] == REFERENCE_MAX_PIXELS
+            return {
+                "pixel_values": torch.zeros(1, 3, 28, 28),
+                "image_grid_thw": torch.tensor([[1, 1, 1]]),
+            }
+
+    class FakeTextEncoder:
+        config = SimpleNamespace(to_dict=lambda: {})
+
+        def __init__(self):
+            self.embedding = torch.nn.Embedding(8, 4)
+
+        def get_input_embeddings(self):
+            return self.embedding
+
+        def __call__(self, inputs_embeds, **kwargs):
+            return SimpleNamespace(last_hidden_state=inputs_embeds)
+
+    class FakeQwen3_5Model:
+        def __init__(self, config):
+            pass
+
+        def get_rope_index(self, input_ids, **kwargs):
+            positions = torch.arange(input_ids.shape[1]).view(1, 1, -1).expand(3, 1, -1)
+            return positions, None
+
+    monkeypatch.setattr(moss_image_ref, "Qwen3_5Model", FakeQwen3_5Model)
+    pipe = SimpleNamespace(
+        _execution_device=torch.device("cpu"),
+        text_encoder=FakeTextEncoder(),
+        tokenizer=FakeTokenizer(),
+        vision_encoder=FakeVisionEncoder(),
+        vision_processor=FakeVisionProcessor(),
+    )
+
+    embeds, mask = MossRefPipeline.encode_prompt(
+        pipe,
+        "a prompt",
+        reference_images=Image.new("RGB", (32, 32)),
+    )
+
+    torch.testing.assert_close(embeds[0, 2], torch.full((4,), 7.0))
+    assert mask.tolist() == [[True, True, True, True, True]]
+
+
+def test_inpaint_task_switch_preserves_reference_components():
+    class FakeVisionEncoder(torch.nn.Linear):
+        @property
+        def dtype(self):
+            return self.weight.dtype
+
+    class FakeVisionProcessor:
+        pass
+
+    transformer = MOSSImageTransformer(
+        dim=16,
+        ffn_dim=32,
+        num_heads=2,
+        num_layers=1,
+        text_dim=8,
+        freq_dim=8,
+        latent_channels=4,
+    )
+    vision_encoder = FakeVisionEncoder(4, 4)
+    vision_processor = FakeVisionProcessor()
+    pipe = MossRefPipeline(
+        transformer=transformer,
+        scheduler=MOSSImageFlowMatchScheduler(),
+        vision_encoder=vision_encoder,
+        vision_processor=vision_processor,
+    )
+
+    inpaint_pipe = MOSSImageInpaintPipeline.from_pipe(pipe)
+
+    assert inpaint_pipe.vision_encoder is vision_encoder
+    assert inpaint_pipe.vision_processor is vision_processor

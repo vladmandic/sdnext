@@ -12,7 +12,8 @@ def load_moss_image(checkpoint_info, diffusers_load_config=None):
     repo_id = sd_models.path_to_repo(checkpoint_info)
     sd_models.hf_auth_check(checkpoint_info)
     load_args, _ = model_quant.get_dit_args(diffusers_load_config, allow_quant=False)
-    log.debug(f'Load model: type=MOSSImage repo="{repo_id}" config={diffusers_load_config} offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype} args={load_args}')
+    use_reference = shared.opts.model_moss_ref
+    log.debug(f'Load model: type=MOSSImage repo="{repo_id}" config={diffusers_load_config} offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype} args={load_args} ref={use_reference}')
 
     from pipelines.moss.moss_image import MOSSImagePipeline, MOSSImageTransformer, MOSSImageFlowMatchScheduler
     from pipelines.moss.moss_transformer_2d import MOSSImageTransformer2DModel
@@ -20,8 +21,13 @@ def load_moss_image(checkpoint_info, diffusers_load_config=None):
     from pipelines.moss.moss_image_inpaint import MOSSImageInpaintPipeline
     generic.set_pipeline('MOSSImage', MOSSImagePipeline)
     auto_pipeline = diffusers.pipelines.auto_pipeline
-    auto_pipeline.AUTO_TEXT2IMAGE_PIPELINES_MAPPING['mossimage'] = MOSSImagePipeline
-    auto_pipeline.AUTO_IMAGE2IMAGE_PIPELINES_MAPPING['mossimage'] = MOSSImageToImagePipeline
+    if use_reference:
+        from pipelines.moss.moss_image_ref import MossRefPipeline
+        auto_pipeline.AUTO_TEXT2IMAGE_PIPELINES_MAPPING['mossimage'] = MossRefPipeline
+        auto_pipeline.AUTO_IMAGE2IMAGE_PIPELINES_MAPPING['mossimage'] = MossRefPipeline
+    else:
+        auto_pipeline.AUTO_TEXT2IMAGE_PIPELINES_MAPPING['mossimage'] = MOSSImagePipeline
+        auto_pipeline.AUTO_IMAGE2IMAGE_PIPELINES_MAPPING['mossimage'] = MOSSImageToImagePipeline
     auto_pipeline.AUTO_INPAINT_PIPELINES_MAPPING['mossimage'] = MOSSImageInpaintPipeline
 
     if repo_id is None or repo_id.lower() == 'none':
@@ -57,17 +63,64 @@ def load_moss_image(checkpoint_info, diffusers_load_config=None):
         load_config=diffusers_load_config,
     )
 
-    pipe = MOSSImagePipeline(
+    pipeline_cls = MOSSImagePipeline
+    ref_components = {}
+
+    if use_reference:
+        from pipelines.moss.moss_image_ref import MossRefPipeline
+        vision_repo_id = 'OzzyGT/MOSS_Image_SFT_diffusers'
+        vision_load_args, vision_quant_args = model_quant.get_dit_args(diffusers_load_config, module='TE', device_map=True, allow_quant=False)
+        for key in ('cache_dir', 'subfolder', 'torch_dtype'):
+            vision_load_args.pop(key, None)
+        if vision_repo_id != repo_id:
+            vision_load_args.pop('revision', None)
+        vision_load_args['dtype'] = devices.dtype
+        if shared.opts.offline_mode:
+            vision_load_args['local_files_only'] = True
+        vision_encoder = transformers.Qwen3_5VisionModel.from_pretrained(
+            vision_repo_id,
+            subfolder='vision_encoder',
+            cache_dir=shared.opts.hfcache_dir,
+            **vision_load_args,
+            **vision_quant_args,
+        )
+        if shared.opts.diffusers_offload_mode != 'none':
+            sd_models.move_model(vision_encoder, devices.cpu)
+        processor_args = {
+            'cache_dir': shared.opts.hfcache_dir,
+            'local_files_only': shared.opts.offline_mode,
+        }
+        if vision_repo_id == repo_id and diffusers_load_config.get('revision') is not None:
+            processor_args['revision'] = diffusers_load_config['revision']
+        vision_processor = transformers.Qwen2VLImageProcessor.from_pretrained(
+            vision_repo_id,
+            subfolder='vision_processor',
+            **processor_args,
+        )
+        ref_components = {
+            'vision_encoder': vision_encoder,
+            'vision_processor': vision_processor,
+        }
+        pipeline_cls = MossRefPipeline
+
+    pipe = pipeline_cls(
         transformer=transformer,
         text_encoder=text_encoder,
         tokenizer=transformers.Qwen2Tokenizer.from_pretrained(repo_id, subfolder='tokenizer', cache_dir=shared.opts.diffusers_dir, local_files_only=shared.opts.offline_mode),
         vae=diffusers.AutoencoderKLFlux2.from_pretrained(repo_id, subfolder='vae', cache_dir=shared.opts.diffusers_dir, **load_args),
         scheduler=MOSSImageFlowMatchScheduler.from_pretrained(repo_id, subfolder='scheduler', cache_dir=shared.opts.diffusers_dir, local_files_only=shared.opts.offline_mode),
+        **ref_components,
     )
+    if use_reference:
+        pipe.sdnext_task_type = sd_models.DiffusersTaskType.TEXT_2_IMAGE
+        pipe.max_condition_images = 1
+
     pipe.register_to_config(_name_or_path=repo_id)
     generic.load_vae_override(pipe, diffusers_load_config)
 
     del transformer, text_encoder
+    if use_reference:
+        del vision_encoder, vision_processor
     sd_hijack_te.init_hijack(pipe)
     sd_hijack_vae.init_hijack(pipe)
     devices.torch_gc(force=True, reason='load')
