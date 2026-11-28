@@ -89,8 +89,10 @@ def load_model(model_type, model_path=None):
 
     elif model_type == "dpt_hybrid":  # DPT-Hybrid
         if not os.path.exists(model_path):
-            from basicsr.utils.download_util import load_file_from_url
-            load_file_from_url(remote_model_path, model_dir=annotator_ckpts_path)
+            from modules.modelloader import load_file_from_url
+            model_path = load_file_from_url(remote_model_path, model_dir=annotator_ckpts_path)
+            if model_path is None:
+                raise FileNotFoundError(f"Unable to download MiDaS checkpoint: {remote_model_path}")
 
         model = DPTDepthModel(
             path=model_path,
