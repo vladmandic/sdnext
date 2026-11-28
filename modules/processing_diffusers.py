@@ -616,7 +616,7 @@ def update_pipeline(sd_model, p: processing.StableDiffusionProcessing):
         if getattr(p, 'detailer_enabled', False):
             log.warning(f'Processing: cls={sd_model.__class__.__name__} detailer not supported')
             p.detailer_enabled = False
-    if sd_model.__class__.__name__ == 'MiniMaxH3ImageModularPipeline':
+    if sd_model.__class__.__name__ in ('MiniMaxH3ImageModularPipeline', 'PH3ImageModularPipeline', 'PImageOSSModularPipeline'):
         if p.sampler_name not in ('None', 'Default'):
             log.warning(f'Pipeline: cls={sd_model.__class__.__name__} sampler={p.sampler_name} unsupported: using model default')
         p.sampler_name = 'Default' # the output heads are distilled on the scheduler's own grid

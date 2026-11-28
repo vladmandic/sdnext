@@ -119,6 +119,8 @@ def guess_by_name(fn, current_guess):
         new_guess = 'Cosmos'
     elif 'f-lite' in fn.lower():
         new_guess = 'FLite'
+    elif 'p-image-oss' in fn.lower() or 'pimageoss' in fn.lower() or 'ph3image' in fn.lower():
+        new_guess = 'PH3Image'
     elif 'minimax-h3-image' in fn.lower():
         new_guess = 'MiniMaxH3Image'
     elif 'minimax' in fn.lower():

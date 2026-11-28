@@ -1,13 +1,13 @@
 # Change Log for SD.Next
 
-## Update for 2026-11-26
+## Update for 2026-11-28
 
-### Highlights for 2026-11-26
+### Highlights for 2026-11-28
 
 Slightly longer release cycle resulted in quite large set of updates:
 - New top-level interface: [Chat](https://vladmandic.github.io/sdnext-docs/Chat/)!  
   Allows both interactive and automated (scripted) conversational workflows for generating, editing, and processing images and videos  
-- New models: **MiniMax-H3-Image**, **BluePixel-Turbo**
+- New models: **MiniMax-H3-Image**, **PunaAI-H3-Image**, **BluePixel-Turbo**
 - Larger updates to:
   - [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher)
   - New **Watermark** module for both images and videos
@@ -24,7 +24,7 @@ Plus [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) bel
 
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
-### Details for 2026-11-26
+### Details for 2026-11-28
 
 - [Chat](https://vladmandic.github.io/sdnext-docs/Chat/): New top-level interface  
   See [chat docs](https://vladmandic.github.io/sdnext-docs/Chat/) for more details as this is quite an extensive module  
@@ -39,6 +39,9 @@ Plus [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) bel
     MiniMax-H3 33B transformer without audio layers, distilled to 6 steps without guidance, sharing the MiniMax-H3 text encoder  
     text-to-image and editing with up to 16 reference images at 4 to 20 megapixels  
     pre-quantized [SDNQ uint4](https://huggingface.co/SD-Next/MiniMax-H3-Image-SDNQ-uint4-svd-hadamard-dynamic) variant available in quantized references  
+  - [PunaAI-H3-Image](https://huggingface.co/PrunaAI/P-Image-OSS)  
+    Pruna took similar approach to MiniMax and separately distilled existing video model to a custom image model  
+    supports up to 8 condition images  
   - [BluePixel-Turbo](https://huggingface.co/openvivo/BluePixel-Turbo)  
     BluePixel is retrained FLUX.2-Klein-9B with DCAE-F64 autoencoder and then distilled with four-step SATP  
     result is turbo-style 9B instruction-based image editing model with native 2K/4K outputs  

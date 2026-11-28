@@ -66,3 +66,13 @@ def unpack_image_latents(latents, components: diffusers.modular_pipelines.Modula
     rows = latents[state.num_reference_rows:] # reference rows lead the packed sequence
     rows = rows.reshape(-1, latent_height // patch_h, latent_width // patch_w, channels, patch_h, patch_w)
     return rows.permute(0, 3, 1, 4, 2, 5).reshape(-1, channels, latent_height, latent_width).contiguous()
+
+
+def unpack_p_h3_image_latents(latents, components: diffusers.modular_pipelines.ModularPipeline, state: diffusers.modular_pipelines.BlockState):
+    _, patch_h, patch_w = components.patch_size
+    latent_height = state.latent_height
+    latent_width = state.latent_width
+    channels = components.vae_latent_channels
+    rows = latents[state.num_condition_video_rows:]
+    rows = rows.reshape(-1, latent_height // patch_h, latent_width // patch_w, channels, patch_h, patch_w)
+    return rows.permute(0, 3, 1, 4, 2, 5).reshape(-1, channels, latent_height, latent_width).contiguous()

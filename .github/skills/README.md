@@ -64,6 +64,10 @@ This folder contains repo-local Copilot skills for recurring SD.Next tasks.
   File: `diffusers-code/SKILL.md`
   Use when creating or editing code to be compliant with Hugging Face diffusers conventions, including PR-ready change preparation for diffusers.
 
+- `scan-diffsynth`
+  File: `scan-diffsynth/SKILL.md`
+  Use when scanning recent DiffSynth-Studio commits and linked PR descriptions for model-integration updates, then creating or incrementally updating `tmp/diffsynth-report.md`.
+
 - `reference-catalog`
   File: `reference-catalog/SKILL.md`
   Use when maintaining and validating model reference catalogs in `data/reference*.json`, including duplicate checks, thumbnail alignment, and checking every `reference-base` entry against `wiki/Model-Support.md` and `wiki/Models.md`.
