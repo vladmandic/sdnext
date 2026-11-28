@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 import torch
 from PIL import Image
 
@@ -11,6 +12,16 @@ from pipelines.moss.moss_image_i2i import _encode_image, _pack_latents, _prepare
 from pipelines.moss.moss_image_ref import MossRefPipeline, REFERENCE_MAX_PIXELS
 from pipelines.moss.moss_image_inpaint import MOSSImageInpaintPipeline
 from pipelines.moss.moss_transformer_2d import MOSSImageTransformer2DModel
+from pipelines.model_moss import _normalize_reference_mode
+
+
+def test_moss_reference_mode_preserves_legacy_boolean_values():
+    assert _normalize_reference_mode(False) == 'disabled'
+    assert _normalize_reference_mode(True) == 'vision-only'
+    for mode in ('disabled', 'vision-only', 'append', 'prepend'):
+        assert _normalize_reference_mode(mode) == mode
+    with pytest.raises(ValueError, match='Unsupported MOSS reference mode'):
+        _normalize_reference_mode('unknown')
 
 
 def test_sdnq_text_encoder_class_matches_checkpoint_config():
@@ -78,6 +89,117 @@ def test_upstream_transformer_layout_runs_with_padded_prompt_masks():
     assert output.sample.shape == (2, 4, 2, 2)
 
 
+def test_moss_transformers_accept_appended_and_prepended_reference_latents():
+    cases = (
+        (
+            MOSSImageTransformer(
+                dim=16,
+                ffn_dim=32,
+                num_heads=2,
+                num_layers=1,
+                text_dim=12,
+                freq_dim=8,
+                latent_channels=4,
+            ),
+            12,
+        ),
+        (
+            MOSSImageTransformer2DModel(
+                in_channels=4,
+                num_layers=1,
+                num_refiner_layers=1,
+                num_attention_heads=2,
+                attention_head_dim=8,
+                ffn_dim=16,
+                text_embed_dim=12,
+                timestep_embed_dim=8,
+            ),
+            12,
+        ),
+    )
+    for transformer, text_dim in cases:
+        hidden = torch.randn(1, 4, 2, 3)
+        prompt = torch.randn(1, 3, text_dim)
+        reference = torch.randn(1, 4, 2, 2)
+        for mode in ('append', 'prepend'):
+            output = transformer(
+                hidden,
+                torch.tensor([500]),
+                prompt,
+                reference_latents=[[reference]],
+                reference_mode=mode,
+            )
+            assert output.sample.shape == hidden.shape
+
+
+def test_moss_append_reference_tokens_use_zero_timestep_modulation():
+    class CaptureModulation(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.values = []
+
+        def forward(self, hidden_states, rope, modulation, skip=False):
+            self.values.append(modulation.detach().clone())
+            return hidden_states
+
+    transformer = MOSSImageTransformer(
+        dim=16,
+        ffn_dim=32,
+        num_heads=2,
+        num_layers=1,
+        text_dim=12,
+        freq_dim=8,
+        latent_channels=4,
+    )
+    capture = CaptureModulation()
+    transformer.layers[0] = capture
+    hidden = torch.randn(1, 4, 2, 2)
+    prompt = torch.randn(1, 2, 12)
+
+    transformer(hidden, torch.tensor([0]), prompt)
+    zero_modulation = capture.values.pop()
+    transformer(
+        hidden,
+        torch.tensor([500]),
+        prompt,
+        reference_latents=[[torch.randn(1, 4, 1, 2)]],
+        reference_mode='append',
+    )
+    append_modulation = capture.values.pop()
+
+    assert append_modulation.shape == (1, 8, 6, 16)
+    torch.testing.assert_close(append_modulation[:, 4:6], zero_modulation.unsqueeze(1).expand(-1, 2, -1, -1))
+
+
+def test_moss_reference_latent_encoding_normalizes_packed_vae_output():
+    class FakeVae:
+        dtype = torch.float32
+        bn = torch.nn.BatchNorm2d(128)
+        config = SimpleNamespace(batch_norm_eps=1e-5, force_upcast=False)
+
+        def encode(self, pixels):
+            height, width = pixels.shape[-2] // 8, pixels.shape[-1] // 8
+            latents = torch.zeros(pixels.shape[0], 32, height, width)
+            return SimpleNamespace(latent_dist=SimpleNamespace(mode=lambda: latents))
+
+    pipe = SimpleNamespace(
+        vae=FakeVae(),
+        vae_scale_factor=8,
+        transformer=SimpleNamespace(dtype=torch.float32, config=SimpleNamespace(in_channels=128)),
+        _execution_device=torch.device('cpu'),
+    )
+
+    reference_latents = MossRefPipeline._encode_reference_latents(
+        pipe,
+        [Image.new('RGB', (32, 32))],
+        [[0]],
+    )
+
+    assert len(reference_latents) == 1
+    assert len(reference_latents[0]) == 1
+    assert reference_latents[0][0].shape == (1, 128, 2, 2)
+
+
 def test_pack_latents_is_inverse_of_pipeline_unpatchify():
     raw_latents = torch.randn(2, 32, 8, 12)
     packed = _pack_latents(raw_latents)
@@ -135,7 +257,7 @@ def test_reference_pipeline_passes_image_as_condition_without_img2img_latents(mo
 
     monkeypatch.setattr(MOSSImagePipeline, "__call__", fake_call)
 
-    prompt, kwargs = MossRefPipeline.__call__(pipe, "edit prompt", image=image)
+    prompt, kwargs = MossRefPipeline.__call__(pipe, "edit prompt", image=image, guidance_scale=1.0)
 
     assert prompt is None
     assert recorded["reference_images"] is image
@@ -144,6 +266,36 @@ def test_reference_pipeline_passes_image_as_condition_without_img2img_latents(mo
     assert kwargs["latents"] is None
     assert kwargs["prompt_embeds"] is encoded[0]
     assert "image" not in kwargs
+
+
+def test_reference_modes_pass_vae_tokens_and_require_an_image(monkeypatch):
+    image = Image.new("RGB", (32, 32))
+    encoded = (torch.zeros(1, 2, 4), torch.ones(1, 2, dtype=torch.bool))
+    reference_latents = [[torch.zeros(1, 128, 2, 2)]]
+    pipe = object.__new__(MossRefPipeline)
+    pipe.encode_prompt = lambda *args, **kwargs: encoded
+    pipe._encode_reference_latents = lambda references, groups: reference_latents
+
+    def fake_call(self, prompt=None, **kwargs):
+        return prompt, kwargs
+
+    monkeypatch.setattr(MOSSImagePipeline, "__call__", fake_call)
+
+    prompt, kwargs = MossRefPipeline.__call__(
+        pipe,
+        "edit prompt",
+        image=image,
+        reference_mode="append",
+        guidance_scale=1.0,
+    )
+
+    assert prompt is None
+    assert kwargs["reference_mode"] == "append"
+    assert kwargs["reference_latents"] == reference_latents
+    assert kwargs["latents"] is None
+
+    with pytest.raises(ValueError, match="requires an image"):
+        MossRefPipeline.__call__(pipe, "prompt", reference_mode="prepend")
 
 
 def test_reference_pipeline_without_image_keeps_text_to_image_call(monkeypatch):

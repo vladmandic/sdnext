@@ -8,7 +8,7 @@ Slightly longer release cycle resulted in quite large set of updates:
 - New top-level interface: [Chat](https://vladmandic.github.io/sdnext-docs/Chat/)!  
   Allows both interactive and automated (scripted) conversational workflows for generating, editing, and processing images and videos  
 - New models: **MiniMax-H3-Image**, **PunaAI-H3-Image**, **BluePixel-Turbo**
-- Updates to **MOSS-Image** to allow reference-mode and use of control-style LoRA
+- Updates to **MOSS-Image** to allow reference-mode and use of control-style, style-transfer and identity-preserving LoRAs
 - Larger updates to:
   - [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher)
   - New **Watermark** module for both images and videos
@@ -49,7 +49,11 @@ Plus [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) bel
   - [OpenMOSS MOSS-Image](https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base) *reference-mode*
     add support for reference-mode where image is passed through vision-encoder instead of being directly used as a condition  
     this also enables use of [control-style LoRA](https://huggingface.co/collections/thedeoxen/moss-image-control) modules  
-    enable in *settings -> model options -> moss image* (requires model reload)  
+    enable in *settings -> model options -> moss image* (requires model reload) (see tooltips for explanation of modes)  
+  - [Krea 2](https://huggingface.co/krea/Krea-2-Turbo) *reference-mode*  
+    add support for reference-mode where image is passed through vision-encoder instead of being directly used as a condition  
+    enable in *settings -> model options -> krea 2* (requires model reload) (see tooltips for explanation of modes)  
+    tip: use *append* mode with [Style-Transfer LoRA](https://huggingface.co/ostris/krea2_turbo_style_reference) and *prepend* mode with [Identity-Preserving LoRA](https://huggingface.co/conradlocke/krea2-identity-edit)  
 - [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher) updates
   - compatibility with latest server version
   - allow switching branches on-the-fly

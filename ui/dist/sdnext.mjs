@@ -11068,6 +11068,7 @@ var lastState = {};
 var refreshInterval = 1e4;
 var progressTimeout = 600;
 var startTimeout = 5;
+var progressTasks = /* @__PURE__ */ new Map();
 function setRefreshInterval() {
   refreshInterval = window.opts.live_preview_refresh_period || 500;
   log("refreshInterval", { visible: document.visibilityState, interval: refreshInterval });
@@ -11161,6 +11162,12 @@ function setProgress(res) {
     el2.innerHTML = `<p>\u23F1 State ${stateTxt} ${jobTxt} ${startedTxt} ${elapsedTxt} ${batchTxt} ${progressTxt} ${stepsTxt} ${etaTxt} ${previewTxt}</p>`.replaceAll("  ", " ").trim();
   }
 }
+function renderTaskProgress() {
+  const states = Array.from(progressTasks.values()).filter(Boolean);
+  const active2 = states.find((state) => state.active);
+  const queued = states.find((state) => state.queued);
+  setProgress(active2 || queued || states.at(-1));
+}
 function requestInterrupt() {
   setProgress();
 }
@@ -11169,6 +11176,9 @@ function randomId() {
 }
 function requestProgress(id_task = "undefined", progressEl = null, galleryEl = null, atEnd = null, onProgress = null, once = false) {
   if (id_task) localStorage.setItem("task", id_task);
+  const progressKey = {};
+  progressTasks.set(progressKey, null);
+  let stopped = false;
   let hasStarted = false;
   let dateStart = Date.now();
   let prevProgress = null;
@@ -11202,9 +11212,12 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
     };
   };
   const removeLivePreview = (useImage = false) => {
+    if (stopped) return;
+    stopped = true;
+    progressTasks.delete(progressKey);
     debug("taskEnd:", id_task);
-    localStorage.removeItem("task");
-    setProgress();
+    if (localStorage.getItem("task") === id_task) localStorage.removeItem("task");
+    renderTaskProgress();
     const footers = Array.from(gradioApp().querySelectorAll(".gallery_footer"));
     for (const footer of footers) footer.style.display = "flex";
     const galleries = Array.from(gradioApp().querySelectorAll(".gallery_main"));
@@ -11236,6 +11249,7 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
     }
   };
   const onProgressDataHandler = async (res, caller) => {
+    if (stopped) return;
     if (res?.debug) debug("progress:", { start: dateStart, res });
     lastState = res;
     const elapsedFromStart = (Date.now() - dateStart) / 1e3;
@@ -11260,7 +11274,8 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
       dateStart = Date.now();
       prevProgress = res.progress;
     }
-    setProgress(res);
+    progressTasks.set(progressKey, res);
+    renderTaskProgress();
     if (res.live_preview && !livePreview) initLivePreview();
     let id_live_preview = res.id_live_preview;
     if (res.live_preview && galleryEl) {
@@ -11273,10 +11288,12 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
     setTimeout(() => caller(id_task, id_live_preview), timeout);
   };
   const onProgressErrorHandler = (err) => {
+    if (stopped) return;
     error("progress", { error: err });
     removeLivePreview();
   };
   const startLivePreview = (taskId, id_live_preview) => {
+    if (stopped) return;
     const hidden = document.hidden || !previewVisible();
     let request_id = id_live_preview;
     if (hidden) {
@@ -11287,6 +11304,7 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
     xhrPost("./internal/progress", { id_task, id_live_preview: request_id }, onLivePreviewHandler, onProgressErrorHandler, false, 3e4);
   };
   const startProgress = (taskId, id_live_preview) => {
+    if (stopped) return;
     xhrPost("./internal/progress", { id_task, id_live_preview: -1 }, onProgressHandler, onProgressErrorHandler, false, 3e4);
   };
   const onProgressHandler = (res) => onProgressDataHandler(res, startProgress);
