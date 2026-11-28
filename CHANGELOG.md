@@ -7,8 +7,9 @@
 Slightly longer release cycle resulted in quite large set of updates:
 - New top-level interface: [Chat](https://vladmandic.github.io/sdnext-docs/Chat/)!  
   Allows both interactive and automated (scripted) conversational workflows for generating, editing, and processing images and videos  
-- New models: **MiniMax-H3-Image**, **PunaAI-H3-Image**, **BluePixel-Turbo**
-- Updates to **MOSS-Image** to allow reference-mode and use of control-style, style-transfer and identity-preserving LoRAs
+- New/Enhanced models:
+  - New models: **MiniMax-H3-Image**, **PunaAI-H3-Image**, **BluePixel-Turbo**
+  - Updates to **MOSS-Image** and **Krea 2** to allow reference-mode and use of *control-style*, *style-transfer* and *identity-preserving* LoRAs
 - Larger updates to:
   - [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher)
   - New **Watermark** module for both images and videos
