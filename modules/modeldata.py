@@ -172,6 +172,8 @@ def get_model_type(pipe):
         model_type = 'mochivideo'
     elif "Allegro" in name:
         model_type = 'allegrovideo'
+    elif 'PImageOSS' in name or 'PH3Image' in name:
+        model_type = 'ph3image'
     elif 'MiniMaxH3Image' in name:
         model_type = 'minimaxh3image'
     elif 'MiniMaxH3' in name:

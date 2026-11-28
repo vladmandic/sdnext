@@ -61,6 +61,7 @@ pipelines = {
     'PixArtAlpha': getattr(diffusers, 'PixArtAlphaPipeline', None),
     'PixArtSigma': getattr(diffusers, 'PixArtSigmaPipeline', None),
     'PRXPixel': getattr(diffusers, 'PRXPixelPipeline', None),
+    'PH3Image': getattr(diffusers, 'PImageOSSModularPipeline', getattr(diffusers, 'PH3ImageModularPipeline', None)),
     'MiniMaxH3': getattr(diffusers, 'MiniMaxH3ModularPipeline', None),
     'MiniMaxH3Image': getattr(diffusers, 'MiniMaxH3ImageModularPipeline', None),
     'Qwen': getattr(diffusers, 'QwenImagePipeline', None),
