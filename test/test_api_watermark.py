@@ -31,6 +31,28 @@ class TestAPIWatermark(unittest.TestCase):
         remove.assert_called_once()
         watermark.load_watermark.cache_clear()
 
+    def test_generation_watermark_respects_auto_mask(self):
+        from modules import scripts_manager
+        from scripts import watermark as watermark_script
+
+        self.addCleanup(watermark.load_watermark.cache_clear)
+        watermark.load_watermark.cache_clear()
+        with tempfile.TemporaryDirectory() as output_dir:
+            mark_path = os.path.join(output_dir, "mark.png")
+            mark = Image.new("RGB", (2, 2), "white")
+            mark.putpixel((1, 1), (255, 0, 0))
+            mark.save(mark_path)
+            masked_mark = Image.new("RGBA", mark.size, (255, 255, 255, 0))
+            masked_mark.putpixel((1, 1), (255, 0, 0, 255))
+            for auto_mask, background in ((True, (0, 0, 0)), (False, (255, 255, 255))):
+                with self.subTest(auto_mask=auto_mask):
+                    pp = scripts_manager.PostprocessImageArgs(image=Image.new("RGB", (8, 8), "black"))
+                    with patch("modules.rembg.lucida.remove", return_value=masked_mark) as remove:
+                        watermark_script.ScriptWatermark().postprocess_image(None, pp, "center", mark_path, auto_mask, 1.0, 1.0, 0, "")
+                    self.assertEqual(remove.call_count, int(auto_mask))
+                    self.assertEqual(pp.image.getpixel((3, 3)), background)
+                    self.assertEqual(pp.image.getpixel((4, 4)), (255, 0, 0))
+
     def test_watermark_decode_preserves_source_alpha_mode(self):
         image = Image.new("RGB", (2, 2), "white")
         encoded = watermark.encode_pil_to_base64(image, ext="PNG").decode("ascii")
