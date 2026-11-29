@@ -308,8 +308,8 @@ def validate_sample(tensor):
     else:
         log.warning(f'Decode: type={type(tensor)} unknown sample')
         return tensor
-    sample = 255.0 * sample
     with warnings.catch_warnings(record=True) as w:
+        sample = 255.0 * sample
         cast = sample.astype(np.uint8)
     if len(w) > 0:
         nans = np.isnan(sample).sum()

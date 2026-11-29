@@ -121,6 +121,7 @@ class SharedSettingsStackHelper():
     disable_apply_params = None
     sdnq_quant_mode = None
     attention_settings = None
+    samples_format = None
 
     def __enter__(self):
         # Save overridden settings so they can be restored later
@@ -159,6 +160,7 @@ class SharedSettingsStackHelper():
         self.disable_apply_metadata = shared.opts.disable_apply_metadata
         self.disable_apply_params = shared.opts.disable_apply_params
         self.sdnq_quant_mode = shared.opts.sdnq_quantize_weights_mode
+        self.samples_format = shared.opts.samples_format
         self.attention_settings = save_attention()
         shared.opts.data["disable_apply_metadata"] = []
         shared.opts.data["disable_apply_params"] = ''
@@ -186,6 +188,7 @@ class SharedSettingsStackHelper():
         shared.opts.data["schedulers_max_shift"] = self.schedulers_max_shift
         shared.opts.data["scheduler_eta"] = self.scheduler_eta
         shared.opts.data["eta_noise_seed_delta"] = self.eta_noise_seed_delta
+        shared.opts.data["samples_format"] = self.samples_format
         shared.opts.data["cfgzero_enabled"] = self.cfgzero_enabled
         shared.opts.data["freeu_b1"] = self.freeu_b1
         shared.opts.data["freeu_b2"] = self.freeu_b2
@@ -238,6 +241,7 @@ axis_options = [
     AxisOption("[Network] LoRA stack discrepancy", float, apply_setting("lora_stack_discrepancy"), cost=0.5),
     AxisOption("[Network] LoRA force diffusers", bool, apply_setting("lora_force_diffusers"), cost=0.65, choices=lambda: [False, True]),
     AxisOption("[Network] Styles", str, apply_styles, choices=lambda: [s.name for s in shared.prompt_styles.styles.values()]),
+    AxisOption("[Image] Format", str, apply_setting("samples_format"), choices=lambda: ["jpg", "png", "webp", "tiff", "jp2", "jxl", "heif", "avif", "exr"]),
     AxisOption("[Param] Width", int, apply_field("width")),
     AxisOption("[Param] Height", int, apply_field("height")),
     AxisOption("[Param] Seed", int, apply_seed),

@@ -14,7 +14,7 @@ def report_exception(e, c, job):
 
 
 class ImageSaveParams:
-    def __init__(self, image, p, filename, pnginfo):
+    def __init__(self, image, p, filename, pnginfo, raw=None):
         self.image = image
         """the PIL image itself"""
 
@@ -26,6 +26,9 @@ class ImageSaveParams:
 
         self.pnginfo = pnginfo
         """dictionary with parameters for image's PNG info data; infotext will have the key 'parameters'"""
+
+        self.raw = raw
+        """Raw image data associated with the image"""
 
 
 class ExtraNoiseParams:
