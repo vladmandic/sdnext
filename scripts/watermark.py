@@ -49,7 +49,7 @@ class ScriptWatermark(scripts_manager.Script):
         if pp.image is not None:
             wm_path = wm_image if isinstance(wm_image, str) else getattr(wm_image, "name", None)
             if wm_path:
-                wm = set_image_watermark(pp.image, wm_path, position, scale=scale, opacity=opacity, pad=padding)
+                wm = set_image_watermark(pp.image, wm_path, position, mask=auto_mask, scale=scale, opacity=opacity, pad=padding)
                 if wm:
                     pp.image = wm
             if wm_text:
