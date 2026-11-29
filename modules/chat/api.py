@@ -1,8 +1,10 @@
 """Typed API contracts and session routes for the optional chat feature."""
 
+import asyncio
 import json
 import sqlite3
 import uuid
+from contextvars import copy_context
 from datetime import datetime, timezone
 from html import escape
 from typing import Any, Literal
@@ -15,6 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 from modules import progress, shared
 from modules.api import control as api_control
 from modules.chat import artifacts, commands, db
+from modules.concurrency import get_executor
 from modules.logger import log
 
 
@@ -31,6 +34,7 @@ ServerEndpointAlias = Literal[
 OperationStatus = Literal['running', 'completed', 'failed', 'cancelled']
 
 _session_state = {'initialization_failed': False}
+_upload_executor = get_executor(1, thread_name_prefix='chat-upload')
 
 
 def is_enabled():
@@ -915,7 +919,7 @@ def _finish_submission(
 
 async def upload_chat_file(session_id: str, upload: UploadFile, api_instance=None):
     try:
-        session = db.get_session(session_id)
+        session = await asyncio.to_thread(db.get_session, session_id)
     except Exception as exc:
         _log_chat_error('file upload session lookup', exc)
         raise
@@ -932,6 +936,26 @@ async def upload_chat_file(session_id: str, upload: UploadFile, api_instance=Non
         raise HTTPException(status_code=400, detail='File could not be imported') from None
     finally:
         await upload.close()
+    work = _upload_executor.submit(copy_context().run, _finish_uploaded_file, session_id, imported, api_instance)
+    try:
+        return await asyncio.wrap_future(work)
+    except asyncio.CancelledError:
+        if work.cancel():  # The worker never took ownership of the staged file.
+            from pathlib import Path
+            Path(imported['path']).unlink(missing_ok=True)
+        raise
+
+
+def _finish_uploaded_file(session_id: str, imported: dict[str, Any], api_instance):
+    progress.start_chat_operation()
+    try:
+        return _submit_uploaded_file(session_id, imported, api_instance)
+    finally:
+        progress.finish_chat_operation()
+
+
+def _submit_uploaded_file(session_id: str, imported: dict[str, Any], api_instance):
+    from pathlib import Path
     try:
         user_message = db.create_message(
             session_id,
@@ -941,6 +965,7 @@ async def upload_chat_file(session_id: str, upload: UploadFile, api_instance=Non
         )
     except Exception as exc:
         _log_chat_error('file upload message creation', exc)
+        Path(imported['path']).unlink(missing_ok=True)
         raise
     try:
         result = _import_staged_file(session_id, user_message, imported, api_instance)
@@ -949,7 +974,6 @@ async def upload_chat_file(session_id: str, upload: UploadFile, api_instance=Non
         result = {'kind': 'error', 'text': 'File could not be imported', 'data': {}}
         staged_path = imported.get('path')
         if imported['kind'] == 'image' and staged_path:
-            from pathlib import Path
             Path(staged_path).unlink(missing_ok=True)
     else:
         if result.get('kind') == 'error':
