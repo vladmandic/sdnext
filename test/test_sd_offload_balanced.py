@@ -8,6 +8,7 @@ import accelerate.hooks
 from modules import shared, devices, memstats
 from modules import sd_offload_balanced
 from modules import sd_offload_balanced_pin
+from modules import sd_offload
 
 
 class TestBalancedOffloadDispatch(unittest.TestCase):
@@ -67,6 +68,26 @@ class TestBalancedOffloadDispatch(unittest.TestCase):
 
 
 class TestBalancedOffloadMoves(unittest.TestCase):
+    def test_disable_offload_releases_component_cpu_masters(self):
+        for has_accelerate in (True, False):
+            with self.subTest(has_accelerate=has_accelerate):
+                unet = torch.nn.Sequential(torch.nn.Linear(2, 2))
+                vae = torch.nn.Linear(2, 2)
+                pipe = SimpleNamespace(
+                    unet=unet, has_accelerate=has_accelerate, _internal_dict={'unet': None},
+                    decoder_pipe=SimpleNamespace(vae=vae, _internal_dict={'vae': None}),
+                )
+                masters = {'unet': unet, 'unet.0': unet[0], 'decoder_pipe.vae': vae}
+                with patch.dict(shared.opts.data, {'diffusers_offload_pin': True, 'layerwise_quantization': False}), patch.object(
+                    sd_offload_balanced_pin, 'pin_cpu_tensor', side_effect=lambda tensor: tensor.detach().clone()
+                ):
+                    for module in masters.values():
+                        self.assertTrue(sd_offload_balanced_pin.pin_cpu_master(module))
+                    sd_offload.disable_offload(pipe)
+
+                retained_masters = [name for name, module in masters.items() if hasattr(module, 'sdnext_balanced_cpu_master')]
+                self.assertEqual(retained_masters, [])
+
     def test_module_state_reports_untrackable_tensor(self):
         module = torch.nn.Linear(2, 2, device='meta')
 
