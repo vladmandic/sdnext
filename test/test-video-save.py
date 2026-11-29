@@ -939,6 +939,45 @@ def test_presets_open():
     return True
 
 
+def test_software_presets_write_advertised_containers():
+    """The shared writer can mux video packets in every advertised software codec/container pair."""
+    if need_av():
+        return need_av()
+    open_writer = need(video_writer, 'open_video_writer')
+    frames = small_frames(4)
+    height, width = frames[0].shape[:2]
+    written = []
+    failures = {}
+    for name, cfg in video_codecs.codecs_config.items():
+        if name.endswith(('_nvenc', '_qsv', '_amf')) or name not in av.codecs_available:
+            continue
+        try:
+            av.Codec(name, mode='w')  # a name in codecs_available can be decoder-only
+        except ValueError:
+            continue
+        for ext in cfg['allowed_exts']:
+            pair = f'{name}/{ext}'
+            fn = out_path(f'advertised_{name}.{ext}')
+            try:
+                writer = open_writer(fn, width, height, 24, name, options=cfg['options'])
+                try:
+                    for frame in frames:
+                        writer.write(frame)
+                finally:
+                    writer.release()
+                if video_packets(fn):
+                    written.append(pair)
+                else:
+                    failures[pair] = 'no video packets after flushing'
+            except Exception as e:  # pylint: disable=broad-except
+                failures[pair] = f'{type(e).__name__}: {e}'
+    assert not failures, f'advertised software codec/container pairs failed: {failures}'
+    if not written:
+        return 'no advertised software codec/container pairs available'
+    verdict('test_software_presets_write_advertised_containers', 'PASS', written=written)
+    return True
+
+
 # ============================================================
 # floors and controls
 # ============================================================
@@ -3189,7 +3228,7 @@ def test_clips_written():
 # ============================================================
 
 GROUPS = [
-    ('platform', [test_versions, test_presets_open]),
+    ('platform', [test_versions, test_presets_open, test_software_presets_write_advertised_containers]),
     ('floor', [test_log_capture_sees_writer_lines, test_quality_floor, test_quality_negative_control, test_quality_fixture_guard, test_colour_floor, test_colour_positive_control, test_colour_negative_controls, test_lossless_rgb_roundtrip]),
     ('writer failure', [test_sync_unknown_codec_returns_none, test_stream_rejected_pix_fmt_raises_with_reason, test_container_refusing_codec_removes_its_file, test_av_missing_sync_returns_none_stream_raises, test_zero_byte_mp4_metadata_is_empty, test_output_equal_to_source_refused, test_dlss_none_kwargs_resolve_to_ui_values, test_dlss_kwargs_none_use_defaults_and_keep_falsy_values, test_gif_failure_returns_none, test_mid_encode_exception_returns_none, test_sync_success_registers_after_open, test_threaded_save_joined, test_both_paths_write_the_same_stream, test_legacy_save_accepts_grayscale_frames, test_stream_writer_failure_leaves_partial_file, test_write_audio_without_stream_refused]),
     ('pixel format', [test_presets_declare_pix_fmt, test_table_pix_fmt_opens_in_legacy_loop, test_table_pix_fmt_opens_in_video_tab_loop, test_rejected_pix_fmt_names_the_list, test_empty_pix_fmt_refused_naming_default, test_out_of_table_codec_defaults_yuv420p, test_ext_none_follows_codec_when_container_refuses, test_odd_size_cropped_under_yuv420p_legacy, test_odd_size_cropped_under_yuv420p_video_tab, test_odd_size_kept_without_subsampling]),
