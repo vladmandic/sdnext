@@ -3,57 +3,42 @@ import numpy as np
 from modules.shared import opts
 from modules.logger import log
 from modules.image.save_max_meta import build_exif_bytes, png_inject_metadata, jxl_build_container, avif_build_container
+from modules.image.save_max_hdr import image_to_float, scale_uint, sdr_to_hdr_linear, linear_srgb_to_bt2020_pq
 
 
+warned = False
 debug_enabled = os.environ.get('SD_SAVE_DEBUG', None) is not None
 FORMAT_CODEC_MAP = {
-    'JPEG': ('jpeg_encode', 'JPEG12'),
+    'JPEG': ('jpeg_encode', 'JPEG'),
     'PNG': ('png_encode', 'PNG'),
     'WEBP': ('webp_encode', 'WEBP'),
     'TIFF': ('tiff_encode', 'TIFF'),
-    'JP2': ('jpeg2k_encode', 'JP2'),
-    'JXL': ('jpegxl_encode', 'JXL'),
+    'JP2': ('jpeg2k_encode', 'JPEG2K'),
+    'JXL': ('jpegxl_encode', 'JPEGXL'),
     'HEIF': ('heif_encode', 'HEIF'),
     'AVIF': ('avif_encode', 'AVIF'),
 }
 
 
+def warn_once(message: str) -> None:
+    global warned # pylint: disable=global-statement
+    if not warned:
+        log.warning(message)
+        warned = True
+
+
 def check_imagecodecs_capabilities() -> tuple[str, dict[str, bool]]:
+    from installer import install
+    install('imagecodecs', ignore=True)
     import imagecodecs
     version = getattr(imagecodecs, '__version__', 'unknown')
     capabilities: dict[str, bool] = {}
     for fmt, (fn_name, flag_name) in FORMAT_CODEC_MAP.items():
         has_fn = callable(getattr(imagecodecs, fn_name, None))
-        has_flag = bool(getattr(imagecodecs, flag_name, False))
+        codec = getattr(imagecodecs, flag_name, False)
+        has_flag = bool(getattr(codec, 'available', codec))
         capabilities[fmt] = has_fn and has_flag
     return version, capabilities
-
-
-def image_to_float(image, raw=None) -> np.ndarray:
-    if raw is not None:
-        arr = np.asarray(raw, dtype=np.float32)
-        return np.nan_to_num(arr, nan=0.0, posinf=1.0, neginf=0.0)
-    if image.mode == 'I;16':
-        arr = np.asarray(image, dtype=np.float32) / 65535.0
-    elif image.mode == 'F':
-        arr = np.asarray(image, dtype=np.float32)
-    else:
-        target_mode = 'RGBA' if 'A' in image.getbands() else 'RGB'
-        if image.mode != target_mode:
-            image = image.convert(target_mode)
-        arr = np.asarray(image, dtype=np.float32) / 255.0
-    return np.nan_to_num(arr, nan=0.0, posinf=1.0, neginf=0.0)
-
-
-def scale_uint(values: np.ndarray, bits: int, drop_alpha: bool = False) -> np.ndarray:
-    arr = np.asarray(values, dtype=np.float32)
-    if drop_alpha and arr.ndim == 3 and arr.shape[-1] == 4:
-        arr = arr[..., :3]
-    max_val = (1 << bits) - 1
-    clipped = np.clip(arr, 0.0, 1.0)
-    dtype = np.uint8 if bits <= 8 else np.uint16
-    scaled = np.clip(np.round(clipped * max_val), 0, max_val).astype(dtype)
-    return np.ascontiguousarray(scaled, dtype=dtype)
 
 
 def write_encoded_file(fn: str, encoded: bytes, exif_bytes: bytes | None, fmt: str) -> None:
@@ -70,13 +55,15 @@ def write_encoded_file(fn: str, encoded: bytes, exif_bytes: bytes | None, fmt: s
         piexif.insert(exif_bytes, fn)
 
 
-def save_image_max(image, fn, image_format, exifinfo='', pnginfo=None, metadata=True, raw=None) -> None:
+def save_image_max(image, fn, image_format, exifinfo='', pnginfo=None, metadata=True, raw=None, hdr: bool = False) -> None:
     import imagecodecs
     fmt = (image_format or 'PNG').upper()
     if fmt == 'JPG':
         fmt = 'JPEG'
     elif fmt == 'JPEG2000':
         fmt = 'JP2'
+    if hdr and fmt not in {'JXL', 'AVIF'}:
+        warn_once(f'Save: fmt={fmt} available="JXL, AVIF" HDR output not supported')
 
     pixels = image_to_float(image, raw=raw)
 
@@ -91,14 +78,23 @@ def save_image_max(image, fn, image_format, exifinfo='', pnginfo=None, metadata=
         encoded = imagecodecs.tiff_encode(scale_uint(pixels, 16), compression='adobe_deflate', description=exifinfo)
     elif fmt == 'JP2':
         encoded = imagecodecs.jpeg2k_encode(scale_uint(pixels, 16), level=opts.jpeg_quality)
-    elif fmt == 'JXL':
-        encoded = imagecodecs.jpegxl_encode(scale_uint(pixels, 16), level=float(opts.jpeg_quality), lossless=opts.webp_lossless)
     elif fmt == 'HEIF':
         encoded = imagecodecs.heif_encode(scale_uint(pixels, 16), level=opts.jpeg_quality)
+    elif fmt == 'JXL':
+        if hdr:
+            pixels = sdr_to_hdr_linear(image, raw=raw)
+            encoded = imagecodecs.jpegxl_encode(pixels, level=float(opts.jpeg_quality), lossless=opts.webp_lossless, bitspersample=32, primaries='SRGB', transfer='LINEAR', whitepoint='D65', perceptualheuristics=False)
+        else:
+            pixels = scale_uint(pixels, 16)
+            encoded = imagecodecs.jpegxl_encode(pixels, level=float(opts.jpeg_quality), lossless=opts.webp_lossless, primaries='SRGB', transfer='SRGB')
     elif fmt == 'AVIF':
-        from PIL import ImageCms
-        icc_profile = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
-        encoded = imagecodecs.avif_encode(scale_uint(pixels, 12), level=opts.jpeg_quality, bitspersample=12, speed=4, pixelformat='YUV420', iccprofile=icc_profile)
+        if hdr:
+            pixels = linear_srgb_to_bt2020_pq(sdr_to_hdr_linear(image, raw=raw))
+            encoded = imagecodecs.avif_encode(scale_uint(pixels, 10), level=opts.jpeg_quality, bitspersample=10, speed=4, pixelformat='YUV420', primaries='BT2020', transfer='PQ', matrix='BT2020_NCL')
+        else:
+            from PIL import ImageCms
+            icc_profile = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
+            encoded = imagecodecs.avif_encode(scale_uint(pixels, 12), level=opts.jpeg_quality, bitspersample=12, speed=4, pixelformat='YUV420', iccprofile=icc_profile)
     elif fmt == 'EXR':
         from modules.image.exr import save_exr
         if raw is not None:

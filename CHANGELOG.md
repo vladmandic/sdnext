@@ -1,21 +1,22 @@
 # Change Log for SD.Next
 
-## Update for 2026-11-28
+## Update for 2026-11-30
 
-### Highlights for 2026-11-28
+### Highlights for 2026-11-30
 
 Slightly longer release cycle resulted in quite large set of updates:
 - New top-level interface: [Chat](https://vladmandic.github.io/sdnext-docs/Chat/)!  
   Allows both interactive and automated (scripted) conversational workflows for generating, editing, and processing images and videos  
 - New/Enhanced models:
   - New models: **MiniMax-H3-Image**, **PunaAI-H3-Image**, **BluePixel-Turbo**
-  - Updates to **MOSS-Image** and **Krea 2** to allow reference-mode and use of *control-style*, *style-transfer* and *identity-preserving* LoRAs
+  - Updates to **MOSS-Image** and **Krea-2** to allow reference-mode and use of *control-style*, *style-transfer* and *identity-preserving* LoRAs
 - Larger updates to:
   - [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher)
   - New **Watermark** module for both images and videos
   - **Detailer** (add *LocateAnything* model), **Story-Mode** (story style guidance, per-frame prompting), **Remove Background** (postprocessing mode)
-  - **Video encoding**, including codec improvements, color-space handling and overall quality
   - **Offloading** improvements (*pinning*, *streams*, etc.)  
+  - **Video encoding**, including codec improvements, color-space handling and overall quality
+  - **Image saving** improvements, including new formats, high-bit-depth support and HDR handling
 - Plus tons of minor improvements and bug fixes  
   For example, faster server startup, improved *offline* mode, *hf mirror* handling, *model storage* consolidation, new *strict mode*, *image metadata* handling, new *image formats*, additional *prompt enhance* models, etc.  
 
@@ -26,7 +27,7 @@ Plus [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) bel
 
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
-### Details for 2026-11-28
+### Details for 2026-11-30
 
 - [Chat](https://vladmandic.github.io/sdnext-docs/Chat/): New top-level interface  
   See [chat docs](https://vladmandic.github.io/sdnext-docs/Chat/) for more details as this is quite an extensive module  
@@ -85,7 +86,11 @@ Plus [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) bel
 - **Image**
   - add support for `AVIF` and `EXR` image formats
   - improve metadata handling for all advanced image formats
-  - hdr: conversion step for callers that save their own outputs, returns the written file or the reason nothing is written  
+  - high-bit-depth support for all advanced image formats  
+    enable in *settings -> media options -> save images with maximum bit depth*  
+    see hints for details  
+  - optional sdr-to-hdr for supported formats by expanding highlights from the SDR image using PQ-coded BT.2020  
+    enable in *settings -> media options -> save images as hdr*  
 - **Scripts/Postprocessing**
   - new **Watermark** processing and post-processing workflow  
     adds *mask, scale, opacity, padding* options, compatible with both images and videos  
@@ -156,6 +161,7 @@ Plus [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) bel
   - cloud: update google veo and omni endpoints
   - control: image metadata is no longer shifted by one when a grid leads the returned images
   - dlss: batch images keep their own seed and prompt in saved metadata, resize and grading are no longer applied twice, the grid is not saved as an extra image
+  - chat: run api uploaded scripts off the event loop
   - dlss: re-apply original audio after video processing, thanks @resonantsky
   - dlss: the returned grid is no longer enhanced as an extra frame and matches the saved grid
   - dlss: use video codec defaults, slow-motion output plays slower
@@ -167,11 +173,11 @@ Plus [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) bel
   - live preview: *MiniMax-H3-Image* previews decode instead of logging an error per step
   - logging: handle overlapped progress bars and log entries
   - lora: *LoRA auto-apply tags* reach the first batch, keep their metadata order and are added when a tag is part of the lora file name
+  - lora: *LoRA force reload always* is applied again when the next job runs without the option, instead of only being reported
   - lora: *LoRA force reload always* with native fuse no longer removes the lora twice per batch, which pushed every later image further from the lora
   - lora: *LoRA force reload always* with native fuse off keeps the auto-apply tags and the lora metadata on every job, not only the first
-  - lora: *LoRA force reload always* is applied again when the next job runs without the option, instead of only being reported
-  - model: *flux.3*, *minimax-h3* and modular video models fail the load when a component the workflow requires does not load
   - model: *anima* finetunes from the *Finetune* dropdown load on base models in the diffusers modular layout
+  - model: *flux.3*, *minimax-h3* and modular video models fail the load when a component the workflow requires does not load
   - model: *ideogram* text encoder that fails to move to the gpu goes back to the cpu instead of staying partly on the gpu
   - model: *krea2* handle invalid residual in last-layer, thanks @vincentwrusch
   - model: *ltx* *Tiny* live previews show the video instead of a placeholder
@@ -181,6 +187,7 @@ Plus [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) bel
   - model: *mosss-image* use correct vae-upsample, thanks @ryanmeador
   - model: *qwen-image-2.1* use correct shared text encoder
   - models: gated repo access check sends the token stored by *hf auth login*
+  - models: release pinned memory on model unload, thanks @Jackmeson1
   - models: unloading a model returns the host memory it freed to the system on linux
   - namegen: add `opts`, `wildcards` as allowed templates
   - namegen: prevent filename collisions
@@ -213,11 +220,13 @@ Plus [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) bel
   - upscale: fix seedvr2 shape throughout the pipeline, thanks @ryanmeador
   - upscale: handle missing `basicsr` inside realesrgan models gracefully
   - vae: improve requested vae upcast handling, thanks @ryanmeador
+  - video: remove incompatible containers for some formats, thanks @Jackmeson1
+  - watermark: honor auto mask for generated images, thanks @Jackmeson1
   - xyz grid: lora metadata of one cell no longer appears in the images of later cells
+  - xyz: *Search & replace all*, *Prompt order* and *Styles* change the prompt of each cell, and lora tags no longer pile up across cells
   - xyz: *Search & replace* replaces one value per cell, the first value or, when it is absent, the longest one found
   - xyz: *Search & replace* warns when none of its values occurs in the prompts it searches
-  - xyz: a blank value after a trailing comma is dropped instead of *Search & replace* inserting the replacement between every character of the prompt
-  - xyz: in the always-on grid, *Search & replace all*, *Prompt order* and *Styles* change the prompt of each cell, and lora tags no longer pile up across cells
+  - xyz: blank value after a trailing comma is dropped instead of *Search & replace* inserting the replacement between every character of the prompt
   - xyz: restoring a grid image sets dropdown axes, such as sampler, model or lora, to the values the grid used
 
 ## Update for 2026-10-29
