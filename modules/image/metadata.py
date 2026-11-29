@@ -126,7 +126,7 @@ def read_info_from_image(image: Image.Image | str, watermark: bool = False) -> t
         except Exception:
             return '', {}
 
-    tags = {TiffTags.TAGS.get(tag): image.tag_v2[tag] for tag in image.tag_v2} if hasattr(image, 'tag_v2') else {}
+    tags = {TiffTags.TAGS.get(tag): image.tag_v2[tag] for tag in image.tag_v2} if hasattr(image, 'tag_v2') else {} # ty: ignore[not-iterable]
     items = dict(image.info) if image.info else {}  # copy so popping doesn't mutate the source image's info dict
     # extend items with tags
     items.update(tags)

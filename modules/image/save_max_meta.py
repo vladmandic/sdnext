@@ -165,11 +165,14 @@ def avif_meta_with_exif(meta: bytes, item_id: int, image_id: int, offset: int, l
     return make_isobmff_box(b'meta', fullbox + b''.join(updated))
 
 
-def jxl_build_container(codestream: bytes, exif_bytes: bytes | None) -> bytes:
-    sig_box = make_isobmff_box(b'JXL ', b'\x0d\x0a\x87\x0a')
-    ftyp_box = make_isobmff_box(b'ftyp', b'jxl \x00\x00\x00\x00jxl ')
-    jxlc_box = make_isobmff_box(b'jxlc', codestream)
-    out = sig_box + ftyp_box + jxlc_box
+def jxl_build_container(encoded: bytes, exif_bytes: bytes | None) -> bytes:
+    if encoded.startswith(b'\x00\x00\x00\x0cJXL \x0d\x0a\x87\x0a'):
+        out = encoded
+    else:
+        sig_box = make_isobmff_box(b'JXL ', b'\x0d\x0a\x87\x0a')
+        ftyp_box = make_isobmff_box(b'ftyp', b'jxl \x00\x00\x00\x00jxl ')
+        jxlc_box = make_isobmff_box(b'jxlc', encoded)
+        out = sig_box + ftyp_box + jxlc_box
     if exif_bytes:
         tiff_payload = exif_bytes[6:] if exif_bytes.startswith(b'Exif\x00\x00') else exif_bytes
         out += make_isobmff_box(b'Exif', b'\x00\x00\x00\x00' + tiff_payload)

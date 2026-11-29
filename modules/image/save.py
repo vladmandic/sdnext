@@ -82,7 +82,7 @@ def save_image_to_file(image, fn, image_format, exifinfo='', pnginfo=None, metad
     save_args = {}
     saved = False
 
-    if shared.opts.image_max_depth:
+    if shared.opts.image_max_depth or shared.opts.image_max_hdr:
         global capabilities # pylint: disable=global-statement
         if not capabilities:
             try:
@@ -98,7 +98,7 @@ def save_image_to_file(image, fn, image_format, exifinfo='', pnginfo=None, metad
         if capabilities.get(fmt, False):
             try:
                 from modules.image.save_max import save_image_max
-                save_image_max(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw)
+                save_image_max(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, hdr=shared.opts.image_max_hdr)
                 saved = True
             except Exception as e:
                 capabilities[fmt] = False
@@ -149,8 +149,11 @@ def save_image_to_file(image, fn, image_format, exifinfo='', pnginfo=None, metad
         save_args = {
             'compression': 'tiff_adobe_deflate',
         }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
+        if metadata and exifinfo:
+            from PIL.TiffImagePlugin import ImageFileDirectory_v2
+            tiffinfo = ImageFileDirectory_v2()
+            tiffinfo[270] = str(exifinfo)
+            save_args['tiffinfo'] = tiffinfo
     elif fmt == 'JP2':
         fmt = 'JPEG2000'
         if image.mode == 'I;16':
@@ -258,7 +261,7 @@ def atomically_save_image():
                 errors.display(e, 'Image save')
             size = os.path.getsize(fn) if os.path.exists(fn) else 0
             what = 'grid' if is_grid else 'image'
-            log.info(f'Save: {what}="{fn}" type={image_format} width={image.width} height={image.height} size={size} quality={shared.opts.jpeg_quality}')
+            log.info(f'Save: {what}="{fn}" type={image_format} width={image.width} height={image.height} size={size} max={shared.opts.image_max_depth} hdr={shared.opts.image_max_hdr} quality={shared.opts.jpeg_quality}')
             savejob.outputs.append(fn)
 
             if shared.opts.save_log_fn != '' and len(exifinfo) > 0:
