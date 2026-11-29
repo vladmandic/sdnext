@@ -327,17 +327,12 @@ def control_process(p: StableDiffusionProcessingControl,
     if p.scripts is not None:
         processed = p.scripts.after(p, processed, *p.script_args)
 
-    output = None
-    info = None
     if processed is not None and processed.images is not None:
-        output = processed.images
-        if len(processed.infotexts) == len(output): # already one per image, a leading grid included
-            info = processed.infotexts
-        else:
-            info = [processed.infotext(p, i) for i in range(len(output))]
+        if len(processed.infotexts) != len(processed.images): # already one per image, a leading grid included
+            processed.infotexts = [processed.infotext(p, i) for i in range(len(processed.images))]
 
     # output = pipe(**vars(p)).images # debug: direct pipe exec call
-    return output, info, script_run
+    return processed, script_run
 
 
 def generate(*args, **kwargs):
@@ -801,12 +796,14 @@ def control_run(state: str = '', # pylint: disable=keyword-arg-before-vararg
                     if pipe is None: # blend all processed images and return
                         output = processed_image
                     else: # run new pipeline
-                        output, info_txt, script_run = control_process(p,
-                                                                       input_script_args,
-                                                                       override_script_name,
-                                                                       override_script_args,
-                                                                       input_image,
-                                                                      )
+                        processed, script_run = control_process(p,
+                                                                input_script_args,
+                                                                override_script_name,
+                                                                override_script_args,
+                                                                input_image,
+                                                                )
+                        output, info_txt = processed.images, processed.infotexts
+                        del processed
 
                     # outputs
                     output = output or []

@@ -37,7 +37,7 @@ processed = None # last known processed results
 
 
 class Processed:
-    def __init__(self, p: StableDiffusionProcessing, images_list, seed=-1, info=None, all_prompts=None, all_negative_prompts=None, all_seeds=None, index_of_first_image=0, infotexts=None, comments="", binary=None, audio=None):
+    def __init__(self, p: StableDiffusionProcessing, images_list, seed=-1, info=None, all_prompts=None, all_negative_prompts=None, all_seeds=None, index_of_first_image=0, infotexts=None, comments="", binary=None, audio=None, images_raw=None):
         self.sd_model_hash = getattr(shared.sd_model, 'sd_model_hash', '') if shared.sd_loaded is not None else ''
 
         self.prompt = p.prompt or ''
@@ -48,6 +48,7 @@ class Processed:
 
         self.bytes = binary
         self.images = images_list
+        self.raw = images_raw
         self.width = p.width if hasattr(p, 'width') else (self.images[0].width if len(self.images) > 0 else 0)
         self.height = p.height if hasattr(p, 'height') else (self.images[0].height if len(self.images) > 0 else 0)
 
@@ -308,14 +309,13 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
     if not isinstance(samples, list):
         return samples, []
     for i, sample in enumerate(samples):
-        debug(f'Processing result: index={i+1}/{len(samples)}')
+        debug(f'Processing result: index={i+1}/{len(samples)} sample={type(sample)}')
         p.batch_index = i
         if isinstance(sample, Image.Image) or (isinstance(sample, list) and isinstance(sample[0], Image.Image)):
             image = sample
             sample = np.array(sample)
         else:
-            sample = validate_sample(sample)
-            image = Image.fromarray(sample)
+            image = Image.fromarray(validate_sample(sample))
 
         if isinstance(image, list):
             if len(image) > 1:
@@ -425,7 +425,7 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
 
         info = create_infotext(p, p.prompts, p.seeds, index=i)
         if get_opt(p, 'samples_save') and not p.do_not_save_samples and p.outpath_samples is not None:
-            saved_path, _, _ = images.save_image(image, p.outpath_samples, "", p.seeds[i], p.prompts[i], get_opt(p, 'samples_format'), info=info, p=p) # main save image
+            saved_path, _, _ = images.save_image(image, p.outpath_samples, "", p.seeds[i], p.prompts[i], get_opt(p, 'samples_format'), info=info, p=p, raw=samples[i]) # main save image
             if saved_path:
                 image.already_saved_as = saved_path
 
@@ -607,6 +607,7 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
     results = get_processed(
         p,
         images_list=output_images,
+        images_raw=samples,
         binary=output_binary,
         seed=p.all_seeds[0],
         info=infotexts[0] if len(infotexts) > 0 else '',

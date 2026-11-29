@@ -1,7 +1,7 @@
 import io
 import re
 import json
-from PIL import Image, ExifTags
+from PIL import Image, ExifTags, TiffTags
 
 
 def safe_decode_string(s: bytes):
@@ -125,8 +125,13 @@ def read_info_from_image(image: Image.Image | str, watermark: bool = False) -> t
             image.load()
         except Exception:
             return '', {}
+
+    tags = {TiffTags.TAGS.get(tag): image.tag_v2[tag] for tag in image.tag_v2} if hasattr(image, 'tag_v2') else {}
     items = dict(image.info) if image.info else {}  # copy so popping doesn't mutate the source image's info dict
-    geninfo = items.pop('parameters', None) or items.pop('UserComment', None) or ''
+    # extend items with tags
+    items.update(tags)
+
+    geninfo = items.pop('parameters', None) or items.pop('UserComment', None) or items.pop('ImageDescription', None) or ''
     if isinstance(geninfo, dict):
         if 'UserComment' in geninfo:
             geninfo = geninfo['UserComment'] # Info was nested
