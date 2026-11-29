@@ -5,6 +5,7 @@ import json
 import os
 import sqlite3
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -550,8 +551,19 @@ class TestChatFileImports(unittest.TestCase):
         )
         execute_command = chat_api._execute_chat_command
         progress_texts = []
+        loop_thread = threading.get_ident()
+        command_threads = []
+        operation_states = []
+        message_states = []
+        create_message = db.create_message
+
+        def capture_message(session_id, role, *args, **kwargs):
+            message_states.append((role, progress.is_chat_operation_active()))
+            return create_message(session_id, role, *args, **kwargs)
 
         def capture_progress(*args, **kwargs):
+            command_threads.append(threading.get_ident())
+            operation_states.append(progress.is_chat_operation_active())
             if shared.state.textinfo and shared.state.textinfo.startswith('Processing...'):
                 progress_texts.append(shared.state.textinfo)
             return execute_command(*args, **kwargs)
@@ -560,6 +572,7 @@ class TestChatFileImports(unittest.TestCase):
                 patch.object(artifacts, 'storage_root', return_value=self.private_dir), \
                 patch.object(shared.state, 'job', ''), \
                 patch.object(shared.state, 'textinfo', None), \
+                patch.object(db, 'create_message', side_effect=capture_message), \
                 patch.object(chat_api, '_execute_chat_command', side_effect=capture_progress):
             submission = asyncio.run(chat_api.upload_chat_file(session['id'], upload))
             saved = db.get_session(session['id'])
@@ -579,6 +592,10 @@ class TestChatFileImports(unittest.TestCase):
         self.assertEqual(saved['drafts']['image']['steps'], 12)
         self.assertNotIn('seed', saved['drafts']['image'])
         self.assertEqual(list(self.private_dir.iterdir()), [])
+        self.assertNotIn(loop_thread, command_threads, 'upload commands ran on the event loop')
+        self.assertEqual(operation_states, [True, True])
+        self.assertEqual(message_states, [('user', True), ('assistant', True)])
+        self.assertFalse(progress.is_chat_operation_active())
 
     def test_text_upload_renders_hash_and_slash_comment_lines(self):
         session = self._create_session()
