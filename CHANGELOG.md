@@ -14,16 +14,16 @@ Slightly longer release cycle resulted in quite large set of updates:
   - [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher)
   - New **Watermark** module for both images and videos
   - **Detailer** (add *LocateAnything* model), **Story-Mode** (story style guidance, per-frame prompting), **Remove Background** (postprocessing mode)
-  - **Offloading** improvements (*pinning*, *streams*, etc.)  
+  - **Offloading** improvements, including *pinning*, *streams*, etc.
   - **Video encoding**, including codec improvements, color-space handling and overall quality
-  - **Image saving** improvements, including new formats, high-bit-depth support and HDR handling
+  - **Image encoding** improvements, including new formats, high-bit-depth support and HDR handling
 - Plus tons of minor improvements and bug fixes  
-  For example, faster server startup, improved *offline* mode, *hf mirror* handling, *model storage* consolidation, new *strict mode*, *image metadata* handling, new *image formats*, additional *prompt enhance* models, etc.  
+  For example, faster server startup, improved *offline* mode, *hf mirror* handling, *model storage* consolidation, new *strict mode*, *image metadata* handling, additional *prompt enhance* models, etc.  
 
 From **user docs** side, check out rewritten [AMD ROCm](https://vladmandic.github.io/sdnext-docs/AMD-ROCm) guide, new [Model Storage](https://vladmandic.github.io/sdnext-docs/Model-Storage) notes  
 And for **AI docs**, see [instructions](https://github.com/vladmandic/sdnext/blob/dev/AGENTS.md) and [skills](https://github.com/vladmandic/sdnext/blob/dev/.github/skills/README.md)  
 
-Plus [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
+See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
 
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
