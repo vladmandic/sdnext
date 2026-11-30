@@ -49,6 +49,8 @@ def get_model_type(pipe):
         model_type = 'chroma'
     elif "Flux3" in name:
         model_type = 'f3'
+    elif "BluePixel" in name:
+        model_type = 'bluepixel'
     elif "Flux2" in name:
         model_type = 'f2'
     elif "UltraFlux" in name:
@@ -109,7 +111,7 @@ def get_model_type(pipe):
         model_type = 'qwen21'
     elif 'Qwen' in name:
         model_type = 'qwen'
-    elif 'MOSSImage' in name or 'MossImage' in name:
+    elif 'MOSSImage' in name or 'MossImage' in name or name == 'MossRefPipeline':
         model_type = 'mossimage'
     elif 'MingImage' in name:
         model_type = 'mingimage'
@@ -170,6 +172,10 @@ def get_model_type(pipe):
         model_type = 'mochivideo'
     elif "Allegro" in name:
         model_type = 'allegrovideo'
+    elif 'PImageOSS' in name or 'PH3Image' in name:
+        model_type = 'ph3image'
+    elif 'MiniMaxH3Image' in name:
+        model_type = 'minimaxh3image'
     elif 'MiniMaxH3' in name:
         model_type = 'minimaxh3'
     # cloud models
@@ -234,6 +240,30 @@ class ModelData:
         if not self.locked:
             self.sd_refiner = v
 
+    def get_model_capabilities(self):
+        from modules.sd_models import DiffusersTaskType, get_class_task, get_task_class, pipe_serves_task
+        if self.sd_model is None:
+            return { 't2i': False, 'i2i': False, 'inpaint': False, 'instruct': False, 'modular': False }
+        cap_map = { 'TEXT_2_IMAGE': 't2i', 'IMAGE_2_IMAGE': 'i2i', 'INPAINTING': 'inpaint', 'INSTRUCT': 'instruct', 'MODULAR': 'modular' }
+        capabilities = { 't2i': False, 'i2i': False, 'inpaint': False, 'edit': False, 'video': False }
+        for task in DiffusersTaskType:
+            try:
+                task_class = get_task_class(self.sd_model, task)
+                if get_class_task(task_class) == task or pipe_serves_task(self.sd_model, task):
+                    if task.name in cap_map:
+                        capabilities[cap_map[task.name]] = True
+                    else:
+                        capabilities[task.name.lower()] = True
+            except Exception:
+                continue
+            if hasattr(self.sd_model, 'max_condition_images'):
+                capabilities['edit'] = True
+                capabilities['i2i'] = False
+                capabilities['inpaint'] = False
+            if hasattr(self.sd_model, 'is_video') and self.sd_model.is_video:
+                capabilities['video'] = True
+        return capabilities
+
 
 model_data = ModelData()
 
@@ -261,12 +291,8 @@ class Shared(ModuleType):
         model_data.set_sd_model(value)
 
     @property
-    def sd_refiner(self):
-        return model_data.get_sd_refiner()
-
-    @sd_refiner.setter
-    def sd_refiner(self, value):
-        model_data.set_sd_refiner(value)
+    def sd_model_name(self):
+        return model_data.sd_model_name
 
     @property
     def sd_model_type(self):
@@ -280,8 +306,26 @@ class Shared(ModuleType):
         return model_type
 
     @property
-    def sd_model_name(self):
-        return model_data.sd_model_name
+    def sd_model_capabilities(self):
+        try:
+            if model_data.sd_model is None:
+                return []
+            capabilities = model_data.get_model_capabilities()
+        except Exception:
+            capabilities = []
+        return capabilities
+
+    @property
+    def sd_refiner(self):
+        return model_data.get_sd_refiner()
+
+    @sd_refiner.setter
+    def sd_refiner(self, value):
+        model_data.set_sd_refiner(value)
+
+    @property
+    def sd_refiner_name(self):
+        return model_data.sd_refiner_name
 
     @property
     def sd_refiner_type(self):
@@ -293,10 +337,6 @@ class Shared(ModuleType):
         except Exception:
             model_type = 'unknown'
         return model_type
-
-    @property
-    def sd_refiner_name(self):
-        return model_data.sd_refiner_name
 
     @property
     def console(self):

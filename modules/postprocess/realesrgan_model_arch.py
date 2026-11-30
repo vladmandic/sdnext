@@ -1,6 +1,7 @@
 import os
 import math
 import queue
+import re
 import threading
 import cv2
 import numpy as np
@@ -13,6 +14,49 @@ from modules.logger import log, console
 from modules.upscaler import compile_upscaler
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def convert_rrdb_state_dict(state_dict):
+    if 'conv_first.weight' not in state_dict:
+        return state_dict
+
+    body_indices = {
+        int(match.group(1))
+        for key in state_dict
+        if (match := re.fullmatch(r'body\.(\d+)\.rdb[1-3]\.conv[1-5]\.(?:weight|bias)', key))
+    }
+    if not body_indices or body_indices != set(range(max(body_indices) + 1)):
+        raise ValueError('Invalid Real-ESRGAN RRDB checkpoint: body blocks are missing or non-contiguous')
+
+    upsample_indices = {
+        int(match.group(1))
+        for key in state_dict
+        if (match := re.fullmatch(r'conv_up(\d+)\.weight', key))
+    }
+    if not upsample_indices or upsample_indices != set(range(1, max(upsample_indices) + 1)):
+        raise ValueError('Invalid Real-ESRGAN RRDB checkpoint: upsample layers are missing or non-contiguous')
+
+    num_blocks = len(body_indices)
+    num_upsamples = len(upsample_indices)
+    converted = {}
+    for key, value in state_dict.items():
+        if key in ('conv_first.weight', 'conv_first.bias'):
+            converted[key.replace('conv_first.', 'model.0.')] = value
+        elif match := re.fullmatch(r'body\.(\d+)\.rdb([1-3])\.conv([1-5])\.(weight|bias)', key):
+            block, rdb, conv, parameter = match.groups()
+            converted[f'model.1.sub.{block}.RDB{rdb}.conv{conv}.0.{parameter}'] = value
+        elif key in ('conv_body.weight', 'conv_body.bias'):
+            converted[f'model.1.sub.{num_blocks}.{key.rsplit(".", 1)[1]}'] = value
+        elif match := re.fullmatch(r'conv_up(\d+)\.(weight|bias)', key):
+            layer, parameter = match.groups()
+            converted[f'model.{int(layer) * 3}.{parameter}'] = value
+        elif key in ('conv_hr.weight', 'conv_hr.bias'):
+            converted[f'model.{num_upsamples * 3 + 2}.{key.rsplit(".", 1)[1]}'] = value
+        elif key in ('conv_last.weight', 'conv_last.bias'):
+            converted[f'model.{num_upsamples * 3 + 4}.{key.rsplit(".", 1)[1]}'] = value
+        else:
+            converted[key] = value
+    return converted
 
 
 class RealESRGANer:
@@ -74,7 +118,7 @@ class RealESRGANer:
             keyname = 'params_ema'
         else:
             keyname = 'params'
-        model.load_state_dict(loadnet[keyname], strict=True)
+        model.load_state_dict(convert_rrdb_state_dict(loadnet[keyname]), strict=True)
 
         model.eval()
         if self.half:

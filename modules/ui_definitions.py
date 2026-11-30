@@ -112,7 +112,11 @@ def create_settings(cmd_opts):
 
     # --- Model Options ---
     options_templates.update(options_section(('model_options', "Model Options"), {
-        "model_modular_sep": OptionInfo("<h2>Modular Pipelines</h2>", "", gr.HTML),
+        "model_krea2_sep": OptionInfo("<h2>Krea 2</h2>", "", gr.HTML),
+        "model_krea2_ref": OptionInfo("disabled", "Krea 2 reference mode", gr.Radio, {"choices": ['disabled', 'vision-only', 'append', 'prepend'] }),
+        "model_krea2_dense": OptionInfo(False, "Use dense masking"),
+        "model_moss_sep": OptionInfo("<h2>MOSS-Image</h2>", "", gr.HTML),
+        "model_moss_ref": OptionInfo("disabled", "MOSS-Image reference mode", gr.Radio, {"choices": ['disabled', 'vision-only', 'append', 'prepend'] }),
         "model_google_sep": OptionInfo("<h2>Google GenAI</h2>", "", gr.HTML),
         "google_use_vertexai": OptionInfo(False, "Google cloud use VertexAI endpoints"),
         "google_api_key": OptionInfo("", "Google cloud API key", gr.Textbox, secret=True, env_var='GOOGLE_API_KEY'),
@@ -120,8 +124,6 @@ def create_settings(cmd_opts):
         "google_location_id": OptionInfo("", "Google Cloud location ID", gr.Textbox),
         "model_xai_sep": OptionInfo("<h2>XAI Grok</h2>", "", gr.HTML),
         "xai_api_key": OptionInfo("", "XAI Grok API key", gr.Textbox, secret=True, env_var='XAI_API_KEY'),
-        "model_krea2_sep": OptionInfo("<h2>Krea 2</h2>", "", gr.HTML),
-        "model_krea2_dense": OptionInfo(False, "Use dense masking"),
         "model_sd3_sep": OptionInfo("<h2>Stable Diffusion 3.x</h2>", "", gr.HTML),
         "model_sd3_disable_te5": OptionInfo(False, "Disable T5 text encoder"),
         "model_h1_sep": OptionInfo("<h2>HiDream</h2>", "", gr.HTML),
@@ -131,7 +133,7 @@ def create_settings(cmd_opts):
         "model_wan_boundary": OptionInfo(-1, "Stage boundary ratio", gr.Slider, {"minimum": -1, "maximum": 1.0, "step": 0.05 }),
         "model_chrono_sep": OptionInfo("<h2>ChronoEdit</h2>", "", gr.HTML),
         "model_chrono_temporal_steps": OptionInfo(0, "Temporal steps", gr.Slider, {"minimum": 0, "maximum": 50, "step": 1 }),
-        "model_qwen_layer_sep": OptionInfo("<h2>Qwen layered</h2>", "", gr.HTML),
+        "model_qwen_layer_sep": OptionInfo("<h2>Qwen-Layered</h2>", "", gr.HTML),
         "model_qwen_layers": OptionInfo(2, "Qwen layered number of layers", gr.Slider, {"minimum": 2, "maximum": 9, "step": 1 }),
         "model_ernie_sep": OptionInfo("<h2>ERNIE-Image</h2>", "", gr.HTML),
         "model_ernie_enable_pe": OptionInfo(False, "Enable prompt-enhance"),
@@ -155,6 +157,7 @@ def create_settings(cmd_opts):
         "offload_balanced_sep": OptionInfo("<h2>Balanced Offload</h2>", "", gr.HTML),
         "diffusers_offload_pre": OptionInfo(True, "Offload during pre-forward", gr.Checkbox, {"visible": False}),
         "diffusers_offload_streams": OptionInfo(False, "Offload using streams"),
+        "diffusers_offload_pin": OptionInfo(False, "Pin offload memory"),
         "diffusers_offload_min_gpu_memory": OptionInfo(startup_offload_min_gpu, "Offload low watermark", gr.Slider, {"minimum": 0, "maximum": 1, "step": 0.01 }),
         "diffusers_offload_max_gpu_memory": OptionInfo(startup_offload_max_gpu, "Offload GPU high watermark", gr.Slider, {"minimum": 0.1, "maximum": 1, "step": 0.01 }),
         "diffusers_offload_max_cpu_memory": OptionInfo(0.90, "Offload CPU high watermark", gr.Slider, {"minimum": 0, "maximum": 1, "step": 0.01, "visible": False }),
@@ -471,6 +474,7 @@ def create_settings(cmd_opts):
     # --- Server Settings ---
     options_templates.update(options_section(('server', "Server Settings"), {
         "server_listen": OptionInfo(False, "Listen on all interfaces", gr.Checkbox),
+        "scheduler_state": OptionInfo("Paused", "Scheduler state", gr.Dropdown, {"choices": ["Active", "Paused", "Auto", "Stopped"]}),
         "server_status": OptionInfo(120, "Automatic server status monitor rate", gr.Number, {"minimum": 0, "maximum": 1000, "step": 1}),
         "server_monitor": OptionInfo(0, "Automatic server memory monitor rate", gr.Number, {"minimum": 0, "maximum": 1000, "step": 1}),
         "server_rate_limit": OptionInfo(300, "API base rate limit rate", gr.Number, {"minimum": 0, "maximum": 1000, "step": 1}),
@@ -490,12 +494,14 @@ def create_settings(cmd_opts):
         "unet_dir": OptionInfo(os.path.join(paths.models_path, 'UNET'), "Folder with UNET files", folder=True),
         "te_dir": OptionInfo(os.path.join(paths.models_path, 'Text-encoder'), "Folder with Text encoder files", folder=True),
         "lora_dir": OptionInfo(os.path.join(paths.models_path, 'Lora'), "Folder with LoRA network(s)", folder=True),
-        "styles_dir": OptionInfo(os.path.join(paths.models_path, 'styles'), "File or Folder with user-defined styles", folder=True),
+        "styles_dir": OptionInfo(os.path.join(paths.models_path, 'styles'), "Folder with user-defined styles", folder=True),
         "wildcards_dir": OptionInfo(os.path.join(paths.models_path, 'wildcards'), "Folder with user-defined wildcards", folder=True),
         "autocomplete_dir": OptionInfo(os.path.join(paths.models_path, 'autocomplete'), "Folder with tag autocomplete files", folder=True),
         "embeddings_dir": OptionInfo(os.path.join(paths.models_path, 'embeddings'), "Folder with textual inversion embeddings", folder=True),
         "control_dir": OptionInfo(os.path.join(paths.models_path, 'control'), "Folder with Control models", folder=True),
         "yolo_dir": OptionInfo(os.path.join(paths.models_path, 'yolo'), "Folder with Yolo models", folder=True),
+        "chat_dir": OptionInfo(os.path.join(paths.models_path, 'chat'), "Folder for chat database", folder=True),
+        "chat_upload_dir": OptionInfo("", "Folder for chat artifacts; leave empty for default", folder=True),
         "scheduler_dir": OptionInfo(os.path.join(paths.models_path, 'scheduler'), "Folder for scheduler database", folder=True),
         "esrgan_models_path": OptionInfo(os.path.join(paths.models_path, 'ESRGAN'), "Folder with ESRGAN models", folder=True),
         "bsrgan_models_path": OptionInfo(os.path.join(paths.models_path, 'BSRGAN'), "Folder with BSRGAN models", folder=True),
@@ -520,9 +526,11 @@ def create_settings(cmd_opts):
     options_templates.update(options_section(('saving-images', "Media Options"), {
         "samples_save": OptionInfo(True, "Save all generated media"),
         "keep_incomplete": OptionInfo(True, "Save interrupted media"),
-        "samples_format": OptionInfo('jpg', 'Image file format', gr.Dropdown, {"choices": ["jpg", "png", "webp", "tiff", "jp2", "jxl", "heif"]}),
+        "samples_format": OptionInfo('jpg', 'Image file format', gr.Dropdown, {"choices": ["jpg", "png", "webp", "tiff", "jp2", "jxl", "heif", "avif", "exr"]}),
         "jpeg_quality": OptionInfo(90, "Image quality", gr.Slider, {"minimum": 1, "maximum": 100, "step": 1}),
         "img_max_size_mp": OptionInfo(1000, "Image maximum size (MP)", gr.Slider, {"minimum": 10, "maximum": 2000, "step": 1}),
+        "image_max_depth": OptionInfo(False, "Save images with maximum bit depth"),
+        "image_max_hdr": OptionInfo(False, "Save images as HDR"),
         "ui_video_convert": OptionInfo(False, "Videos convert for UI playback"),
         "webp_lossless": OptionInfo(False, "Image WebP lossless compression"),
         "save_selected_only": OptionInfo(True, "UI save only saves selected image"),
@@ -532,7 +540,7 @@ def create_settings(cmd_opts):
 
         "image_sep_grid": OptionInfo("<h2>Grid Options</h2>", "", gr.HTML),
         "grid_save": OptionInfo(True, "Save all generated image grids"),
-        "grid_format": OptionInfo('jpg', 'File format', gr.Dropdown, {"choices": ["jpg", "png", "webp", "tiff", "jp2", "jxl"]}),
+        "grid_format": OptionInfo('jpg', 'Grid file format', gr.Dropdown, {"choices": ["jpg", "png", "webp", "tiff", "jp2", "jxl"]}),
         "n_rows": OptionInfo(-1, "Grid max rows count", gr.Slider, {"minimum": -1, "maximum": 16, "step": 1}),
         "n_cols": OptionInfo(-1, "Grid max columns count", gr.Slider, {"minimum": -1, "maximum": 16, "step": 1}),
         "grid_background": OptionInfo("#000000", "Grid background color", gr.ColorPicker, {}),
@@ -553,11 +561,6 @@ def create_settings(cmd_opts):
         "save_images_before_detailer": OptionInfo(False, "Save image before detailer"),
         "save_images_before_color_correction": OptionInfo(False, "Save image before color correction"),
         "gradio_skip_video": OptionInfo(False, "Do not display video output in UI"),
-
-        "image_sep_watermark": OptionInfo("<h2>Watermarking</h2>", "", gr.HTML),
-        "image_watermark": OptionInfo('', "Invisible watermark string"),
-        "image_watermark_position": OptionInfo('none', 'Image watermark position', gr.Dropdown, {"choices": ["none", "top/left", "top/center", "top/right", "bottom/left", "bottom/center", "bottom/right", "center", "random"]}),
-        "image_watermark_image": OptionInfo('', "Image watermark file"),
     }))
 
     # --- Media Paths ---
@@ -659,13 +662,6 @@ def create_settings(cmd_opts):
         "send_size": OptionInfo(False, "Send size when sending prompt or image to another interface", gr.Checkbox, {"visible": False}),
     }))
 
-    # --- Scheduler ---
-    options_templates.update(options_section(('scheduler', "Scheduler"), {
-        "scheduler_state": OptionInfo("Paused", "Scheduler state", gr.Dropdown, {"choices": ["Active", "Paused", "Auto", "Stopped"], "visible": False}),
-        "scheduler_start": OptionInfo("09:00", "Scheduler start time", gr.Textbox, {"visible": False}),
-        "scheduler_end": OptionInfo("18:00", "Scheduler end time", gr.Textbox, {"visible": False}),
-    }))
-
     # --- Live Previews ---
     options_templates.update(options_section(('live-preview', "Live Previews"), {
         "show_progress_every_n_steps": OptionInfo(1, "Live preview display period", gr.Slider, {"minimum": 0, "maximum": 20, "step": 1, "visible": False}),
@@ -674,7 +670,6 @@ def create_settings(cmd_opts):
         "live_preview_force": OptionInfo(False, "Force live previews on each step"),
         "live_preview_require_focus": OptionInfo(True, "Pause live previews when tab is not focused"),
         "live_preview_downscale": OptionInfo(True, "Downscale high resolution live previews"),
-        "taesd_layers": OptionInfo(3, "Tiny: decode layers", gr.Slider, {"minimum": 1, "maximum": 3, "step": 1}),
         "taesd_frames": OptionInfo(4, "Tiny: video frames", gr.Slider, {"minimum": -1, "maximum": 32, "step": 1, "visible": False}),
 
         "notification_audio_enable": OptionInfo(False, "Play a notification upon completion"),
@@ -714,8 +709,8 @@ def create_settings(cmd_opts):
         "diffuser_cache_config": OptionInfo(True, "Use cached model config when available"),
         "huggingface_token": OptionInfo('', 'HuggingFace token', gr.Textbox, {"lines": 2}, secret=True, env_var='HF_TOKEN'),
         "hf_transfer_mode": OptionInfo("XET", "HuggingFace download method", gr.Dropdown, {"choices": ['HTTP', 'XET', 'XET HighPerformance', 'XET Sequential']}),
-        "huggingface_mirror": OptionInfo('', 'HuggingFace mirror', gr.Textbox),
-        "offline_mode": OptionInfo(False, 'Force offline mode', gr.Checkbox),
+        "huggingface_mirror": OptionInfo('None', 'HuggingFace mirror', gr.Dropdown, {"choices": ['None', 'HF-Mirror']}),
+        "offline_mode": OptionInfo(False, 'Force offline mode', gr.Checkbox).needs_restart(),
 
         "diffusers_model_load_variant": OptionInfo("default", "Preferred Model variant", gr.Radio, {"choices": ['default', 'fp32', 'fp16']}),
         "diffusers_vae_load_variant": OptionInfo("default", "Preferred VAE variant", gr.Radio, {"choices": ['default', 'fp32', 'fp16']}),
@@ -810,6 +805,12 @@ def create_settings(cmd_opts):
                 "autocomplete_min_chars": OptionInfo(3, "Min autocomplete chars", gr.Slider, {"minimum": 2, "maximum": 6, "step": 1, "visible": False}),
                 "autocomplete_keep_underscores": OptionInfo(False, "Keep underscores in autocomplete", gr.Checkbox, {"visible": False}),
                 "autocomplete_append_comma": OptionInfo(True, "Append comma after autocomplete", gr.Checkbox, {"visible": False}),
+                "autocomplete_at_prefix_artist": OptionInfo(False, "Keep @ on artist insert", gr.Checkbox, {"visible": False}),
+                "autocomplete_translations": OptionInfo(False, "Foreign-term translations in autocomplete", gr.Checkbox, {"visible": False}),
+
+                # Scheduler settings (controlled via Scheduler Tab UI)
+                "scheduler_start": OptionInfo("09:00", "Scheduler start time", gr.Textbox, {"visible": False}),
+                "scheduler_end": OptionInfo("18:00", "Scheduler end time", gr.Textbox, {"visible": False}),
 
                 # Caption settings (controlled via Caption Tab UI)
                 "caption_default_type": OptionInfo("VLM", "Default caption type", gr.Radio, {"choices": ["VLM", "OpenCLiP", "Tagger"], "visible": False}),

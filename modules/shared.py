@@ -71,7 +71,7 @@ restricted_opts = {
     "outdir_init_images"
 }
 resize_modes = ["None", "Fixed", "Crop", "Fill", "Outpaint", "Context aware"]
-max_workers = 12
+max_workers = int(os.environ.get("SD_THREADS", 8))
 default_hfcache_dir = os.environ.get("SD_HFCACHEDIR", None) or os.path.join(paths.models_path, 'huggingface')
 state = shared_state.State()
 models_path = paths.models_path
@@ -102,7 +102,7 @@ devices.backend = devices.get_backend(cmd_opts)
 devices.device = devices.get_optimal_device()
 mem_stat = memory_stats()
 cpu_memory = round(mem_stat['ram']['total'] if "ram" in mem_stat else 0)
-gpu_memory = round(mem_stat['gpu']['total'] if "gpu" in mem_stat else 0)
+gpu_memory = round(mem_stat['gpu']['available'] if "gpu" in mem_stat else 0)
 if gpu_memory == 0:
     gpu_memory = cpu_memory
 native = backend == Backend.DIFFUSERS
@@ -165,6 +165,8 @@ cmd_opts = cmd_args.settings_args(opts, cmd_opts)
 cmd_opts = cmd_args.override_args(opts, cmd_opts)
 if cmd_opts.locale is not None:
     opts.data['ui_locale'] = cmd_opts.locale
+if cmd_opts.offline:
+    opts.data['offline_mode'] = True
 
 log.debug('Initializing: backend')
 if cmd_opts.use_xformers:
@@ -237,5 +239,6 @@ if TYPE_CHECKING:
     sd_model: DiffusionPipeline | None
     sd_refiner: DiffusionPipeline | None
     sd_model_type: str
+    sd_model_capabilities: dict
     sd_refiner_type: str
     sd_loaded: bool

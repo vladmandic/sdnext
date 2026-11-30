@@ -1,9 +1,8 @@
 import math
 import gradio as gr
 from modules import images, scripts_manager
-from modules.processing import process_images
+from modules.processing import process_images, fix_seed
 from modules.shared import opts, log
-import modules.sd_samplers
 
 
 class PromptMatrixScript(scripts_manager.Script):
@@ -28,7 +27,7 @@ class PromptMatrixScript(scripts_manager.Script):
         return [put_at_start, different_seeds, prompt_type, variations_delimiter, margin_size]
 
     def run(self, p, put_at_start, different_seeds, prompt_type, variations_delimiter, margin_size): # pylint: disable=arguments-differ
-        modules.processing.fix_seed(p)
+        fix_seed(p)
         # Raise error if promp type is not positive or negative
         if prompt_type not in ["positive", "negative"]:
             raise ValueError(f"Unknown prompt type {prompt_type}")
@@ -65,11 +64,12 @@ class PromptMatrixScript(scripts_manager.Script):
         else:
             p.negative_prompt = all_prompts
         p.seed = [int(p.seed + (i if different_seeds else 0)) for i in range(len(all_prompts))]
+        p.all_prompts, p.all_negative_prompts, p.all_seeds = [], [], [] # rebuilt from the lists above; fix_seed left one seed
         p.prompt_for_display = positive_prompt
         processed = process_images(p)
 
         if images.check_grid_size(processed.images):
-            grid = images.image_grid(processed.images, p.batch_size, rows=1 << ((len(prompt_matrix_parts) - 1) // 2))
+            grid = images.image_grid(processed.images, rows=1 << ((len(prompt_matrix_parts) - 1) // 2))
             grid = images.draw_prompt_matrix(grid, processed.images[0].width, processed.images[0].height, prompt_matrix_parts, margin_size)
             processed.images.insert(0, grid)
             processed.index_of_first_image = 1

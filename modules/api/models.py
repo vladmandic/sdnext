@@ -148,8 +148,8 @@ class ItemStyle(BaseModel):
     preview: str | None = Field(title="Preview", description="URL to the style preview image")
 
 class ItemUNet(BaseModel):
-    name: str = Field(title="Name", description="UNet/DiT name")
-    filename: str | None = Field(title="Filename", description="Path to the UNet/DiT file")
+    name: str = Field(title="Name", description="Finetune name")
+    filename: str | None = Field(title="Filename", description="Path to the Finetune file")
 
 class ItemExtraNetwork(BaseModel):
     name: str = Field(title="Name", description="Network short name")
@@ -297,6 +297,7 @@ class ResTxt2Img(BaseModel):
     images: list[str] | None = Field(default=None, title="Image", description="The generated images in base64 format.")
     parameters: dict = Field(title="Parameters", description="The request parameters echoed back.")
     info: str = Field(title="Info", description="Generation info string with all parameters used.")
+    error: str | None = Field(default=None, title="Error", description="Failure that stopped the job after the returned images; unset when every batch completed.")
 
 ReqImg2Img = PydanticModelGenerator(
     "StableDiffusionProcessingImg2Img",
@@ -329,6 +330,7 @@ class ResImg2Img(BaseModel):
     images: list[str] | None = Field(default=None, title="Image", description="The generated images in base64 format.")
     parameters: dict = Field(title="Parameters", description="The request parameters echoed back.")
     info: str = Field(title="Info", description="Generation info string with all parameters used.")
+    error: str | None = Field(default=None, title="Error", description="Failure that stopped the job after the returned images; unset when every batch completed.")
 
 class FileData(BaseModel):
     data: str = Field(title="File data", description="Base64 representation of the file")
@@ -514,11 +516,18 @@ class ResPreprocess(BaseModel):
     info: str = Field(title="Preprocess info", description="Response string from preprocessing task.")
 
 class ReqWatermark(BaseModel):
-    image: str = Field(title="Image", description="Base64-encoded image to apply or retrieve watermark")
-    wm_text: str | None = Field(default=None, title="Watermark Text", description="Text to use for the watermark")
+    image: str | None = Field(default=None, title="Image", description="Base64-encoded image to apply or retrieve watermark")
+    video: str | None = Field(default=None, title="Video", description="Base64-encoded video to apply a visible watermark to")
+    wm_text: str | None = Field(default=None, title="Watermark Text", description="Text to use for the invisiblewatermark")
     wm_image: str | None = Field(default=None, title="Watermark Image", description="Base64-encoded image to use as the watermark")
-    position: str = Field(default="none", title="Position", description="Position of the watermark on the image")
-    fmt: str = Field(default="PNG", title="Format", description="Output image format for the watermarked image")
+    position: str = Field(default="none", title="Position", description="Position of the watermark")
+    mask: bool = Field(default=False, title="Mask", description="Remove the background from the watermark image before applying it")
+    scale: float = Field(default=1.0, gt=0, title="Scale", description="Scale factor for the watermark image")
+    opacity: float = Field(default=1.0, ge=0, le=1, title="Opacity", description="Opacity of the watermark image")
+    pad: int = Field(default=0, ge=0, title="Padding", description="Padding from the selected position")
+    verify: bool = Field(default=False, title="Verify", description="Verify the invisible text watermark after embedding")
+    video_format: str | None = Field(default=None, title="Video format", description="Video container extension when video is supplied as raw base64; defaults to mp4")
+    image_format: str = Field(default="PNG", title="Image format", description="Output image format for the watermarked image; defaults to PNG")
 
 
 fields = {}

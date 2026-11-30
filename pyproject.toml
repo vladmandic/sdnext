@@ -12,6 +12,7 @@ target-version = "py310"
 exclude = [
     "venv",
     ".git",
+    "extensions-builtin/sdnq",
 ]
 
 [tool.ruff.lint]
@@ -54,6 +55,7 @@ ignore = [
     "E721",   # Do not compare types
     "E731",   # Do not assign a `lambda` expression
     "E741",   # Ambiguous variable name
+    "EXE001", # Executable file check
     "F401",   # Import unused
     "F403",   # Import star
     "I001",   # Import block is un-sorted
@@ -419,25 +421,29 @@ exclude = [
 ]
 
 [tool.ty.rules]
-call-non-callable = "ignore"
-call-top-callable = "ignore"
+abstract-class-instantiation = "ignore"
+not-callable = "ignore"
+call-to-function-with-unknown-signature = "ignore"
 deprecated = "ignore"
+import-not-found = "ignore"
+incompatible-method-override = "ignore"
+incompatible-mutable-override = "ignore"
 invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 invalid-attribute-access = "ignore"
-invalid-method-override = "ignore"
-invalid-mutable-override = "ignore"
 invalid-parameter-default = "ignore"
+lost-keyword-for-regular-parameter = "ignore"
 missing-argument = "ignore"
+missing-attribute = "ignore"
+missing-union-attribute = "ignore"
 no-matching-overload = "ignore"
 not-subscriptable = "ignore"
 possibly-missing-attribute = "ignore"
 possibly-missing-submodule = "ignore"
 unknown-argument = "ignore"
-unresolved-attribute = "ignore"
-unresolved-import = "ignore"
 unsupported-base = "ignore"
 unsupported-operator = "ignore"
+unused-ignore-comment = "ignore"
 unused-type-ignore-comment = "ignore"
 
 [tool.codespell]
@@ -446,3 +452,45 @@ ignore-words-list = [
   "te", "nd", "TE", "padd", "inpt", "thw", "thre", "tipe", "ACI", "Foto", "CNA", "LAMA", "lama", "LaMa", "SOM", "COO", "trU", "PatchIn", "AllTime",
   "youre", "thats", "dont", "whats", "havent", "isnt", "doesnt", "cant", "theres", "receipe", "splitted", "spacial", "patchs",
 ]
+
+[tool.pyrefly]
+project-includes = [
+    "*.py",
+    "cli/**/*.py",
+    "modules/**/*.py",
+    "pipelines/**/*.py",
+    "scripts/**/*.py",
+    "extensions-builtin/**/*.py",
+]
+project-excludes = [
+    "**/.*",
+    ".git/",
+    "**/node_modules",
+    "**/__pycache__",
+    "venv",
+    "modules/caption/deepbooru_model.py",
+]
+python-platform = "all"
+python-version = "3.11.0"
+preset = "default"
+infer-with-first-use = false
+
+[tool.pyrefly.errors]
+attribute-assign-on-never = "ignore"
+bad-argument-type = "ignore"
+bad-assignment = "ignore"
+bad-function-definition = "ignore"
+bad-index = "ignore"
+bad-override = "ignore"
+bad-unpacking = "ignore"
+deprecated = "ignore"
+invalid-inheritance = "ignore"
+missing-attribute = "ignore"
+missing-import = "ignore"
+no-matching-overload = "ignore"
+not-callable = "ignore"
+unexpected-keyword = "ignore"
+unnecessary-type-conversion = "ignore"
+unsupported-operation = "ignore"
+untyped-import = "ignore"
+unbound-name = "ignore"

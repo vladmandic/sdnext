@@ -1,9 +1,10 @@
-# required for `python>=3.12`; 77.0.3 is the minimum torch accepts and still ships pkg_resources
+# python
 setuptools==77.0.3
 wheel
 
 # standard
 anyio
+av
 filetype
 future
 GitPython
@@ -16,6 +17,7 @@ toml
 voluptuous
 limits
 orjson
+json_repair
 ftfy
 websockets
 httptools
@@ -25,14 +27,14 @@ fastapi==0.124.4
 uvicorn==0.52.4
 rich==15.0.0
 safetensors==0.8.0
-peft==0.21.2
+peft==0.22.0
 httpx==0.28.1
 requests==2.34.2
 tqdm==4.70.1
-accelerate==1.15.0
+accelerate==1.16.0
 einops==0.8.2
-huggingface_hub==2.3.0
-hf_xet==1.7.0
+huggingface_hub==2.5.0
+hf_xet==1.8.0
 pandas==2.3.1
 protobuf==7.36.2
 pytorch_lightning==2.6.6
@@ -44,6 +46,9 @@ typing-extensions==4.16.0
 sentencepiece==0.2.2
 
 # lint
+ty
 ruff
 pylint
+pyright
 pre-commit
+codespell

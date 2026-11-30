@@ -1,5 +1,234 @@
 # Change Log for SD.Next
 
+## Update for 2026-11-30
+
+### Highlights for 2026-11-30
+
+Slightly longer release cycle resulted in quite large set of updates:
+- New top-level interface: [Chat](https://vladmandic.github.io/sdnext-docs/Chat/)!  
+  Allows both interactive and automated (scripted) conversational workflows for generating, editing, and processing images and videos  
+- New/Enhanced models:
+  - New models: **MiniMax-H3-Image**, **PunaAI-H3-Image**, **BluePixel-Turbo**
+  - Updates to **MOSS-Image** and **Krea-2** to allow reference-mode and use of *control-style*, *style-transfer* and *identity-preserving* LoRAs
+- Larger updates to:
+  - [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher)
+  - New **Watermark** module for both images and videos
+  - **Detailer** (add *LocateAnything* model), **Story-Mode** (story style guidance, per-frame prompting), **Remove Background** (postprocessing mode)
+  - **Offloading** improvements, including *pinning*, *streams*, etc.
+  - **Video encoding**, including codec improvements, color-space handling and overall quality
+  - **Image encoding** improvements, including new formats, high-bit-depth support and HDR handling
+- Plus tons of minor improvements and bug fixes  
+  For example, faster server startup, improved *offline* mode, *hf mirror* handling, *model storage* consolidation, new *strict mode*, *image metadata* handling, additional *prompt enhance* models, etc.  
+
+From **user docs** side, check out rewritten [AMD ROCm](https://vladmandic.github.io/sdnext-docs/AMD-ROCm) guide, new [Model Storage](https://vladmandic.github.io/sdnext-docs/Model-Storage) notes  
+And for **AI docs**, see [instructions](https://github.com/vladmandic/sdnext/blob/dev/AGENTS.md) and [skills](https://github.com/vladmandic/sdnext/blob/dev/.github/skills/README.md)  
+
+See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
+
+[Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
+
+### Details for 2026-11-30
+
+- [Chat](https://vladmandic.github.io/sdnext-docs/Chat/): New top-level interface  
+  See [chat docs](https://vladmandic.github.io/sdnext-docs/Chat/) for more details as this is quite an extensive module  
+  - Can be used as an interactive interface for generating, editing and processing images and videos through conversational prompts  
+  - Can be used for advanced scripting and automation within SD.Next  
+  - Chat supports all *text2image, image2image, image-edit, processing* workflows  
+  - Chat supports limited *video* workflows  
+  - Allows for full control of SD.Next generation parameters and settings  
+  - Allows for persistent context across interactions  
+- **Models**:
+  - [MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image)  
+    MiniMax-H3 33B transformer without audio layers, distilled to 6 steps without guidance, sharing the MiniMax-H3 text encoder  
+    text-to-image and editing with up to 16 reference images at 4 to 20 megapixels  
+    pre-quantized [SDNQ uint4](https://huggingface.co/SD-Next/MiniMax-H3-Image-SDNQ-uint4-svd-hadamard-dynamic) variant available in quantized references  
+  - [PunaAI-H3-Image](https://huggingface.co/PrunaAI/P-Image-OSS)  
+    Pruna took similar approach to MiniMax and separately distilled existing video model to a custom image model  
+    supports up to 8 condition images  
+  - [BluePixel-Turbo](https://huggingface.co/openvivo/BluePixel-Turbo)  
+    BluePixel is retrained FLUX.2-Klein-9B with DCAE-F64 autoencoder and then distilled with four-step SATP  
+    result is turbo-style 9B instruction-based image editing model with native 2K/4K outputs  
+  - [OpenMOSS MOSS-Image](https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base) *reference-mode*
+    add support for reference-mode where image is passed through vision-encoder instead of being directly used as a condition  
+    this also enables use of [control-style LoRA](https://huggingface.co/collections/thedeoxen/moss-image-control) modules  
+    enable in *settings -> model options -> moss image* (requires model reload) (see tooltips for explanation of modes)  
+  - [Krea 2](https://huggingface.co/krea/Krea-2-Turbo) *reference-mode*  
+    add support for reference-mode where image is passed through vision-encoder instead of being directly used as a condition  
+    enable in *settings -> model options -> krea 2* (requires model reload) (see tooltips for explanation of modes)  
+    tip: use *append* mode with [Style-Transfer LoRA](https://huggingface.co/ostris/krea2_turbo_style_reference) and *prepend* mode with [Identity-Preserving LoRA](https://huggingface.co/conradlocke/krea2-identity-edit)  
+- [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher) updates
+  - compatibility with latest server version
+  - allow switching branches on-the-fly
+  - autodetect of VS build tools installation
+  - improved path handling
+  - improved upgrade procedure
+  - update tools and dependencies
+- **Model Storage**:  
+  Huggingface has changed how model BLOBs are handled  
+  see [Model Storage](https://vladmandic.github.io/sdnext-docs/Model-Storage/) for details  
+- **Coding**  
+  expand ai/ml instructions and skills  
+  see [instructions](https://github.com/vladmandic/sdnext/blob/dev/AGENTS.md) and [skills](https://github.com/vladmandic/sdnext/blob/dev/.github/skills/README.md) for details  
+- **Video**: Major cleanup of video encoding end-to-end
+  - *av* installs with the core requirements
+  - new endpoint `GET /sdapi/v1/video/codecs`
+  - *Video codec* in scripts, control and create video lists the codec presets
+  - codec error results in error instead of crash
+  - legacy video defaults to `h264`
+  - per-codec pixel format in codec presets, odd frame sizes cropped for `420` formats
+  - `bt.709` colour conversion with colour tags, fractional frame rates kept
+  - *Videos convert for UI playback* improved conversion
+  - remove `vaapi` codec presets
+  - unify video encoding and decoding paths through *pyav*
+  - `bt.709` colour conversion with colour tags, fractional frame, clip rotation
+  - `mkv` and `webm` frame counts read from each track
+  - ltx condition video: skipping frames keeps the first frame
+- **Image**
+  - add support for `AVIF` and `EXR` image formats
+  - improve metadata handling for all advanced image formats
+  - high-bit-depth support for all advanced image formats  
+    enable in *settings -> media options -> save images with maximum bit depth*  
+    see hints for details  
+  - optional sdr-to-hdr for supported formats by expanding highlights from the SDR image using PQ-coded BT.2020  
+    enable in *settings -> media options -> save images as hdr*  
+- **Scripts/Postprocessing**
+  - new **Watermark** processing and post-processing workflow  
+    adds *mask, scale, opacity, padding* options, compatible with both images and videos  
+    add `cli/api-watermark.py` as command-line interface and example for watermark processing using api  
+  - updates to **Story mode**  
+    add story style guidance options  
+    add frame-prompt as a way to manually specify per-frame overrides  
+    much stronger story continuity and cohesion  
+    improved llm parsing  
+  - updates to **Prompt enhance**
+    including new [ibm-granite-4.2](https://huggingface.co/ibm-granite/granite-4.2-3b) model support  
+  - allow **Remove background** as post-processing task
+  - add **HDR convert** process-task which converts regular SDR image to HDR  
+    *note*: HDR conversion requires compatible image format: *settings -> media options -> image file format*  
+    supported: JPEG Gain Map, TIFF 16-bit, PNG with cICP, OpenEXR, AVIF, JPEG XL  
+- **Torch**
+  - update cuda to `torch==2.15.0+cu132`
+  - update rocm/linux to `torch==2.15.0+rocm10.0`
+  - update rocm/windows to `torch==2.15.0+rocm10.2.0`  
+- **Docs**
+  - new [Model Storage](https://vladmandic.github.io/sdnext-docs/Model-Storage)
+  - new [Image Formats](https://vladmandic.github.io/sdnext-docs/Image-Formats)
+  - rewritten [AMD ROCm](https://vladmandic.github.io/sdnext-docs/AMD-ROCm)
+  - rewritten [AMD ROCm for Windows](https://vladmandic.github.io/sdnext-docs/AMD-ROCm-Windows)
+  - rewritten [AMD ROCm for Linux](https://vladmandic.github.io/sdnext-docs/AMD-ROCm-Linux)
+- **Model Offloading**
+  - balanced offload now considers vram available to sdnext, not total gpu vram
+  - new pinned offload option  
+    instead of running onload (cpu-to-gpu) and offload (gpu-to-cpu),  
+    it keeps cpu-resident tensors and runs onload-only with gpu-copy dispose instead of offload  
+    uses slightly more system ram (e.g. 1gb on krea2), but eliminates the need for offload operations  
+    *settings -> model offloading -> pin offload memory*  
+  - configurable use of non-blocking moves  
+    *settings -> model offloading -> non-blocking move operations*  
+  - improved use of torch-streams  
+    *settings -> model offloading -> Offload using streams*  
+- **Other**
+  - stricter **offline mode** enforcement  
+    set via *settings -> model loading* or via cmd arg `--offline`  
+    offline mode now disables *reference* models and also applies to *auxiliary* models  
+  - updates to **detailer**  
+    add support for <https://huggingface.co/nvidia/LocateAnything-3B>  
+    *hint*: add *locate* or *detect* before specifying object(s) to find  
+  - improved handling of **HuggingFace mirror** settings
+    *note*: `hf-mirror.com` does not actually mirror entire huggingface, only some  
+    the rest are redirected back to `huggingface.co` which is still under standard access control operations  
+  - log **model capabilities** on load  
+    example: `{'t2i': True, 'i2i': False, 'inpaint': False, 'edit': True, 'video': False}`  
+  - add env var `SD_STRICT` which will enable strict mode  
+    in strict mode, read/parse/write errors will cause the application to exit immediately  
+  - networks **UNet/DiT** has been renamed to **Finetune**
+  - obsolete use of `basicsr`
+- **Internal**
+  - modernui css: use a build process for `/css` instead of monolithic single `style.css`
+  - restructure `lint` workflows
+  - unify image save and metadata parsing between ui/cli/api  
+  - remove *xyz-grid* selectable-script (always-on is primary choice)
+  - faster server startup
+  - unified threading for scan operations
+  - capture additional timing/profiling info
+- **Fixes**
+  - api: *txt2img*, *img2img* and *control* answer *500* with the error when the generation fails, instead of *200* with no images
+  - api: *txt2img*, *img2img* and *control* responses carry an *error* field when a later batch fails after earlier batches returned images
+  - api: failed video return 500 with the error instead of 499
+  - api: ts video files served as *video/mp2t*
+  - autocomplete: *Keep @ on artist insert* applies after a page reload
+  - caption: pass args by name, thanks @ryanmeador
+  - cloud: update google veo and omni endpoints
+  - control: image metadata is no longer shifted by one when a grid leads the returned images
+  - dlss: batch images keep their own seed and prompt in saved metadata, resize and grading are no longer applied twice, the grid is not saved as an extra image
+  - chat: run api uploaded scripts off the event loop
+  - dlss: re-apply original audio after video processing, thanks @resonantsky
+  - dlss: the returned grid is no longer enhanced as an extra frame and matches the saved grid
+  - dlss: use video codec defaults, slow-motion output plays slower
+  - gallery: thumbnails and previews for webm, mkv, mov, avi and ts videos
+  - hdr: the 16-bit hdr image saves on windows paths with non-ascii characters
+  - image grid: improved calculation of rows and columns, set either to 0 to disable grid or -1 to auto-calculate
+  - installer: check minimum git version
+  - live preview: *Full* preview no longer aborts a modular pipeline generation by offloading the transformer mid-denoise
+  - live preview: *MiniMax-H3-Image* previews decode instead of logging an error per step
+  - logging: handle overlapped progress bars and log entries
+  - lora: *LoRA auto-apply tags* reach the first batch, keep their metadata order and are added when a tag is part of the lora file name
+  - lora: *LoRA force reload always* is applied again when the next job runs without the option, instead of only being reported
+  - lora: *LoRA force reload always* with native fuse no longer removes the lora twice per batch, which pushed every later image further from the lora
+  - lora: *LoRA force reload always* with native fuse off keeps the auto-apply tags and the lora metadata on every job, not only the first
+  - model: *anima* finetunes from the *Finetune* dropdown load on base models in the diffusers modular layout
+  - model: *flux.3*, *minimax-h3* and modular video models fail the load when a component the workflow requires does not load
+  - model: *ideogram* text encoder that fails to move to the gpu goes back to the cpu instead of staying partly on the gpu
+  - model: *krea2* handle invalid residual in last-layer, thanks @vincentwrusch
+  - model: *ltx* *Tiny* live previews show the video instead of a placeholder
+  - model: *ltx* tab passes no longer run with the previous job's guidance end, sigma adjust and correction settings
+  - model: *minimax* quantized *H3* fix decode
+  - model: *minimax* webm, mkv and ts files accepted as reference videos
+  - model: *mosss-image* use correct vae-upsample, thanks @ryanmeador
+  - model: *qwen-image-2.1* use correct shared text encoder
+  - models: gated repo access check sends the token stored by *hf auth login*
+  - models: release pinned memory on model unload, thanks @Jackmeson1
+  - models: unloading a model returns the host memory it freed to the system on linux
+  - namegen: add `opts`, `wildcards` as allowed templates
+  - namegen: prevent filename collisions
+  - namegen: sanitize and check length per path component
+  - offline: apply env vars once, thanks @ryanmeador
+  - offload: *TeaCache* runs under block level group offload, *FramePack*'s first job after a load no longer fails with tensors on two devices
+  - offload: a job that fails inside the vae no longer leaves the vae on the gpu
+  - preview: live previews of v-prediction models use the v-prediction estimate
+  - preview: live previews of video and *Qwen-Image 2.1* latents
+  - preview: remove *Tiny: decode layers*, which no longer changed the decoder and only enlarged *Tiny* previews; use *Micro* when *Tiny* is too heavy
+  - process: show why a video run failed, report a missing input video
+  - processing: a generation that fails reports *failed* with its error instead of *interrupted*
+  - processing: hires on modular pipelines that take condition images (*FLUX.3 Klein*) runs at the hires size instead of the base size
+  - processing: negative prompt the pipeline takes no input for is reported once per job
+  - processing: text encoder failure fails the job with its own error instead of a misleading *not enough values to unpack* from the pipeline
+  - progress: ui separate active vs queued task, thanks @ryanmeador
+  - prompt: cached prompt encodings stay in system memory and follow *Text encoder cache size*
+  - prompt: the prompt cache keys on every encode argument and skips calls with images
+  - samplers: *Euler SGM* and *DC Solver* use the model's prediction type
+  - save: *Save metadata to JSON file* appends one line per image to a `jsonl`
+  - save: `[datetime<format>]` and `[hasprompt<...>]` filename tokens apply args
+  - save: an image save that fails no longer stops every later save
+  - scripts: *Prompt matrix* runs again instead of failing with an index error before generating
+  - settings: *Expandable segments* sets the allocator to expandable segments alone, large vae decodes no longer run out of memory or fail an allocator assert
+  - settings: a new data folder receives *config.json* and *secrets.json* on the first save
+  - settings: extension settings are checked once extensions add them, instead of reported as unknown at startup
+  - settings: improve settings parsing and validation to prevent corruption
+  - story: allow per-frame lora overrides
+  - ui: refresh buttons call their method once per click
+  - upscale: fix seedvr2 shape throughout the pipeline, thanks @ryanmeador
+  - upscale: handle missing `basicsr` inside realesrgan models gracefully
+  - vae: improve requested vae upcast handling, thanks @ryanmeador
+  - video: remove incompatible containers for some formats, thanks @Jackmeson1
+  - watermark: honor auto mask for generated images, thanks @Jackmeson1
+  - xyz grid: lora metadata of one cell no longer appears in the images of later cells
+  - xyz: *Search & replace all*, *Prompt order* and *Styles* change the prompt of each cell, and lora tags no longer pile up across cells
+  - xyz: *Search & replace* replaces one value per cell, the first value or, when it is absent, the longest one found
+  - xyz: *Search & replace* warns when none of its values occurs in the prompts it searches
+  - xyz: blank value after a trailing comma is dropped instead of *Search & replace* inserting the replacement between every character of the prompt
+  - xyz: restoring a grid image sets dropdown axes, such as sampler, model or lora, to the values the grid used
+
 ## Update for 2026-10-29
 
 ### Highlights for 2026-10-29
@@ -1322,7 +1551,7 @@ For full details, see [ChangeLog](https://github.com/vladmandic/automatic/blob/m
   - update `vlad-neomorph` theme
   - a lot of small performance optimizations that add up to faster load times and more responsive ui
 - **Caption & Prompt Enhance**
-  - [Google Gemma 4] in *E2B* and *E4B* variants as well as *heretic* fine-tune
+  - [Google Gemma 4](https://huggingface.co/google/gemma-4-E4B-it) in *E2B* and *E4B* variants as well as *heretic* fine-tune
 - **Agents**
   framework for AI agent based work in `.github/`  
   *note*: all skills are agent-model agnostic  
@@ -1489,7 +1718,7 @@ Just how big? Some stats: *~530 commits over 880 files*
     you can re-enable them in *settings -> ui -> hide legacy tabs*  
   - new panel: **Server Info** with detailed runtime information  
   - rename **Scripts** to **Extras** and reorganize to split internal functionality vs external extensions  
-  - **Networks** add **UNet/DiT**  
+  - **Networks** add **Finetune**  
   - **Localization** improved translation quality and new translations locales:  
     *en, en1, en2, en3, en4, hr, es, it, fr, de, pt, ru, zh, ja, ko, hi, ar, bn, ur, id, vi, tr, sr, po, he, xx, yy, qq, tlh*  
     yes, this now includes stuff like *latin, esperanto, arabic, hebrew, klingon* and a lot more!  
@@ -3717,7 +3946,7 @@ We're back with another update with nearly 100 commits!
   - [Mixture-of-Diffusers](https://huggingface.co/posts/elismasilva/251775641926329)  
     Regional tiling type of a solution for SDXL models  
     select from *scripts -> mixture of diffusers*  
-  - [Automatic Color Inpaint]  
+  - Automatic Color Inpaint  
     Automatically creates mask based on selected color and triggers inpaint  
     simply select in *scripts -> automatic color inpaint* when in img2img mode  
   - [RAS: Region-Adaptive Sampling](https://github.com/microsoft/RAS) *experimental*  
@@ -6832,10 +7061,10 @@ Upgrades are still possible and supported, but clean install is recommended for 
     as well as resume aborted/incomplete downloads  
   - civitai integration in *models -> civitai* can now find most  
     previews AND metadata for most models (checkpoints, loras, embeddings)  
-    metadata is now parsed and saved in *[model].json*  
+    metadata is now parsed and saved in `[model].json`  
     typical hit rate is >95% for models, loras and embeddings  
   - description from parsed model metadata is used as model description if there is no manual  
-    description file present in format of *[model].txt*  
+    description file present in format of `[model].txt`  
   - to enable search for models, make sure all models have set hash values  
     *Models -> Valida -> Calculate hashes*  
 - **LoRA**
@@ -6900,7 +7129,7 @@ Upgrades are still possible and supported, but clean install is recommended for 
   - [MultiDiffusion](https://github.com/pkuliyi2015/multidiffusion-upscaler-for-automatic1111)  
     has been removed from list of built-in extensions  
     you can still install it manually if desired  
-  - [LyCORIS]<https://github.com/KohakuBlueleaf/a1111-sd-webui-lycoris>  
+  - [LyCORIS](https://github.com/KohakuBlueleaf/a1111-sd-webui-lycoris)  
     has been removed from list of built-in extensions  
     it is considered obsolete given that all functionality is now built-in  
 - **General**  
@@ -7419,7 +7648,7 @@ Second stage of a jumbo merge from upstream plus few minor changes...
 
 - simplify token merging  
 - reorganize some settings  
-- all updates from upstream: **A1111** v1.3.2 [df004be] *(latest release)*  
+- all updates from upstream: **A1111** v1.3.2 [df004be](https://github.com/AUTOMATIC1111/stable-diffusion-webui/commit/df004be) *(latest release)*  
   pretty much nothing major that i havent released in previous versions, but its still a long list of tiny changes  
   - skipped/did-not-port:  
     add separate hires prompt: unnecessarily complicated and spread over large number of commits due to many regressions  

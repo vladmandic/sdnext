@@ -69,19 +69,19 @@ def create_ui(parent, video_options=False):
             def on_codec_change(codec):
                 cfg = video_codecs.get_codec_dict(codec)
                 if not cfg:
-                    return gr.update(value='unknown codec'), gr.update(value='mp4'), gr.update(value='')
-                return gr.update(value=cfg['name']), gr.update(value=cfg['ext'], choices=cfg['allowed_exts']), gr.update(value=cfg['options'])
+                    return gr.update(value='unknown codec'), gr.update(value='mp4'), gr.update(value=''), gr.update(value='yuv420p')
+                return gr.update(value=cfg['name']), gr.update(value=cfg['ext'], choices=cfg['allowed_exts']), gr.update(value=cfg['options']), gr.update(value=cfg['pix_fmt'])
 
             with gr.Row():
                 mp4_codec = gr.Dropdown(label="Video codec", choices=video_codecs.get_codec_list(), value=default_codec, type='value')
-                ui_common.create_refresh_button(mp4_codec, video_utils.get_codecs, elem_id="dlss_mp4_codec_refresh")
-                mp4_info = gr.Label(value=video_codecs.get_codec_name(default_codec), label='Codec info', elem_id='dlss_mp4_codec_label', show_label=False, elem_classes=['codec-label'])
+                ui_common.create_refresh_button(mp4_codec, video_utils.get_codecs, elem_id=f"{parent}_dlss_mp4_codec_refresh")
+                mp4_info = gr.Label(value=video_codecs.get_codec_name(default_codec), label='Codec info', elem_id=f'{parent}_dlss_mp4_codec_label', show_label=False, elem_classes=['codec-label'])
             with gr.Row():
-                mp4_ext = gr.Dropdown(label="Video format", choices=video_codecs.get_codec_allowed_exts(default_codec), value=video_codecs.get_codec_ext(default_codec), elem_id="dlss_mp4_ext")
-                mp4_pix = gr.Textbox(label="Pixel format", value='yuv420p', elem_id="dlss_mp4_pix")
+                mp4_ext = gr.Dropdown(label="Video format", choices=video_codecs.get_codec_allowed_exts(default_codec), value=video_codecs.get_codec_ext(default_codec), elem_id=f"{parent}_dlss_mp4_ext")
+                mp4_pix = gr.Textbox(label="Pixel format", value=video_codecs.get_codec_pix_fmt(default_codec), elem_id=f"{parent}_dlss_mp4_pix")
             with gr.Row():
-                mp4_opt = gr.Textbox(label="FFmpeg options", value=video_codecs.get_codec_options(default_codec), elem_id="dlss_mp4_opt")
-            mp4_codec.change(fn=on_codec_change, inputs=[mp4_codec], outputs=[mp4_info, mp4_ext, mp4_opt], show_progress='hidden')
+                mp4_opt = gr.Textbox(label="FFmpeg options", value=video_codecs.get_codec_options(default_codec), elem_id=f"{parent}_dlss_mp4_opt")
+            mp4_codec.change(fn=on_codec_change, inputs=[mp4_codec], outputs=[mp4_info, mp4_ext, mp4_opt, mp4_pix], show_progress='hidden')
 
     return [
         dlss_enabled, dlss_graph, dlss_chunk, dlss_full,
@@ -146,19 +146,28 @@ class DLSSScript(scripts_manager.Script):
             return pp
         if hasattr(p, 'dlss_do_not_save'):
             p.do_not_save_samples = p.dlss_do_not_save
-        _pp = dlss_run(p, pp, *args, **kwargs)
+        first = getattr(pp, 'index_of_first_image', 0)
+        grid = []
+        if first > 0: # the grid was built from the samples and saved before this pass; it is returned as saved
+            grid, pp.images = pp.images[:first], pp.images[first:]
+        try:
+            _pp = dlss_run(p, pp, *args, **kwargs)
+        finally:
+            if grid:
+                pp.images = grid + pp.images
         # postprocess triggers after initial images have already been saved
         if _pp is not None and hasattr(_pp, 'images') and _pp.images is not None:
             pp = _pp
             orig_infos = pp.infotexts if hasattr(pp, 'infotexts') else []
-            detailer_enabled = p.detailer_enabled
-            p.detailer_enabled = False
+            batch = p.prompts, p.negative_prompts, p.seeds
+            p.prompts, p.negative_prompts, p.seeds = list(p.all_prompts), list(p.all_negative_prompts), list(p.all_seeds) # samples span every batch of the job
+            p.ops.append('dlss')
             try:
-                out_images, out_infos = processing.process_samples(p, pp.images, skip_postprocess_image=True)
+                out_images, out_infos = processing.process_samples(p, pp.images[first:], save_only=True)
             finally:
-                p.detailer_enabled = detailer_enabled
-            pp.images = out_images
-            pp.infotexts = out_infos
+                p.prompts, p.negative_prompts, p.seeds = batch
+            pp.images = pp.images[:first] + out_images
+            pp.infotexts = orig_infos[:first] + out_infos
             if hasattr(pp, 'originals') and pp.originals is not None and len(pp.originals) > 0:
                 pp.infotexts = orig_infos + pp.infotexts
                 pp.images = pp.originals + pp.images
