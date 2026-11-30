@@ -47,6 +47,7 @@ class GoogleNanoBananaPipeline():
         self.skip_processing = True
         self.model = model_name
         self.max_condition_images = 14 if is_gemini3_plus(model_name) else 10 # gemini 3 mixes up to 14 reference images, older models have no documented limit
+        self.condition_image_rule = {'rule': None} # sent as JPEG at the given size
         self.client = None
         self.config = None
         google_requirements()
@@ -60,7 +61,7 @@ class GoogleNanoBananaPipeline():
         )
 
     def img2img(self, prompt, images):
-        from google import genai # pylint: disable=no-name-in-module
+        from google import genai # pylint: disable=no-name-in-module # type: ignore
         image_bytes_list = []
         for image in images:
             image_bytes = io.BytesIO()
@@ -116,7 +117,7 @@ class GoogleNanoBananaPipeline():
         return args
 
     def __call__(self, prompt: list[str], width: int, height: int, images: list[Image.Image] | None = None):
-        from google import genai # pylint: disable=no-name-in-module
+        from google import genai # pylint: disable=no-name-in-module # type: ignore
         if self.client is None:
             args = self.get_args()
             if args is None:

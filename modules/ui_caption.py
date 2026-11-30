@@ -17,7 +17,7 @@ def caption_wrapper(tab, image,
     if tab <= 0:
         log.debug('Caption: mode="VLM Caption"')
         from modules.caption import vqa
-        answer = vqa.caption(vlm_question, vlm_system, vlm_prompt, image, vlm_model, vlm_prefill, vlm_thinking_mode, vlm_custom_args)
+        answer = vqa.caption(vlm_question, vlm_system, vlm_prompt, image, vlm_model, prefill=vlm_prefill, thinking_mode=vlm_thinking_mode, custom_args=vlm_custom_args)
         annotated_image = vqa.get_last_annotated_image()
         if annotated_image is not None:
             return answer, gr.update(value=annotated_image, visible=True)
@@ -25,7 +25,7 @@ def caption_wrapper(tab, image,
     elif tab == 1:
         log.debug('Caption: mode="VLM Analyze"')
         from modules.caption import vqa
-        answer = vqa.analyze(analyze_question, analyze_system, analyze_prompt, image, analyze_model, vlm_thinking_mode, vlm_custom_args)
+        answer = vqa.analyze(analyze_question, analyze_system, analyze_prompt, image, analyze_model, thinking_mode=vlm_thinking_mode, custom_args=vlm_custom_args)
         return answer, gr.update(visible=False)
     elif tab == 2:
         log.debug('Caption: mode="OpenCLIP"')
@@ -274,7 +274,7 @@ def create_ui():
                 with gr.Tab("OpenCLiP", elem_id='tab_openclip'):
                     with gr.Row():
                         clip_model = gr.Dropdown([], value=shared.opts.caption_openclip_model, label='CLiP Model', elem_id='clip_clip_model')
-                        ui_common.create_refresh_button(clip_model, openclip.refresh_clip_models, lambda: {"choices": openclip.refresh_clip_models()}, 'clip_models_refresh')
+                        ui_common.create_refresh_button(clip_model, openclip.refresh_clip_models, elem_id='clip_models_refresh')
                         blip_model = gr.Dropdown(list(openclip.caption_models), value=shared.opts.caption_openclip_blip_model, label='Caption Model', elem_id='btN_clip_blip_model')
                         clip_mode = gr.Dropdown(openclip.caption_types, label='CLiP Mode', value='fast', elem_id='clip_clip_mode')
                     with gr.Accordion(label='Caption: Advanced Options', open=False, visible=True):

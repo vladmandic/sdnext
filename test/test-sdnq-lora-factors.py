@@ -731,6 +731,26 @@ def test_fuse_change_then_remove_restores_pristine():
     return True
 
 
+def test_fuse_removal_twice_subtracts_once():
+    """LoRA force reload removes the fused set when a job ends and the next activation removes
+    the previous set again before applying: the second pass finds no set on the layer."""
+    lin, net, D = fuse_fixture(te0=1.0)
+    with mock_model(lin=lin):
+        shared.opts.lora_fuse_native = True
+        W0 = lin.weight.detach().float().clone()
+        activate(net)
+        for _job in range(3):
+            networks.network_deactivate() # job end
+            l_common.previously_loaded_networks[:] = l_common.loaded_networks
+            networks.network_deactivate() # next job, before it applies
+            rho = rho_of(lin.weight.detach().float() - W0, D)
+            assert abs(rho) < 0.05, f'rho={rho:.3f} the removed set was subtracted again'
+            networks.network_activate()
+            rho = rho_of(lin.weight.detach().float() - W0, D)
+            assert abs(rho - 1.0) < 0.05, f'rho={rho:.3f} expected the set applied once'
+    return True
+
+
 # ============================================================
 # Tests - the pristine base of weight-dependent deltas
 # ============================================================
@@ -927,6 +947,68 @@ def test_method_switch_ignores_a_model_change():
         handler.switch_method('diffusers')
         assert torch.equal(lin.weight.detach(), applied), 'a set on the current model must not be touched by a stale method record'
         assert float((applied - w0).abs().max()) > 0.1
+    return True
+
+
+def test_forced_activation_reports_a_set_already_on_the_model():
+    """LoRA force reload runs a pass on every job; one that finds each layer carrying the set writes nothing and still reports it."""
+    import types
+    from modules import extra_networks
+    from modules.lora import extra_networks_lora, lora_load, lora_overrides
+    saved = lora_load.network_load, lora_overrides.get_method, extra_networks_lora.infotext, extra_networks_lora.prompt, shared.opts.lora_force_reload
+    try:
+        for fuse in (False, True):
+            lin, w0 = plain_fixture()
+            net = small_net('forced', lin)
+            reported = []
+            lora_load.network_load = lambda *args, net=net, **kwargs: l_common.loaded_networks.__setitem__(slice(None), [net])
+            lora_overrides.get_method = lambda shorthash='': ('native', 'test')
+            extra_networks_lora.infotext = lambda p, reported=reported: reported.append('infotext')
+            extra_networks_lora.prompt = lambda p, reported=reported: reported.append('prompt')
+            with mock_model(lin=lin):
+                shared.opts.lora_fuse_native = fuse
+                shared.opts.lora_force_reload = True
+                handler = extra_networks_lora.ExtraNetworkLora()
+                p = types.SimpleNamespace(steps=20)
+                for job in range(3):
+                    handler.activate(p, [extra_networks.ExtraNetworkParams(['forced', '1.0'])])
+                    assert reported == ['infotext', 'prompt'] * (job + 1), f'fuse={fuse} job={job} reported={reported}'
+                    assert float((lin.weight.detach() - w0).abs().max()) > 0.1, f'fuse={fuse} job={job} the set must be on the weight'
+                    handler.deactivate(p, force=True)
+    finally:
+        lora_load.network_load, lora_overrides.get_method, extra_networks_lora.infotext, extra_networks_lora.prompt, shared.opts.lora_force_reload = saved
+    return True
+
+
+def test_unforced_job_applies_a_set_a_forced_job_removed():
+    """A job under LoRA force reload takes the set off when it ends; the same tags without the option must apply it again."""
+    import types
+    from modules import extra_networks
+    from modules.lora import extra_networks_lora, lora_load, lora_overrides
+    saved = lora_load.network_load, lora_overrides.get_method, extra_networks_lora.infotext, extra_networks_lora.prompt, shared.opts.lora_force_reload
+    try:
+        for fuse in (False, True):
+            lin, w0 = plain_fixture()
+            net = small_net('toggle', lin)
+            lora_load.network_load = lambda *args, net=net, **kwargs: l_common.loaded_networks.__setitem__(slice(None), [net])
+            lora_overrides.get_method = lambda shorthash='': ('native', 'test')
+            extra_networks_lora.infotext = extra_networks_lora.prompt = lambda p: None
+            with mock_model(lin=lin):
+                shared.opts.lora_fuse_native = fuse
+                handler = extra_networks_lora.ExtraNetworkLora()
+                p = types.SimpleNamespace(steps=20)
+                params = [extra_networks.ExtraNetworkParams(['toggle', '1.0'])]
+                applied = None
+                for job, force in enumerate((False, True, False, False)):
+                    shared.opts.lora_force_reload = force
+                    handler.activate(p, params)
+                    applied = lin.weight.detach().clone() if applied is None else applied
+                    drift = float((lin.weight.detach() - applied).abs().max())
+                    assert float((lin.weight.detach() - w0).abs().max()) > 0.1, f'fuse={fuse} job={job} force={force} the set is not on the weight'
+                    assert drift < 1e-5, f'fuse={fuse} job={job} force={force} drift={drift:.2e}'
+                    handler.deactivate(p, force=force)
+    finally:
+        lora_load.network_load, lora_overrides.get_method, extra_networks_lora.infotext, extra_networks_lora.prompt, shared.opts.lora_force_reload = saved
     return True
 
 
@@ -3613,13 +3695,14 @@ def run_tests():
         run_test(CAT_E2E, fn)
     log.warning('=== Set transitions ===')
     for fn in [test_mixed_family_transition_restores_base, test_partial_coverage_layers_stay_independent, test_dropped_factors_do_not_count_as_applied, test_component_filter_leaves_other_layers_untouched,
-               test_apply_restore_preserves_weight_storage, test_fuse_promote_applies_new_multiplier, test_fuse_change_then_remove_restores_pristine,
+               test_apply_restore_preserves_weight_storage, test_fuse_promote_applies_new_multiplier, test_fuse_change_then_remove_restores_pristine, test_fuse_removal_twice_subtracts_once,
                test_mechanism_gate_declines_candidates, test_requantize_option_routes_to_legacy_path,
                test_mechanism_flip_strips_attached_factors, test_mechanism_flip_restore_pass_strips,
                test_fuse_set_removed_after_switch_to_backup, test_fuse_set_removed_before_backup_set,
                test_fuse_weight_dependent_set_removed_after_switch_to_backup, test_backup_set_removed_after_switch_to_fuse,
                test_remove_takes_every_native_set_off, test_remove_runs_with_force_diffusers_on, test_method_switch_removes_native_sets,
-               test_method_switch_unloads_diffusers_adapters, test_method_switch_ignores_a_model_change]:
+               test_method_switch_unloads_diffusers_adapters, test_method_switch_ignores_a_model_change, test_forced_activation_reports_a_set_already_on_the_model,
+               test_unforced_job_applies_a_set_a_forced_job_removed]:
         run_test(CAT_TRANS, fn)
     log.warning('=== Pristine base ===')
     for fn in [test_backup_mode_computes_dora_on_the_pristine_weight, test_fuse_mode_restores_a_weight_dependent_set_from_its_copy,

@@ -20,7 +20,6 @@ from modules.processing_class import ( # pylint: disable=unused-import
 opt_C = 4
 opt_f = 8
 debug = log.trace if os.environ.get('SD_PROCESS_DEBUG', None) is not None else lambda *args, **kwargs: None
-debug('Trace: PROCESS')
 create_binary_mask = processing_helpers.create_binary_mask
 apply_overlay = processing_helpers.apply_overlay
 apply_color_correction = processing_helpers.apply_color_correction
@@ -38,7 +37,7 @@ processed = None # last known processed results
 
 
 class Processed:
-    def __init__(self, p: StableDiffusionProcessing, images_list, seed=-1, info=None, all_prompts=None, all_negative_prompts=None, all_seeds=None, index_of_first_image=0, infotexts=None, comments="", binary=None, audio=None):
+    def __init__(self, p: StableDiffusionProcessing, images_list, seed=-1, info=None, all_prompts=None, all_negative_prompts=None, all_seeds=None, index_of_first_image=0, infotexts=None, comments="", binary=None, audio=None, images_raw=None):
         self.sd_model_hash = getattr(shared.sd_model, 'sd_model_hash', '') if shared.sd_loaded is not None else ''
 
         self.prompt = p.prompt or ''
@@ -49,6 +48,7 @@ class Processed:
 
         self.bytes = binary
         self.images = images_list
+        self.raw = images_raw
         self.width = p.width if hasattr(p, 'width') else (self.images[0].width if len(self.images) > 0 else 0)
         self.height = p.height if hasattr(p, 'height') else (self.images[0].height if len(self.images) > 0 else 0)
 
@@ -233,6 +233,8 @@ def process_images(p: StableDiffusionProcessing) -> Processed | None:
 
     finally:
         attention_context.end()
+        if shared.sd_loaded:
+            sd_models.offload_ondemand(shared.sd_model, reason='end') # a pass that raised or was interrupted inside an entry point skipped the seam that returns its component
         script_callbacks.after_process_callback(p)
 
         if p.override_settings_restore_afterwards: # restore opts to original state
@@ -300,27 +302,27 @@ def apply_request_options(p):
             p.override_settings.setdefault(key, value)
 
 
-def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_image: bool = False):
+def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_image: bool = False, save_only: bool = False):
+    """Finish a batch of samples: detailer, corrections, script hooks, grading, resize, infotext and save; `save_only` is for images that already went through it once."""
     out_images = []
     out_infotexts = []
     if not isinstance(samples, list):
         return samples, []
     for i, sample in enumerate(samples):
-        debug(f'Processing result: index={i+1}/{len(samples)}')
+        debug(f'Processing result: index={i+1}/{len(samples)} sample={type(sample)}')
         p.batch_index = i
         if isinstance(sample, Image.Image) or (isinstance(sample, list) and isinstance(sample[0], Image.Image)):
             image = sample
             sample = np.array(sample)
         else:
-            sample = validate_sample(sample)
-            image = Image.fromarray(sample)
+            image = Image.fromarray(validate_sample(sample))
 
         if isinstance(image, list):
             if len(image) > 1:
                 log.warning(f'Processing: images={image} contains multiple images using first one only')
             image = image[0]
 
-        if not shared.state.interrupted and not shared.state.skipped:
+        if not shared.state.interrupted and not shared.state.skipped and not save_only:
 
             if p.detailer_enabled:
                 p.ops.append('detailer')
@@ -423,7 +425,9 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
 
         info = create_infotext(p, p.prompts, p.seeds, index=i)
         if get_opt(p, 'samples_save') and not p.do_not_save_samples and p.outpath_samples is not None:
-            images.save_image(image, p.outpath_samples, "", p.seeds[i], p.prompts[i], get_opt(p, 'samples_format'), info=info, p=p) # main save image
+            saved_path, _, _ = images.save_image(image, p.outpath_samples, "", p.seeds[i], p.prompts[i], get_opt(p, 'samples_format'), info=info, p=p, raw=samples[i]) # main save image
+            if saved_path:
+                image.already_saved_as = saved_path
 
         image.info["parameters"] = info
         out_infotexts.append(info)
@@ -525,6 +529,9 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
                 samples = process_diffusers(p)
             timer.process.record('process')
 
+            if shared.state.error: # the live preview is a user interrupt's partial result, not a failed pass's
+                log.debug(f'Process: batch={n+1}/{p.n_iter} failed')
+                break
             if shared.state.interrupted:
                 log.debug(f'Process: batch={n+1}/{p.n_iter} interrupted')
                 _keep = get_opt(p, 'keep_incomplete')
@@ -577,7 +584,7 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
             shared.sd_model = sd_models.set_diffuser_pipe(shared.sd_model, sd_models.DiffusersTaskType.TEXT_2_IMAGE)
 
         t2 = time.time()
-        timer.process.add('process', t2 - t1)
+        timer.process.add('process', t2 - t1, include_total=False)
 
         p.color_corrections = None
         index_of_first_image = 0
@@ -585,20 +592,22 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
         _grid_save = get_opt(p, 'grid_save')
         if (_return_grid or _grid_save) and (not p.do_not_save_grid) and (len(output_images) > 1):
             if images.check_grid_size(output_images):
-                r, c = images.get_grid_size(output_images, p.batch_size)
-                grid = images.image_grid(output_images, p.batch_size)
-                grid_text = f'{r}x{c}'
-                grid_info = create_infotext(p, p.all_prompts, p.all_seeds, index=0, grid=grid_text)
-                if _return_grid:
-                    infotexts.insert(0, grid_info)
-                    output_images.insert(0, grid)
-                    index_of_first_image = 1
-                if _grid_save:
-                    images.save_image(grid, p.outpath_grids, "", p.all_seeds[0], p.all_prompts[0], get_opt(p, 'grid_format'), info=grid_info, p=p, grid=True) # main save grid
+                r, c = images.get_grid_size(output_images)
+                if r > 0 and c > 0:
+                    grid = images.image_grid(output_images)
+                    grid_text = f'{r}x{c}'
+                    grid_info = create_infotext(p, p.all_prompts, p.all_seeds, index=0, grid=grid_text)
+                    if _return_grid:
+                        infotexts.insert(0, grid_info)
+                        output_images.insert(0, grid)
+                        index_of_first_image = 1
+                    if _grid_save:
+                        images.save_image(grid, p.outpath_grids, "", p.all_seeds[0], p.all_prompts[0], get_opt(p, 'grid_format'), info=grid_info, p=p, grid=True) # main save grid
 
     results = get_processed(
         p,
         images_list=output_images,
+        images_raw=samples,
         binary=output_binary,
         seed=p.all_seeds[0],
         info=infotexts[0] if len(infotexts) > 0 else '',
@@ -614,7 +623,9 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
     timer.process.record('post')
     p.ops = list(set(p.ops))
     t3 = time.time()
-    timer.process.add('wall', t3 - t0)
+    wall_time = t3 - t0
+    timer.process.add('wall', wall_time, include_total=False)
+    timer.process.set_total(wall_time)
 
     if not p.disable_extra_networks:
         its = (p.steps * len(output_images)) / (t2 - t1)

@@ -1,4 +1,3 @@
-import os
 import sys
 import copy
 import time
@@ -92,10 +91,6 @@ def load_model(selected: models_def.Model):
     offline_args = {}
     if shared.opts.offline_mode:
         offline_args["local_files_only"] = True
-        os.environ['HF_HUB_OFFLINE'] = '1'
-    else:
-        os.environ.pop('HF_HUB_OFFLINE', None)
-        os.unsetenv('HF_HUB_OFFLINE')
 
     kwargs = video_overrides.load_override(selected, **offline_args)
     sd_models.hf_auth_check(selected.repo)
@@ -137,8 +132,12 @@ def load_model(selected: models_def.Model):
     # model
     try:
         if selected.workflow is not None or modular_load.is_modular(selected.repo_cls):
-            from modules.modular_load import load_modular_pipe
-            shared.sd_model = load_modular_pipe(selected.repo_cls, selected.repo, workflow=selected.workflow, revision=selected.repo_revision, offline_args=offline_args, base=selected.base)
+            from modules.modular_load import load_modular_pipe, modular_cache_dir
+            loaded = {}
+            if getattr(selected.repo_cls, '__name__', '') == 'MiniMaxH3ModularPipeline':
+                from pipelines.minimax.minimax_vae import load_vae
+                loaded['vae'] = load_vae(selected.repo, modular_cache_dir(selected.base), revision=selected.repo_revision, offline_args=offline_args)
+            shared.sd_model = load_modular_pipe(selected.repo_cls, selected.repo, workflow=selected.workflow, revision=selected.repo_revision, offline_args=offline_args, base=selected.base, loaded=loaded)
         elif selected.repo_cls is None:
             shared.sd_model = load_custom(selected.repo)
         else:
@@ -163,6 +162,8 @@ def load_model(selected: models_def.Model):
         log.error(msg)
         shared.state.end(jobid)
         return msg
+    else:
+        shared.sd_model.is_video = True
 
     t1 = time.time()
     cls_name = shared.sd_model.__class__.__name__

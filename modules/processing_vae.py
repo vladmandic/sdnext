@@ -9,7 +9,6 @@ from modules.vae import sd_vae_taesd
 
 debug = os.environ.get('SD_VAE_DEBUG', None) is not None
 log_debug = log.trace if debug else lambda *args, **kwargs: None
-log_debug('Trace: VAE')
 
 
 def create_latents(image, p, dtype=None, device=None):
@@ -96,7 +95,7 @@ def full_vae_decode(latents, model, use_job=True):
         sd_models.move_model(model.vae, devices.device)
 
     # sd_models.set_vae_options(model, vae=None, op='decode') # set during model load
-    upcast = (model.vae.dtype == torch.float16) and (getattr(model.vae.config, 'force_upcast', False) or shared.opts.no_half_vae)
+    upcast = (model.vae.dtype in (torch.float16, torch.bfloat16)) and (getattr(model.vae.config, 'force_upcast', False) or shared.opts.no_half_vae)
     if upcast:
         if hasattr(model, 'upcast_vae'): # this is done by diffusers automatically if output_type != 'latent'
             model.upcast_vae()
@@ -133,10 +132,6 @@ def full_vae_decode(latents, model, use_job=True):
             latents = latents.to(devices.dtype_vae)
         else:
             latents = latents.to(next(iter(model.vae.post_quant_conv.parameters())).dtype)
-        # if getattr(model.vae.post_quant_conv, "bias", None) is not None:
-            # model.vae.post_quant_conv.bias = torch.nn.Parameter(model.vae.post_quant_conv.bias.to(devices.device), requires_grad=False)
-        # if getattr(model.vae.post_quant_conv, "weight", None) is not None:
-            # model.vae.post_quant_conv.weight = torch.nn.Parameter(model.vae.post_quant_conv.weight.to(devices.device), requires_grad=False)
     else:
         latents = latents.to(model.vae.dtype)
 
@@ -186,7 +181,7 @@ def full_vae_encode(image, model=None):
     log_debug(f'Encode vae="{vae_name}" dtype={model.vae.dtype} upcast={model.vae.config.get("force_upcast", None)}')
 
     sd_models.set_vae_options(model, vae=None, op='encode')
-    upcast = (model.vae.dtype == torch.float16) and (getattr(model.vae.config, 'force_upcast', False) or shared.opts.no_half_vae)
+    upcast = (model.vae.dtype in (torch.float16, torch.bfloat16)) and (getattr(model.vae.config, 'force_upcast', False) or shared.opts.no_half_vae)
     if upcast:
         if hasattr(model, 'upcast_vae'): # this is done by diffusers automatically if output_type != 'latent'
             model.upcast_vae()

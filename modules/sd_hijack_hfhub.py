@@ -1,3 +1,4 @@
+from functools import lru_cache
 import os
 import time
 import tqdm
@@ -8,6 +9,54 @@ debug = log.trace if os.environ.get('SD_DOWNLOAD_DEBUG', None) is not None else 
 orig_http_get = None
 orig_xet_get = None
 orig_build_hf_headers = None
+
+
+@lru_cache(maxsize=2)
+def scan_hf_cache(cache_dir: str):
+    from huggingface_hub import scan_cache_dir
+    return scan_cache_dir(cache_dir=cache_dir)
+
+
+def clear_hf_cache_scan():
+    scan_hf_cache.cache_clear()
+
+
+def prune_hf_cache():
+    from modules import shared
+    from huggingface_hub import scan_cache_dir
+    from huggingface_hub.utils import _shared_blobs
+    try:
+        cache_info = scan_cache_dir(cache_dir=shared.opts.hfcache_dir)
+        revisions = sorted({
+            revision.commit_hash
+            for repo in cache_info.repos
+            for revision in repo.revisions
+            if not revision.refs
+        })
+        incomplete_files = cache_info.incomplete_files
+        unreferenced_blobs = _shared_blobs.unreferenced_shared_blobs(cache_info.cache_dir) if cache_info.cache_dir is not None else {}
+        if not revisions and not incomplete_files and not unreferenced_blobs:
+            return 'nothing to prune'
+
+        strategy = cache_info.delete_revisions(*revisions)
+        total_freed = strategy.expected_freed_size + cache_info.incomplete_size_on_disk + sum(unreferenced_blobs.values())
+        strategy.execute()
+        for incomplete_file in incomplete_files:
+            try:
+                incomplete_file.file_path.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                log.warning(f'Hugging Face cache prune: incomplete file="{incomplete_file.file_path}" error: {e}')
+        if cache_info.cache_dir is not None:
+            for store_path in unreferenced_blobs:
+                _shared_blobs.sweep_shared_blob(store_path, cache_dir=cache_info.cache_dir)
+        clear_hf_cache_scan()
+        return f'revisions={len(revisions)} incomplete={len(incomplete_files)} unreferenced={len(unreferenced_blobs)} freed={total_freed}'
+    except Exception as e:
+        clear_hf_cache_scan()
+        log.error(f'HF cache prune: {e}')
+        return f'failed: {e}'
 
 
 def clean_user_agent(headers):
@@ -65,11 +114,15 @@ def xet_get_hijack(*args, **kwargs):
     return res
 
 
-def build_hf_headers_hijack(*args, **kwargs):
+def resolve_token():
     from huggingface_hub import get_token
+    return os.environ.get("HF_TOKEN") or get_token() # HF_HUB_DISABLE_IMPLICIT_TOKEN is set, so hub calls send only what sdnext passes
+
+
+def build_hf_headers_hijack(*args, **kwargs):
     token = kwargs.get('token', None)
     if token is None or token is True:
-        token = os.environ.get("HF_TOKEN") or get_token()
+        token = resolve_token()
         kwargs['token'] = token
     headers = orig_build_hf_headers(*args, **kwargs)
     headers = clean_user_agent(headers)

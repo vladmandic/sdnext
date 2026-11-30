@@ -6,7 +6,7 @@ import numpy as np
 import gradio as gr
 from PIL import Image, ImageDraw
 from modules.logger import log
-from modules import shared, processing, devices, processing_class, ui_common, ui_components, ui_symbols, images, extra_networks, sd_models
+from modules import shared, processing, devices, processing_class, ui_common, ui_components, ui_symbols, images, extra_networks, sd_models, modelloader
 from modules.detailer import DetailerResult, detailer_opt, assign_prompts, parse_prompt_lines, split_skip_classes
 
 
@@ -115,6 +115,7 @@ class Detailer():
 
     def load(self, model_name: str | None = None):
         jobid = shared.state.begin('Load detailer')
+        modelloader.hf_login()
         if 'LocateAnything' in model_name:
             from modules.detailer import locateanything
             model_name, model = locateanything.load(self, model_name=model_name)
@@ -611,7 +612,7 @@ class Detailer():
             with gr.Row():
                 detailers = gr.Dropdown(label="Detailer models", elem_id=f"{tab}_detailers", choices=list(self.list), value=shared.opts.detailer_models, multiselect=True, visible=True)
                 detailers_text = gr.Textbox(label="Detailer list", elem_id=f"{tab}_detailers_text", placeholder="Comma separated list of detailer models", lines=2, visible=False, interactive=True)
-                refresh_btn = ui_common.create_refresh_button(detailers, self.enumerate, lambda: {"choices": self.enumerate()}, 'yolo_models_refresh')
+                refresh_btn = ui_common.create_refresh_button(detailers, self.enumerate, elem_id='yolo_models_refresh')
                 ui_mode = ui_components.ToolButton(value=ui_symbols.view, elem_id=f'{tab}_yolo_models_list')
                 ui_mode.click(fn=self.change_mode, inputs=[detailers, detailers_text], outputs=[detailers, detailers_text, refresh_btn])
             with gr.Row():

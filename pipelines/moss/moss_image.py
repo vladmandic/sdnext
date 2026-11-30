@@ -3,6 +3,7 @@
 # interrupt, per-step guidance and returns decoder-ready latents like Flux2KleinPipeline.
 import math
 from collections.abc import Callable
+from contextlib import contextmanager
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -13,6 +14,21 @@ from diffusers.models.modeling_utils import ModelMixin
 from diffusers.models.modeling_outputs import Transformer2DModelOutput
 from diffusers.pipelines.pipeline_utils import ImagePipelineOutput
 from diffusers.utils.torch_utils import randn_tensor
+from transformers import Qwen2VLImageProcessor, Qwen3_5VisionModel
+
+
+@contextmanager
+def vae_precision(vae):
+    """Honor force_upcast for both half precisions and restore the VAE after use."""
+    dtype = vae.dtype
+    upcast = dtype in (torch.float16, torch.bfloat16) and getattr(vae.config, 'force_upcast', False)
+    try:
+        if upcast:
+            vae.to(dtype=torch.float32)
+        yield
+    finally:
+        if upcast:
+            vae.to(dtype=dtype)
 
 
 def situ(hidden: torch.Tensor, gate: torch.Tensor) -> torch.Tensor:
@@ -89,14 +105,17 @@ class MOSSImageBlock(nn.Module):
         if skip: # the call still runs, so offload hooks see every block in order
             return x
         dtype = x.dtype
-        shift_a, scale_a, gate_a, shift_f, scale_f, gate_f = modulation.unbind(1)
-        y = torch.addcmul(shift_a.unsqueeze(1), self.norm1(x), (1 + scale_a.unsqueeze(1))).to(dtype=dtype)
+        shift_a, scale_a, gate_a, shift_f, scale_f, gate_f = modulation.unbind(1 if modulation.ndim == 3 else 2)
+        if modulation.ndim == 3:
+            shift_a, scale_a, gate_a = (value.unsqueeze(1) for value in (shift_a, scale_a, gate_a))
+            shift_f, scale_f, gate_f = (value.unsqueeze(1) for value in (shift_f, scale_f, gate_f))
+        y = torch.addcmul(shift_a, self.norm1(x), (1 + scale_a)).to(dtype=dtype)
         q = self.q_norm(self.proj['q'](y).unflatten(-1, (self.heads, -1))).flatten(2)
         k = self.k_norm(self.proj['k'](y).unflatten(-1, (self.heads, -1))).flatten(2)
-        x = torch.addcmul(x, self.proj['o'](attention(q, k, self.proj['v'](y), rope, self.heads)), gate_a.unsqueeze(1))
-        y = torch.addcmul(shift_f.unsqueeze(1), self.norm2(x), (1 + scale_f.unsqueeze(1))).to(dtype=dtype)
+        x = torch.addcmul(x, self.proj['o'](attention(q, k, self.proj['v'](y), rope, self.heads)), gate_a)
+        y = torch.addcmul(shift_f, self.norm2(x), (1 + scale_f)).to(dtype=dtype)
         hidden, gate = self.proj['ffn_up_gate'](y).chunk(2, -1)
-        return torch.addcmul(x, self.proj['ffn_down'](situ(hidden, gate)), gate_f.unsqueeze(1))
+        return torch.addcmul(x, self.proj['ffn_down'](situ(hidden, gate)), gate_f)
 
 
 class MOSSImageRoPE(nn.Module):
@@ -120,11 +139,11 @@ class MOSSImageRoPE(nn.Module):
         super()._load_from_state_dict(*args, **kwargs)
         self.register_buffer('bands', self.default_bands(self.bands.device))
 
-    def forward(self, height: int, width: int, text_length: int, device) -> torch.Tensor:
+    def forward(self, height: int, width: int, text_length: int, device, frame: int = 0) -> torch.Tensor:
         if self.bands.dtype != torch.float32 or self.bands.device.type == 'meta': # accelerate can install tensors past the load hooks
             self.register_buffer('bands', self.default_bands(device))
         h, w = torch.meshgrid(torch.arange(height, device=device), torch.arange(width, device=device), indexing='ij')
-        image = torch.stack((torch.zeros_like(h), torch.full_like(h, text_length), h, w), -1).flatten(0, 1).to(dtype=torch.float32)
+        image = torch.stack((torch.full_like(h, frame), torch.full_like(h, text_length), h, w), -1).flatten(0, 1).to(dtype=torch.float32)
         image[:, 2] -= (height - 1) / 2
         image[:, 3] -= (width - 1) / 2
         text = torch.zeros(text_length, 4, device=device, dtype=torch.float32)
@@ -152,7 +171,17 @@ class MOSSImageTransformer(ModelMixin, ConfigMixin):
         self.final_linear_video = nn.Linear(dim, latent_channels, bias=False)
         self.video_head_modulation = nn.Linear(dim, 2 * dim)
 
-    def forward(self, hidden_states: torch.Tensor, timestep, encoder_hidden_states: torch.Tensor, encoder_attention_mask: torch.Tensor | None = None, return_dict: bool = True, skip_layers=None):
+    def forward(
+        self,
+        hidden_states: torch.Tensor,
+        timestep,
+        encoder_hidden_states: torch.Tensor,
+        encoder_attention_mask: torch.Tensor | None = None,
+        return_dict: bool = True,
+        skip_layers=None,
+        reference_latents: list[list[torch.Tensor]] | None = None,
+        reference_mode: str = 'vision-only',
+    ):
         dtype = self.dtype
         skip_layers = validate_skip_layers(skip_layers, len(self.layers))
         latent_channels = self.config.get('latent_channels', self.config.get('in_channels'))
@@ -166,6 +195,17 @@ class MOSSImageTransformer(ModelMixin, ConfigMixin):
             mask = torch.ones(encoder_hidden_states.shape[:2], dtype=torch.bool, device=hidden_states.device)
         if mask.shape != encoder_hidden_states.shape[:2]:
             raise ValueError('encoder_attention_mask must be a [B, S] mask.')
+        if reference_mode not in ('vision-only', 'append', 'prepend'):
+            raise ValueError(f'Unsupported MOSS reference mode: {reference_mode!r}.')
+        if reference_latents is not None:
+            if reference_mode == 'vision-only':
+                raise ValueError('Reference latent tokens require append or prepend mode.')
+            if len(reference_latents) != batch:
+                raise ValueError('Reference latent batch size must match hidden_states.')
+            if any(not references for references in reference_latents):
+                raise ValueError('Each sample must have at least one reference latent.')
+        elif reference_mode != 'vision-only':
+            raise ValueError(f'MOSS reference mode {reference_mode!r} requires reference latents.')
         times = torch.as_tensor(timestep, device=hidden_states.device, dtype=torch.float32).reshape(-1).expand(batch)
         half = self.config['freq_dim'] // 2 # the sinusoid is computed in float64 and fed to the mlp in float32, as in training
         freq = 10000 ** torch.arange(half, device=times.device, dtype=torch.float64).div_(-half)
@@ -173,6 +213,12 @@ class MOSSImageTransformer(ModelMixin, ConfigMixin):
         embedding = torch.cat((phase.cos(), phase.sin()), -1).to(dtype=dtype)
         time = self.time_embedding(embedding)
         mod = self.shared_block_modulation(time).view(batch, 6, -1)
+        zero_mod = None
+        if reference_latents is not None and reference_mode == 'append':
+            zero_phase = torch.zeros(batch, half, device=times.device, dtype=torch.float64)
+            zero_embedding = torch.cat((zero_phase.cos(), zero_phase.sin()), -1).to(dtype=dtype)
+            zero_time = self.time_embedding(zero_embedding)
+            zero_mod = self.shared_block_modulation(zero_time).view(batch, 6, -1)
         head = self.video_head_modulation(time).view(batch, 2, -1)
         from modules.attention.sparse import layout as sparse_layout # delayed, this module is also importable without the webui
         outputs = []
@@ -181,13 +227,54 @@ class MOSSImageTransformer(ModelMixin, ConfigMixin):
             if context.shape[1] == 0:
                 raise ValueError('Each sample needs at least one valid text token.')
             video = self.video_embedder(hidden_states[index:index + 1].flatten(2).transpose(1, 2).to(dtype=dtype, memory_format=torch.contiguous_format))
-            rope = self.rope(height, width, context.shape[1], hidden_states.device).to(dtype=dtype)
-            text = self.text_embedder(context, rope[:, height * width:])
-            sparse_layout.publish_segments([('image', height * width), ('text', context.shape[1])], source='moss') # image first, each sample at its own text length
-            x = torch.cat((video, text), 1)
+            target_length = height * width
+            target_rope = self.rope(height, width, context.shape[1], hidden_states.device).to(dtype=dtype)
+            text = self.text_embedder(context, target_rope[:, target_length:])
+            references = [] if reference_latents is None else reference_latents[index]
+            reference_tokens = []
+            reference_ropes = []
+            for reference_index, reference in enumerate(references):
+                if reference.ndim != 4 or reference.shape[0] != 1 or reference.shape[1] != latent_channels:
+                    raise ValueError(f'Reference latents must have shape [1, {latent_channels}, H, W].')
+                reference = reference.to(device=hidden_states.device, dtype=dtype)
+                reference_height, reference_width = reference.shape[-2:]
+                reference_length = reference_height * reference_width
+                reference_tokens.append(
+                    self.video_embedder(
+                        reference.flatten(2).transpose(1, 2).to(memory_format=torch.contiguous_format)
+                    )
+                )
+                reference_rope = self.rope(
+                    reference_height,
+                    reference_width,
+                    context.shape[1],
+                    hidden_states.device,
+                    frame=reference_index + 1,
+                ).to(dtype=dtype)
+                reference_ropes.append(reference_rope[:, :reference_length])
+
+            image_length = target_length + sum(tokens.shape[1] for tokens in reference_tokens)
+            if reference_mode == 'prepend':
+                x = torch.cat((*reference_tokens, video, text), 1) if reference_tokens else torch.cat((video, text), 1)
+                rope = torch.cat(
+                    (*reference_ropes, target_rope[:, :target_length], target_rope[:, target_length:]), 1
+                ) if reference_ropes else target_rope
+                target_start = image_length - target_length
+            else:
+                x = torch.cat((video, *reference_tokens, text), 1) if reference_tokens else torch.cat((video, text), 1)
+                rope = torch.cat(
+                    (target_rope[:, :target_length], *reference_ropes, target_rope[:, target_length:]), 1
+                ) if reference_ropes else target_rope
+                target_start = 0
+            sparse_layout.publish_segments([('image', image_length), ('text', context.shape[1])], source='moss')
+            sample_modulation = mod[index:index + 1]
+            if zero_mod is not None and reference_tokens:
+                reference_length = sum(tokens.shape[1] for tokens in reference_tokens)
+                sample_modulation = sample_modulation.unsqueeze(1).expand(1, x.shape[1], 6, -1).clone()
+                sample_modulation[:, target_length:target_length + reference_length] = zero_mod[index:index + 1].unsqueeze(1)
             for layer_index, layer in enumerate(self.layers):
-                x = layer(x, rope, mod[index:index + 1], skip=layer_index in skip_layers)
-            x = self.final_norm_video(x[:, :height * width])
+                x = layer(x, rope, sample_modulation, skip=layer_index in skip_layers)
+            x = self.final_norm_video(x[:, target_start:target_start + target_length])
             x = torch.addcmul(head[index:index + 1, 0, None], x, (1 + head[index:index + 1, 1, None]))
             x = self.final_linear_video(x)
             outputs.append(x.transpose(1, 2).reshape(1, -1, height, width))
@@ -222,12 +309,29 @@ class MOSSImageFlowMatchScheduler(FlowMatchEulerDiscreteScheduler):
 
 class MOSSImagePipeline(DiffusionPipeline):
     model_cpu_offload_seq = 'text_encoder->transformer->vae'
-    _optional_components = ['text_encoder', 'tokenizer', 'vae']
+    _optional_components = ['text_encoder', 'tokenizer', 'vae', 'vision_encoder', 'vision_processor']
     _callback_tensor_inputs = ['latents', 'noise_pred']
 
-    def __init__(self, transformer: MOSSImageTransformer, scheduler: FlowMatchEulerDiscreteScheduler, text_encoder=None, tokenizer=None, vae=None):
+    def __init__(
+        self,
+        transformer: MOSSImageTransformer,
+        scheduler: FlowMatchEulerDiscreteScheduler,
+        text_encoder=None,
+        tokenizer=None,
+        vae=None,
+        vision_encoder: Qwen3_5VisionModel | None = None,
+        vision_processor: Qwen2VLImageProcessor | None = None,
+    ):
         super().__init__()
-        self.register_modules(transformer=transformer, scheduler=scheduler, text_encoder=text_encoder, tokenizer=tokenizer, vae=vae)
+        self.register_modules(
+            transformer=transformer,
+            scheduler=scheduler,
+            text_encoder=text_encoder,
+            tokenizer=tokenizer,
+            vae=vae,
+            vision_encoder=vision_encoder,
+            vision_processor=vision_processor,
+        )
         self.vae_scale_factor = 8
         self.patch_size = 2 # latents pack 2x2 vae patches into 128 channels
         self.image_processor = VaeImageProcessor(vae_scale_factor=self.vae_scale_factor * self.patch_size)
@@ -307,6 +411,8 @@ class MOSSImagePipeline(DiffusionPipeline):
         slg_stop: float = 1.0,
         callback_on_step_end: Callable | None = None,
         callback_on_step_end_tensor_inputs: list[str] | None = None,
+        reference_latents: list[list[torch.Tensor]] | None = None,
+        reference_mode: str = 'vision-only',
     ):
         """Generate images; output_type='latent' returns vae latents [B, 32, H/8, W/8].
 
@@ -346,6 +452,26 @@ class MOSSImagePipeline(DiffusionPipeline):
             return embeds.to(device).repeat_interleave(num_images_per_prompt, 0), mask.to(device).repeat_interleave(num_images_per_prompt, 0)
 
         positive, positive_mask = prepare(prompt_embeds, prompt_attention_mask)
+        reference_batch = None
+        if reference_latents is not None:
+            if len(reference_latents) != batch:
+                raise ValueError('Reference latent batch size must match the prompt batch.')
+            if reference_mode not in ('append', 'prepend'):
+                raise ValueError('Reference latent tokens require append or prepend mode.')
+            if any(not references for references in reference_latents):
+                raise ValueError('Each sample must have at least one reference latent.')
+            reference_batch = [
+                references
+                for references in reference_latents
+                for _ in range(num_images_per_prompt)
+            ]
+        elif reference_mode in ('append', 'prepend'):
+            raise ValueError(f'MOSS reference mode {reference_mode!r} requires reference latents.')
+        reference_kwargs = (
+            {'reference_latents': reference_batch, 'reference_mode': reference_mode}
+            if reference_batch is not None
+            else {}
+        )
         negative, negative_mask = None, None
         if guidance_scale > 1.0:
             if negative_prompt_embeds is None:
@@ -376,14 +502,20 @@ class MOSSImagePipeline(DiffusionPipeline):
                 skip_active = slg_start <= step_index / self._num_timesteps < slg_stop
                 do_cfg = negative is not None and self._guidance_scale > 1.0 # the step callback can end guidance early
                 # guidance combines fp32 predictions even when the transformer runs in bf16
-                noise_pred = self.transformer(latents, timestep, positive, positive_mask).sample.to(dtype=torch.float32)
+                noise_pred = self.transformer(
+                    latents, timestep, positive, positive_mask, **reference_kwargs
+                ).sample.to(dtype=torch.float32)
                 conditional = noise_pred
                 if do_cfg:
                     skip_kwargs = {'skip_layers': uncond_skip_layers} if uncond_skip_layers and skip_active else {}
-                    uncond = self.transformer(latents, timestep, negative, negative_mask, **skip_kwargs).sample.to(dtype=torch.float32)
+                    uncond = self.transformer(
+                        latents, timestep, negative, negative_mask, **reference_kwargs, **skip_kwargs
+                    ).sample.to(dtype=torch.float32)
                     noise_pred = torch.lerp(uncond, noise_pred, self._guidance_scale)
                 if slg_layers and slg_scale > 0 and skip_active:
-                    skipped = self.transformer(latents, timestep, positive, positive_mask, skip_layers=slg_layers).sample.to(dtype=torch.float32)
+                    skipped = self.transformer(
+                        latents, timestep, positive, positive_mask, skip_layers=slg_layers, **reference_kwargs
+                    ).sample.to(dtype=torch.float32)
                     if not do_cfg:
                         noise_pred = skipped
                     noise_pred = torch.add(noise_pred, (conditional - skipped), alpha=slg_scale)
@@ -401,7 +533,8 @@ class MOSSImagePipeline(DiffusionPipeline):
         else:
             if self.vae is None:
                 raise ValueError('A FLUX.2 VAE is required for decoded output.')
-            images = self.vae.decode(latents.to(dtype=self.vae.dtype), return_dict=False)[0].clamp(-1, 1)
+            with vae_precision(self.vae):
+                images = self.vae.decode(latents.to(dtype=self.vae.dtype), return_dict=False)[0].clamp(-1, 1)
             images = self.image_processor.postprocess(images, output_type=output_type)
         self.maybe_free_model_hooks()
         return ImagePipelineOutput(images=images) if return_dict else (images,)

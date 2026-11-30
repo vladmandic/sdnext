@@ -100,7 +100,7 @@ def get_icon():
 
 def get_manifest():
     manifest_path = os.path.join(sd_paths.script_path, "ui", "manifest", "manifest.json")
-    log.debug(f"API manifest={manifest_path}")
+    log.debug(f'API manifest="{manifest_path}"')
     return FileResponse(manifest_path, media_type="application/json")
 
 def get_motd():

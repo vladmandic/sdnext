@@ -8,10 +8,19 @@ from modules.timer import process as process_timer
 import modules.sd_offload_state as s
 from modules.sd_offload_utils import get_module_names, get_module_size, get_module_memory, offload_list, offload_matches, offload_model_types, dtype_byte_size, get_pipe_variants, set_accelerate # pylint: disable=unused-import
 from modules.sd_offload_balanced import apply_balanced_offload
+from modules.sd_offload_balanced_pin import clear_cpu_master
 from modules.sd_offload_group import apply_group_offload, remove_group_offload, offload_ondemand # pylint: disable=unused-import
 
 
 def disable_offload(sd_model):
+    if sd_model is None:
+        return
+    for pipe in get_pipe_variants(sd_model):
+        if pipe is None:
+            continue
+        for module_name in get_module_names(pipe):
+            for submodule in getattr(pipe, module_name).modules():
+                clear_cpu_master(submodule)
     remove_group_offload(sd_model) # group hooks block the meta move at unload, keeping component weights alive for as long as any reference to the pipe survives
     if not getattr(sd_model, 'has_accelerate', False):
         return

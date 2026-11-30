@@ -192,5 +192,14 @@
     "size": 27.22,
     "tags": "community, MOSS-Image",
     "date": "2026 October"
+  },
+  "PrunaAI P-H3-Image": {
+    "path": "PrunaAI/P-Image-OSS",
+    "preview": "PrunaAI--P-Image-OSS.jpg",
+    "desc": "MiniMax-H3-based text-to-image and image-editing model, distilled to 8 steps without CFG.",
+    "extras": "sampler: Default, steps: 8",
+    "size": 99.8,
+    "tags": "community, MiniMax-H3-Image",
+    "date": "2026 November"
   }
 }

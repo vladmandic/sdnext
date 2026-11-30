@@ -14,7 +14,6 @@ from modules.api import helpers
 
 debug = log.trace if os.environ.get('SD_PROCESS_DEBUG', None) is not None else lambda *args, **kwargs: None
 debug_steps = log.trace if os.environ.get('SD_STEPS_DEBUG', None) is not None else lambda *args, **kwargs: None
-debug_steps('Trace: STEPS')
 
 
 def is_modular(pipe = None):
@@ -309,8 +308,8 @@ def validate_sample(tensor):
     else:
         log.warning(f'Decode: type={type(tensor)} unknown sample')
         return tensor
-    sample = 255.0 * sample
     with warnings.catch_warnings(record=True) as w:
+        sample = 255.0 * sample
         cast = sample.astype(np.uint8)
     if len(w) > 0:
         nans = np.isnan(sample).sum()
@@ -354,6 +353,14 @@ def decode_images(image):
         return image
         # log.error(f'Decode image: {type(image)} unknown type')
     return None
+
+
+def pass_size(p) -> tuple[int, int]:
+    """Width and height the current pass outputs: the hires target on a resized hires pass, else the request size."""
+    width, height = getattr(p, 'width', 1024), getattr(p, 'height', 1024)
+    if getattr(p, 'is_hr_pass', False) and getattr(p, 'hr_resize_mode', 0) > 0 and (getattr(p, 'hr_upscaler', 'None') != 'None' or p.hr_resize_mode == 5):
+        width, height = max(width, getattr(p, 'hr_upscale_to_x', 0)), max(height, getattr(p, 'hr_upscale_to_y', 0))
+    return width, height
 
 
 def resize_init_images(p):

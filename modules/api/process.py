@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import HTTPException
 from modules.api.helpers import decode_base64_to_image, encode_pil_to_base64
 from modules import errors, shared, postprocessing
+from modules.ui_common import infotext_to_html
 from modules.api import models, helpers
 
 
@@ -265,7 +266,8 @@ class APIProcess:
         Returns model repository IDs with capability flags indicating vision
         (image-conditioned enhancement) and thinking (reasoning mode) support.
         """
-        from scripts.prompt_enhance import Options, is_vision_model, is_thinking_model # pylint: disable=no-name-in-module
+        from scripts.prompt_enhance.options import Options
+        from scripts.prompt_enhance.helpers import is_vision_model, is_thinking_model
         result = []
         for repo in Options.models.keys():
             result.append({
@@ -307,4 +309,4 @@ class APIProcess:
         outputs, _video, info, _params = result
         if outputs is None or len(outputs) == 0:
             raise HTTPException(status_code=500, detail="Invalid processing response")
-        return models.ResProcessBatch(images=list(map(helpers.encode_pil_to_base64, outputs)), html_info=info)
+        return models.ResProcessBatch(images=list(map(helpers.encode_pil_to_base64, outputs)), html_info=infotext_to_html(info))

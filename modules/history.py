@@ -115,6 +115,7 @@ class History:
     def add(self, latent, preview=None, info=None, ops=None, images=None):
         if ops is None:
             ops = []
+        ops = list(dict.fromkeys(ops))
         shared.state.latent_history += 1
         if shared.opts.latent_history == 0:
             return
