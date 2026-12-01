@@ -1801,10 +1801,7 @@ def _execute_command(session_id: str, text: str, image: str | list[str] | None =
                 try:
                     with Image.open(artifact['storage_ref']) as result_image:
                         result_image.load()
-                        if result_image.format in {'JPEG', 'WEBP'}:
-                            info, _items = image_utils.read_info_from_image(result_image)
-                        else:
-                            info = result_image.info.get('parameters')
+                        info, _items = image_utils.read_info_from_image(result_image)
                         filename, _, _ = image_utils.save_image(result_image, info=info)
                     if filename:
                         saved_files.append(filename)
