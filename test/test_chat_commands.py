@@ -29,6 +29,8 @@ class TestChatCommands(unittest.TestCase):
 
             result = commands.execute_command(session['id'], 'get steps')
             self.assertEqual(result['text'], 'steps=30')
+            result = commands.execute_command(session['id'], 'set width 640')
+            self.assertEqual(result['text'], 'width_before set to 640')
             commands.execute_command(session['id'], 'context video')
             commands.execute_command(session['id'], 'set frames 24')
             commands.execute_command(session['id'], 'context image')
@@ -36,6 +38,7 @@ class TestChatCommands(unittest.TestCase):
 
         self.assertEqual(saved['context'], 'image')
         self.assertEqual(saved['drafts']['image']['steps'], 30)
+        self.assertEqual(saved['drafts']['image']['width_before'], 640)
         self.assertEqual(saved['drafts']['video']['frames'], 24)
 
     def test_context_is_updated_before_restoring_saved_settings(self):
@@ -110,6 +113,7 @@ class TestChatCommands(unittest.TestCase):
                 'set prompt=this is\nmultiline prompt',
                 '>this is\nmultiline prompt',
                 'negative this is\nmultiline negative prompt',
+                'set negative this is\nmultiline negative prompt',
                 'set negative_prompt this is\nmultiline negative prompt'):
             with self.subTest(text=text):
                 self.assertEqual(commands.split_commands(text), [text])
@@ -496,6 +500,22 @@ class TestChatCommands(unittest.TestCase):
         self.assertEqual(set_parameter['value'], 'true')
         self.assertTrue(set_parameter['is_set'])
         self.assertFalse(set_parameter['is_none'])
+
+    def test_video_dimensions_support_set_get_and_clear(self):
+        session = self._create_session()
+        with patch.object(db, '_db_path', return_value=self.db_path):
+            commands.execute_command(session['id'], 'context video')
+            for name, value, default in (('width', 640, 832), ('height', 384, 480)):
+                with self.subTest(name=name):
+                    result = commands.execute_command(session['id'], f'set {name} {value}')
+                    self.assertEqual(result['kind'], 'text', result['text'])
+                    result = commands.execute_command(session['id'], f'get {name}')
+                    self.assertEqual(result['text'], f'{name}={value}')
+                    result = commands.execute_command(session['id'], f'clear {name}')
+                    self.assertEqual(result['text'], f'{name} cleared to default {default}')
+                    self.assertNotIn(name, db.get_session(session['id'])['drafts'].get('video', {}))
+                    result = commands.execute_command(session['id'], f'get {name}')
+                    self.assertEqual(result['text'], f'{name}={default}')
 
     def test_video_engine_and_model_choices_follow_video_registry(self):
         session = self._create_session()
