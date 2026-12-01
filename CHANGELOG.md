@@ -2,6 +2,10 @@
 
 ## Update for 2026-11-30
 
+- chat: accept width and height in video context, thanks @Jackmeson1
+- chat: redact server file paths before persisting messages, thanks @Jackmeson1
+- watermark: fix cached random position
+
 ### Highlights for 2026-11-30
 
 Slightly longer release cycle resulted in quite large set of updates:
