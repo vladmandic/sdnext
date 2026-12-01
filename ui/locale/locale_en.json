@@ -170,7 +170,7 @@
     {"id": "action-execute", "label": "Execute", "localized": "", "hint": "Run this task immediately.", "ui": "scheduler"},
     {"id": "action-pause", "label": "Pause", "localized": "", "hint": "Pause this queued task.", "ui": "scheduler"},
     {"id": "action-resume", "label": "Resume", "localized": "", "hint": "Resume this paused task.", "ui": "scheduler"},
-    {"id": "action-delete", "label": "Delete", "localized": "", "hint": "Remove this task from the scheduler queue.", "ui": "scheduler"},
+    {"id": "action-delete", "label": "Delete", "localized": "", "hint": "Remove this item.", "ui": "scheduler"},
     {"id": "sett_reload_sd_model", "label": "", "localized": "", "hint": "Reload active base model checkpoint", "ui": "settings"},
     {"id": "sett_unload_sd_model", "label": "", "localized": "", "hint": "Unload currently loaded base model from GPU VRAM", "ui": "settings"},
     {"id": "settings_json", "label": "", "localized": "", "hint": "Raw configuration JSON file viewer and editor", "ui": "settings"},

@@ -1005,12 +1005,27 @@ def _post_message(session_id: str, req: ReqChatMessage, api_instance=None):
     command_lines = commands.split_commands(content)
     transient = bool(command_lines) and all(commands.is_transient_command(line) for line in command_lines)
     command_word = content.split(maxsplit=1)[0].casefold()
-    is_private_path_command = command_word in {'use', 'file'}
+    # Keep multiline prompts intact and preserve the separators of command batches.
+    transcript_lines = content.splitlines(keepends=True) if len(command_lines) > 1 else [content]
+    original_first_line = transcript_lines[0]
+    for index, line in enumerate(transcript_lines):
+        try:
+            is_file_import = commands.parse_command(line).name == 'import'
+        except commands.CommandError:
+            words = line.lstrip().removeprefix('/').split(maxsplit=1)
+            is_file_import = bool(words) and words[0].lower() in {'use', 'file'}
+            if index == 0 and is_file_import:
+                # Keep whole-message redaction for a malformed leading import.
+                transcript_lines = ['Server file import']
+                break
+        if is_file_import:
+            line_ending = line[len(line.splitlines()[0]):]
+            transcript_lines[index] = f'Server file import{line_ending}'
+    transcript_content = ''.join(transcript_lines)
     try:
-        if not transient and session['title'] == 'New chat' and command_word != 'title' and not is_private_path_command and not db.list_messages(session_id, limit=1):
-            title = content.splitlines()[0][:64]
+        if not transient and session['title'] == 'New chat' and command_word != 'title' and transcript_lines[0] == original_first_line and not db.list_messages(session_id, limit=1):
+            title = transcript_content.splitlines()[0][:64]
             db.update_session(session_id, title=title)
-        transcript_content = 'Server file import' if is_private_path_command else content
         user_message = (
             _transient_message('user', transcript_content)
             if transient else db.create_message(session_id, 'user', transcript_content)

@@ -7,6 +7,7 @@ import sqlite3
 import tempfile
 import threading
 import unittest
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -18,8 +19,9 @@ from PIL.PngImagePlugin import PngInfo
 from modules.chat import artifacts, commands
 from modules.chat import api as chat_api
 from modules.chat import db
-from modules import progress, shared
+from modules import images, progress, shared
 from modules.api import options as options_api
+from modules.image.save import save_image_to_file
 
 
 class TestChatArtifactService(unittest.TestCase):
@@ -543,6 +545,50 @@ class TestChatFileImports(unittest.TestCase):
         self.assertIn('/saved/latest-one.png', submission.assistant_message.content)
         self.assertIn('/saved/latest-two.png', submission.assistant_message.content)
 
+    def test_image_save_preserves_result_metadata(self):
+        infotext = 'a red teapot\nSteps: 6, Seed: 31'
+        for image_format, extension, media_type in (
+            ('JPEG', 'jpg', 'image/jpeg'),
+            ('WEBP', 'webp', 'image/webp'),
+            ('PNG', 'png', 'image/png'),
+        ):
+            with self.subTest(image_format=image_format):
+                session = self._create_session()
+                source = self.private_dir / f'result.{extension}'
+                save_image_to_file(Image.new('RGB', (8, 8), 'red'), source, image_format, exifinfo=infotext, pnginfo={'parameters': infotext})
+                outdir = Path(self.temp_dir) / extension
+                save_options = {
+                    'outdir_samples': '',
+                    'outdir_save': str(outdir),
+                    'samples_format': 'png',
+                    'samples_filename_pattern': '[seq]',
+                    'save_to_dirs': False,
+                    'image_metadata': True,
+                    'save_txt': False,
+                    'save_log_fn': '',
+                }
+                # Pin the default format of the real saver for this metadata check.
+                with (
+                    patch.object(db, '_db_path', return_value=self.db_path),
+                    patch.dict(shared.opts.data, save_options),
+                    patch('modules.paths.params_path', str(Path(self.temp_dir) / 'params.txt')),
+                    patch.object(images, 'save_image', partial(images.save_image, extension='png')),
+                    patch.object(shared.state, 'image_history', 0),
+                    patch.object(shared.state, 'state_history', []),
+                    patch('modules.image.namegen.seq', 0),
+                ):
+                    artifact = db.create_artifact(session['id'], media_type, source.name, 'result', str(source))
+                    self.assertEqual(chat_api.save_chat_artifact(session['id'], artifact['id']), {'saved': True})
+                    (artifact_copy,) = outdir.glob('*.png')
+                    with Image.open(artifact_copy) as saved:
+                        self.assertEqual(saved.info.get('parameters', ''), infotext)
+                    submission = chat_api.post_message(session['id'], chat_api.ReqChatMessage(content='image save'))
+
+                self.assertEqual(submission.result.kind, 'text', submission.assistant_message.content)
+                (saved_path,) = submission.result.data['files']
+                with Image.open(saved_path) as saved:
+                    self.assertEqual(saved.info.get('parameters', ''), infotext, 'the saved copy lost the generation metadata')
+
     def test_text_upload_executes_lines_and_stops_at_first_failure(self):
         session = self._create_session()
         upload = UploadFile(
@@ -646,6 +692,45 @@ class TestChatFileImports(unittest.TestCase):
         self.assertNotIn(str(source), str(messages))
         self.assertNotEqual(stored['storage_ref'], str(source))
         self.assertTrue(source.is_file())
+
+    def test_server_path_import_redacts_equivalent_forms(self):
+        source = self.allowed_dir / 'private source.png'
+        Image.new('RGB', (2, 2), 'blue').save(source)
+        file_command = f'file "{source}"'
+        prompt = 'prompt review the example\r\nfile "sample.png"'
+        cases = (
+            ('slash', f'/{file_command}', 'Server file import', 'New chat'),
+            ('multiline', f'# before import\r\n  {file_command}\r\n\r\n# after import', '# before import\r\nServer file import\r\n\r\n# after import', '# before import'),
+            ('prompt', prompt, prompt, 'prompt review the example'),
+        )
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch.object(artifacts, 'storage_root', return_value=self.private_dir), \
+                patch.object(shared, 'demo', SimpleNamespace(allowed_paths=[str(self.allowed_dir)])):
+            for name, content, expected_content, expected_title in cases:
+                with self.subTest(name=name):
+                    session = self._create_session()
+                    submission = chat_api.post_message(session['id'], chat_api.ReqChatMessage(content=content))
+                    detail = chat_api.get_session(session['id'])
+
+                    self.assertEqual(submission.result.kind, 'text', submission.result.text)
+                    self.assertEqual((detail.messages[0].content, detail.session.title), (expected_content, expected_title), 'stored message and session title')
+
+    def test_malformed_file_imports_redact_message_and_title(self):
+        command = '/ UsE "private/source image.png" extra'
+        cases = (
+            (command, 'Server file import', 'New chat'),
+            (f'# before\r\n\t{command}', '# before\r\nServer file import', '# before'),
+            (f'file missing.png\n{command}', 'Server file import\nServer file import', 'New chat'),
+        )
+        with patch.object(db, '_db_path', return_value=self.db_path), patch.object(shared, 'demo', None):
+            for content, expected_content, expected_title in cases:
+                with self.subTest(content=content):
+                    session = self._create_session()
+                    submission = chat_api.post_message(session['id'], chat_api.ReqChatMessage(content=content))
+                    detail = chat_api.get_session(session['id'])
+                    self.assertEqual(submission.result.kind, 'error')
+                    self.assertEqual(detail.messages[0].content, expected_content)
+                    self.assertEqual(detail.session.title, expected_title)
 
     def test_server_text_import_renders_run_html(self):
         session = self._create_session()

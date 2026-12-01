@@ -310,6 +310,7 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
         return samples, []
     for i, sample in enumerate(samples):
         debug(f'Processing result: index={i+1}/{len(samples)} sample={type(sample)}')
+        sample = validate_sample(sample)
         p.batch_index = i
         if isinstance(sample, Image.Image) or (isinstance(sample, list) and isinstance(sample[0], Image.Image)):
             image = sample
