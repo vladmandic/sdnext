@@ -519,7 +519,6 @@ class TestChatFileImports(unittest.TestCase):
                 path = self.private_dir / name
                 metadata = PngInfo()
                 metadata.add_text('parameters', f'{name} prompt')
-                metadata.add_text('invokeai_metadata', '{"app_version": "1.0"}')
                 Image.new('RGB', (2, 2), 'red').save(path, pnginfo=metadata)
                 db.create_artifact(
                     session['id'], 'image/png', name, role, str(path), message_id=message_id,
