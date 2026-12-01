@@ -647,6 +647,45 @@ class TestChatFileImports(unittest.TestCase):
         self.assertNotEqual(stored['storage_ref'], str(source))
         self.assertTrue(source.is_file())
 
+    def test_server_path_import_redacts_equivalent_forms(self):
+        source = self.allowed_dir / 'private source.png'
+        Image.new('RGB', (2, 2), 'blue').save(source)
+        file_command = f'file "{source}"'
+        prompt = 'prompt review the example\r\nfile "sample.png"'
+        cases = (
+            ('slash', f'/{file_command}', 'Server file import', 'New chat'),
+            ('multiline', f'# before import\r\n  {file_command}\r\n\r\n# after import', '# before import\r\nServer file import\r\n\r\n# after import', '# before import'),
+            ('prompt', prompt, prompt, 'prompt review the example'),
+        )
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch.object(artifacts, 'storage_root', return_value=self.private_dir), \
+                patch.object(shared, 'demo', SimpleNamespace(allowed_paths=[str(self.allowed_dir)])):
+            for name, content, expected_content, expected_title in cases:
+                with self.subTest(name=name):
+                    session = self._create_session()
+                    submission = chat_api.post_message(session['id'], chat_api.ReqChatMessage(content=content))
+                    detail = chat_api.get_session(session['id'])
+
+                    self.assertEqual(submission.result.kind, 'text', submission.result.text)
+                    self.assertEqual((detail.messages[0].content, detail.session.title), (expected_content, expected_title), 'stored message and session title')
+
+    def test_malformed_file_imports_redact_message_and_title(self):
+        command = '/ UsE "private/source image.png" extra'
+        cases = (
+            (command, 'Server file import', 'New chat'),
+            (f'# before\r\n\t{command}', '# before\r\nServer file import', '# before'),
+            (f'file missing.png\n{command}', 'Server file import\nServer file import', 'New chat'),
+        )
+        with patch.object(db, '_db_path', return_value=self.db_path), patch.object(shared, 'demo', None):
+            for content, expected_content, expected_title in cases:
+                with self.subTest(content=content):
+                    session = self._create_session()
+                    submission = chat_api.post_message(session['id'], chat_api.ReqChatMessage(content=content))
+                    detail = chat_api.get_session(session['id'])
+                    self.assertEqual(submission.result.kind, 'error')
+                    self.assertEqual(detail.messages[0].content, expected_content)
+                    self.assertEqual(detail.session.title, expected_title)
+
     def test_server_text_import_renders_run_html(self):
         session = self._create_session()
         source = self.allowed_dir / 'chat-test.txt'
