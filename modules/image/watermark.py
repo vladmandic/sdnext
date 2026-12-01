@@ -9,7 +9,7 @@ from installer import install
 
 
 @lru_cache(maxsize=1)
-def resolve_xy(pos: str, w_main: int, h_main: int, w_wm: int, h_wm: int, pad: int = 0) -> tuple[int, int]:
+def resolve_xy(pos: str, w_main: int, h_main: int, w_wm: int, h_wm: int, pad: int = 0, etag: str | None = None) -> tuple[int, int]: # pylint: disable=unused-argument
     if pos == "top/left":
         return pad, pad
     if pos == "top/center":
@@ -51,6 +51,8 @@ def load_watermark(path: str | Image.Image, mask: bool, scale: float): # pylint:
         return image
     except Exception as e:
         log.error(f"Watermark: {e}")
+        from modules.errors import display
+        display(e, 'watermark')
         return None
 
 
@@ -76,7 +78,8 @@ def set_video_watermark(
         meta = v.get_video_metadata(video)
         reader = v.read_generator(video)
         first_frame = next(reader)
-        first_frame = np.asarray(set_image_watermark(Image.fromarray(first_frame), wm_image=wm_image, position=position, opacity=opacity, pad=pad, quiet=True))
+        etag = str(id(first_frame))
+        first_frame = np.asarray(set_image_watermark(Image.fromarray(first_frame), wm_image=wm_image, position=position, opacity=opacity, pad=pad, quiet=True, etag=etag))
         filename, writer = v.save_video(p=None,
                                          images=[first_frame],
                                          filename=None,
@@ -96,7 +99,7 @@ def set_video_watermark(
                                          audio_layout='stereo' if info.get('audio_channels') == 2 else 'mono')
         for frame in reader: # reader is generator/iterator that yields av.VideoFrame converted to RGB numpy arrays
             wm = Image.fromarray(frame)
-            wm = set_image_watermark(wm, wm_image=wm_image, position=position, opacity=opacity, pad=pad, quiet=True) # returns PIL.Image, do not pass mask/scale here as wm_image is already processed
+            wm = set_image_watermark(wm, wm_image=wm_image, position=position, opacity=opacity, pad=pad, quiet=True, etag=etag) # returns PIL.Image, do not pass mask/scale here as wm_image is already processed
             wm = np.asarray(wm)
             writer.write(wm)
 
@@ -143,6 +146,7 @@ def set_image_watermark(
     opacity: float = 1.0,
     pad: int = 0,
     quiet: bool = False,
+    etag: str | None = None,
 ) -> Image.Image:
     if image is None or not position or position.lower() == "none":
         return image
@@ -152,7 +156,8 @@ def set_image_watermark(
         return image
 
     try:
-        coords = resolve_xy(position, image.width, image.height, wm_image.width, wm_image.height, pad=pad)
+        etag = etag or str(id(image))
+        coords = resolve_xy(position, image.width, image.height, wm_image.width, wm_image.height, pad=pad, etag=etag)
         wm_rgba, wm_alpha = get_rgba(wm_image, opacity)
 
         base_mode = image.mode

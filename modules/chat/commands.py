@@ -359,7 +359,7 @@ def parse_command(text: str) -> ParsedCommand:
         if len(parts) != 1:
             raise CommandError('Use: clear <parameter>')
         name = parts[0].lower()
-        return ParsedCommand(command, {'name': _PARAMETER_ALIASES.get(name, name)})
+        return ParsedCommand(command, {'name': name})
     if command in {'prompt', 'negative'}:
         value = _normalize_value(raw_arguments.strip())
         if not value:
@@ -373,7 +373,7 @@ def parse_command(text: str) -> ParsedCommand:
         if not value:
             raise CommandError('A value is required')
         name = name.lower()
-        return ParsedCommand(command, {'name': _PARAMETER_ALIASES.get(name, name), 'value': value})
+        return ParsedCommand(command, {'name': name, 'value': value})
     if command in {'get', 'list'}:
         try:
             parts = shlex.split(raw_arguments)
@@ -382,7 +382,7 @@ def parse_command(text: str) -> ParsedCommand:
         if len(parts) > 1:
             raise CommandError(f'Use: {command} [parameter]')
         name = parts[0].lower() if parts else None
-        return ParsedCommand(command, {'name': _PARAMETER_ALIASES.get(name, name) if name else None})
+        return ParsedCommand(command, {'name': name or None})
     if command == 'params':
         if raw_arguments.strip():
             raise CommandError('params does not accept arguments')
@@ -441,7 +441,7 @@ def split_commands(text: str) -> list[str]:
         parsed = parse_command(text)
     except CommandError:
         parsed = None
-    if parsed is not None and parsed.name == 'set' and parsed.arguments.get('name') in {'prompt', 'negative_prompt'}:
+    if parsed is not None and parsed.name == 'set' and parsed.arguments.get('name') in {'prompt', 'negative', 'negative_prompt'}:
         return [text.strip()]
     return [line.strip() for line in text.splitlines() if line.strip()]
 
@@ -461,6 +461,12 @@ def is_transient_command(text: str) -> bool:
             return False
         return parsed.arguments['action'] == 'list'
     return command in {'help', 'list', 'params', 'session'}
+
+
+def _resolve_parameter_name(context: str, name: str) -> str:
+    if name in _PARAMETER_ALIASES and name not in _context_parameter_keys(context):
+        return _PARAMETER_ALIASES[name]
+    return name
 
 
 def _parameter_spec(context: str, name: str):
@@ -524,7 +530,7 @@ def _choice_values(name: str, context: str | None = None, draft: dict[str, Any] 
 
 
 def get_parameter_choices(context: str, name: str, draft: dict[str, Any] | None = None) -> list[str]:
-    name = _PARAMETER_ALIASES.get(name, name)
+    name = _resolve_parameter_name(context, name)
     try:
         kind, spec = _parameter_spec(context, name)
     except CommandError:
@@ -1243,6 +1249,7 @@ def _reset_context(session_id: str, session: dict[str, Any]) -> str:
 
 def _clear_parameter(session_id: str, session: dict[str, Any], name: str) -> str:
     context = session['context']
+    name = _resolve_parameter_name(context, name)
     kind, spec = _parameter_spec(context, name)
     if kind == 'setting':
         name = spec
@@ -1801,7 +1808,8 @@ def _execute_command(session_id: str, text: str, image: str | list[str] | None =
                 try:
                     with Image.open(artifact['storage_ref']) as result_image:
                         result_image.load()
-                        filename, _, _ = image_utils.save_image(result_image, info=result_image.info.get('parameters'))
+                        info, _items = image_utils.read_info_from_image(result_image)
+                        filename, _, _ = image_utils.save_image(result_image, info=info)
                     if filename:
                         saved_files.append(filename)
                     else:
@@ -1862,6 +1870,7 @@ def _execute_command(session_id: str, text: str, image: str | list[str] | None =
         name = command.arguments['name']
         if name is None:
             return _command_result(_format_session(session))
+        name = _resolve_parameter_name(context, name)
         kind, spec = _parameter_spec(context, name)
         video_model_engine = None
         if kind == 'setting':
@@ -1899,6 +1908,7 @@ def _execute_command(session_id: str, text: str, image: str | list[str] | None =
         name = command.arguments['name']
         if name is None:
             return _command_result(_format_session(session))
+        name = _resolve_parameter_name(context, name)
         kind, spec = _parameter_spec(context, name)
         if kind == 'setting':
             canonical = spec
@@ -1917,6 +1927,8 @@ def _execute_command(session_id: str, text: str, image: str | list[str] | None =
         return _command_result(f'{name}={value}')
     if command.name == 'list':
         name = command.arguments['name']
+        if name is not None:
+            name = _resolve_parameter_name(context, name)
         if name is None and context == 'process':
             return _command_result(_list_catalog('process'))
         catalog = _list_catalog(name) if name in {'sessions', 'wildcards', 'process', 'scripts'} else ''
