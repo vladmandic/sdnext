@@ -10,14 +10,18 @@ Tests:
 - POST /sdapi/v1/video — video generation against the currently loaded model
 - POST /sdapi/v1/video — wire switches and GET /sdapi/v1/video/file serving
 
-Requires a running SD.Next instance. Generation categories require a video-capable
+The live suite requires a running SD.Next instance. Generation categories require a video-capable
 model loaded (for example MiniMax-H3 via the base checkpoint dropdown) and are
 skipped otherwise; enumeration and validation run against any instance. A loaded
 model that conditions on references is detected by the still probe, and every
 later request against it carries one.
 
+The encode-failure regression uses an in-process API and a simulated writer.
+It requires the SD.Next environment, but no running instance or model.
+
 Usage:
     python test/test-video-api.py [--url URL] [--steps STEPS] [--frames FRAMES]
+    python test/test-video-api.py --encode-failure
 """
 
 import os
@@ -306,12 +310,109 @@ class VideoAPITest:
         return total_failed == 0
 
 
+def test_video_encode_failure():
+    """Exercise the real API and save path with generated stub frames."""
+    from functools import partial
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from threading import Lock
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from PIL import Image
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    os.environ.setdefault('SD_INSTALL_QUIET', '1')
+    with patch.object(sys, 'argv', sys.argv[:1]):
+        from modules import cmd_args
+        import installer
+
+        cmd_args.parse_args()
+        installer.add_args(cmd_args.parser)
+        cmd_args.parsed, _ = cmd_args.parser.parse_known_args([])
+
+        import torch
+        from modules import devices, sd_samplers, shared
+        from modules.api import video as video_api
+        from modules.modeldata import model_data
+        from modules.video_models import video_run, video_save, video_writer
+
+        sd_samplers.list_samplers()
+
+    api = video_api.APIVideo(Lock())
+    app = FastAPI()
+    endpoint = '/sdapi/v1/video'
+    app.add_api_route(endpoint, api.post_video, methods=['POST'], response_model=video_api.ResVideo)
+    selected = video_run.models_def.Model(name='test video', workflow='auto')
+    frame = Image.new('RGB', (64, 64))
+    common = {'width': 64, 'height': 64, 'frames': 2, 'seed': 1, 'mp4_thumb': False, 'send_video': False, 'send_thumbnail': False}
+
+    def process_images(p):
+        return SimpleNamespace(images=[frame] * p.frames, audio=torch.zeros((1, 16)), bytes=None, info='test video')
+
+    def write_file(filename, **_kwargs):
+        Path(filename).write_bytes(b'video')
+        return True
+
+    tmp = Path.cwd() / 'tmp'
+    tmp.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix='video-api-', dir=tmp) as work_dir:
+        output = Path(work_dir) / 'video.mp4'
+        opts = {'diffusers_offload_mode': 'none', 'samples_format': 'png', 'image_metadata': False, 'save_txt': False}
+        with (
+            patch.dict(shared.opts.data, opts),
+            patch.object(model_data, 'sd_model', SimpleNamespace()),
+            patch.object(devices, 'torch_gc'),
+            patch.object(api, 'prepare_scripts', return_value=(Mock(), ())),
+            patch.object(video_run, 'resolve_model', return_value=(selected, False)),
+            patch.object(video_run.processing, 'process_images', side_effect=process_images),
+            patch.object(video_save, 'get_video_filename', return_value=str(output.with_suffix(''))),
+            patch.object(video_save, 'save_params'),
+            patch.object(video_save, 'atomic_save_video', side_effect=video_writer.VideoWriteError('test writer failure')) as writer,
+            TestClient(app) as client,
+        ):
+            failed = client.post(endpoint, json=common)
+            partial_result = client.post(endpoint, json={**common, 'send_frames': True, 'mp4_frames': True})
+            skipped = client.post(endpoint, json={**common, 'mp4_codec': 'none'})
+            disabled = client.post(endpoint, json={**common, 'mp4_video': False})
+            still = client.post(endpoint, json={**common, 'frames': 1})
+            assert writer.call_count == 2, 'only the two requested encodes should call the writer'
+            assert not output.exists(), 'the failed writer must leave no video'
+            assert len(list(output.parent.glob('video-*.jpg'))) == 2, 'the requested frame exports should be saved'
+
+            writer.side_effect = write_file
+            with patch.object(video_api.helpers, 'encode_file_to_base64', partial(video_api.helpers.encode_file_to_base64, max_bytes=1)):
+                capped = client.post(endpoint, json={**common, 'send_video': True})
+            assert output.read_bytes() == b'video', 'the capped video should remain on disk'
+
+    for response in (skipped, disabled):
+        data = response.json()
+        assert response.status_code == 200 and data['video_path'] is None and 'error' not in data, data
+    data = still.json()
+    assert still.status_code == 200 and data['still'] and len(data['frames']) == 1 and data['video_path'] is None and 'error' not in data, data
+    data = capped.json()
+    assert capped.status_code == 200 and data['video_path'] == str(output) and data['video'] is None and 'error' not in data, data
+
+    assert failed.status_code == 500, f'failed encode expected HTTP 500, got {failed.status_code} with {failed.json().get("frames_count")} frames'
+    assert 'encode failed' in failed.json()['detail'], failed.json()
+    data = partial_result.json()
+    assert partial_result.status_code == 200 and data['video_path'] is None and len(data['frames']) == data['frames_count'] == 2, data
+    assert data.get('error') == failed.json()['detail'], data
+    assert data['fps'] == data['duration'] == 0 and not data['has_audio'], data
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Video API Tests (enumeration, validation, generation, file serving)')
     parser.add_argument('--url', default=os.environ.get('SDAPI_URL', 'http://127.0.0.1:7860'), help='server URL')
     parser.add_argument('--steps', type=int, default=8, help='generation steps (lower = faster tests)')
     parser.add_argument('--frames', type=int, default=17, help='frame count for video tests')
+    parser.add_argument('--encode-failure', action='store_true', help='run the in-process encode failure regression')
     args = parser.parse_args()
+    if args.encode_failure:
+        test_video_encode_failure()
+        print('PASS: test_video_encode_failure')
+        sys.exit(0)
     test = VideoAPITest(args.url, args.steps, args.frames)
     success = test.run_all()
     sys.exit(0 if success else 1)
