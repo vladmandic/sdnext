@@ -11,33 +11,15 @@ _CHROMATICITIES = {
 def _write_with_openexr(path: str, rgb: np.ndarray, gamut: str) -> None:
     import OpenEXR
     primaries = _CHROMATICITIES[gamut.lower()]
-    channel_names = ('R', 'G', 'B')
-    if hasattr(OpenEXR, 'File'):
-        # pylint: disable=c-extension-no-member
-        header = {
-            'compression': OpenEXR.ZIP_COMPRESSION,
-            'type': OpenEXR.scanlineimage,
-            'chromaticities': tuple(value for point in primaries for value in point),
-        }
-        channels = {name: np.ascontiguousarray(rgb[:, :, index], dtype=np.float32) for index, name in enumerate(channel_names)}
-        with OpenEXR.File(header, channels) as output:
-            output.write(path)
-        return
-
-    import Imath
-    height, width = rgb.shape[:2]
-    pixel_type = Imath.PixelType(Imath.PixelType.FLOAT)
-    header_factory = getattr(OpenEXR, 'Header')  # noqa: B009
-    header = header_factory(width, height)
-    header['channels'] = {name: Imath.Channel(pixel_type) for name in channel_names}
-    header['chromaticities'] = Imath.Chromaticities(*(Imath.V2f(*point) for point in primaries))
-    channels = {name: np.ascontiguousarray(rgb[:, :, index], dtype=np.float32).tobytes() for index, name in enumerate(channel_names)}
-    output_file = getattr(OpenEXR, 'OutputFile')  # noqa: B009
-    output = output_file(path, header)
-    try:
-        output.writePixels(channels)
-    finally:
-        output.close()
+    # pylint: disable=c-extension-no-member
+    header = {
+        'compression': OpenEXR.ZIP_COMPRESSION,
+        'type': OpenEXR.scanlineimage,
+        'chromaticities': tuple(value for point in primaries for value in point),
+    }
+    channels = {name: np.ascontiguousarray(rgb[:, :, index], dtype=np.float32) for index, name in enumerate(('R', 'G', 'B'))}
+    with OpenEXR.File(header, channels) as output:
+        output.write(path)
 
 
 def save_exr(path: str, rgb: np.ndarray, gamut: str = 'Rec.2020') -> None:
@@ -49,7 +31,7 @@ def save_exr(path: str, rgb: np.ndarray, gamut: str = 'Rec.2020') -> None:
 
     except ImportError:
         from installer import install
-        install('OpenEXR', 'OpenEXR', quiet=True)
+        install('OpenEXR==3.3.5', 'OpenEXR', quiet=True)
         import importlib
         importlib.invalidate_caches()
         _write_with_openexr(path, rgb, gamut)
