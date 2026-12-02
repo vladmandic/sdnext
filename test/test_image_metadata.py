@@ -36,24 +36,20 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
     def test_exr_preserves_chromaticities_and_rgb(self):
         import Imath
         import OpenEXR
-        from modules.image.exr import save_exr
+        from modules.image.exr import _CHROMATICITIES, save_exr
 
         rgb = np.array([[[0.1, 0.2, 0.3], [1.1, 1.2, 1.3]], [[2.1, 2.2, 2.3], [4.1, 4.2, 4.3]]], dtype=np.float32)
-        gamuts = {
-            'rec.709': (0.640, 0.330, 0.300, 0.600, 0.150, 0.060, 0.3127, 0.3290),
-            'Rec.2020': (0.708, 0.292, 0.170, 0.797, 0.131, 0.046, 0.3127, 0.3290),
-            'DCI-P3': (0.680, 0.320, 0.265, 0.690, 0.150, 0.060, 0.3127, 0.3290),
-        }
         pixel_type = Imath.PixelType(Imath.PixelType.FLOAT)
         with tempfile.TemporaryDirectory() as temp_dir:
-            for gamut, expected in gamuts.items():
+            for gamut, primaries in _CHROMATICITIES.items():
                 with self.subTest(gamut=gamut):
                     path = Path(temp_dir) / f'{gamut}.exr'
-                    save_exr(str(path), rgb, gamut)
+                    save_exr(str(path), rgb, gamut.upper())
                     with closing(OpenEXR.InputFile(str(path))) as exr:  # pylint: disable=c-extension-no-member
                         for index, name in enumerate(('R', 'G', 'B')):
                             pixels = np.frombuffer(exr.channel(name, pixel_type), dtype=np.float32).reshape(rgb.shape[:2])
                             np.testing.assert_array_equal(pixels, rgb[:, :, index], err_msg=f'{gamut} {name} samples')
+                    expected = tuple(value for point in primaries for value in point)
                     np.testing.assert_allclose(_read_exr_chromaticities(path), expected, rtol=0, atol=1e-7, err_msg=f'{gamut} EXR chromaticities')
 
     def test_legacy_tiff_stores_generation_text_as_image_description(self):
