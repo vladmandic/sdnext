@@ -59,13 +59,14 @@ class ResVideo(BaseModel):
     thumbnail: str | None = Field(default=None, title="Thumbnail", description="Base64-encoded thumbnail image")
     thumbnail_path: str | None = Field(default=None, title="Thumbnail path", description="Server path of the saved thumbnail")
     frames: list[str] = Field(default=[], title="Frames", description="Base64-encoded frames; always populated in still mode")
-    frames_count: int = Field(default=0, title="Frame count", description="Number of frames written, after interpolation")
+    frames_count: int = Field(default=0, title="Frame count", description="Number of frames written after interpolation, or returned frames when the video encode failed")
     fps: float = Field(default=0.0, title="FPS", description="Effective frames per second of the saved video")
     duration: float = Field(default=0.0, title="Duration", description="Video duration in seconds")
     has_audio: bool = Field(default=False, title="Has audio", description="Whether the video carries an audio track")
     still: bool = Field(default=False, title="Still", description="Single-frame result; the product is in frames and no video was written")
     params: dict = Field(default={}, title="Parameters", description="Echo of the request parameters used for generation")
     info: str = Field(default="", title="Info", description="Generation info string with seed, sampler, and pipeline details")
+    error: str | None = Field(default=None, exclude_if=lambda value: value is None, title="Error", description="Video encode error when other outputs are returned")
 
 
 class ItemVideoModel(BaseModel):
@@ -221,9 +222,16 @@ class APIVideo:
 
         send_frames = req.send_frames or res.still # a still request has no other product to return
         b64_frames = list(map(helpers.encode_pil_to_base64, res.images)) if send_frames else []
+        error = None
+        frames_count, fps, has_audio = res.num_frames, res.fps, res.has_audio
+        if req.mp4_video and req.mp4_codec != 'none' and not res.still and res.video_path is None:
+            error = 'Video encode failed. See server log for details.'
+            if not b64_frames and not res.thumb_path:
+                raise HTTPException(status_code=500, detail=error)
+            frames_count, fps, has_audio = len(b64_frames), 0.0, False
         video_b64 = helpers.encode_file_to_base64(res.video_path) if req.send_video and res.video_path else None
         thumb_b64 = helpers.encode_file_to_base64(res.thumb_path) if req.send_thumbnail and res.thumb_path else None
-        duration = round(res.num_frames / res.fps, 3) if res.fps > 0 else 0.0
+        duration = round(frames_count / fps, 3) if fps > 0 else 0.0
         self.sanitize_b64(req)
         params = {k: v for k, v in vars(req).items() if k != 'extra'}
         return ResVideo(
@@ -232,13 +240,14 @@ class APIVideo:
             thumbnail=thumb_b64,
             thumbnail_path=res.thumb_path,
             frames=b64_frames,
-            frames_count=res.num_frames,
-            fps=res.fps,
+            frames_count=frames_count,
+            fps=fps,
             duration=duration,
-            has_audio=res.has_audio,
+            has_audio=has_audio,
             still=res.still,
             params=params,
             info=res.processed.info,
+            error=error,
         )
 
     def get_video_models(self, engine: str | None = None):
