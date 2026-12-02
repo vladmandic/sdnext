@@ -411,7 +411,7 @@ function createTagEdit(value: string, info: CurrentWord, tagName: string, kind: 
   const prefix = needsSeparator ? `${separator} ` : '';
   const leadingSpace = trimmedBefore.length > 0 && (!needsSeparator || !separator) ? ' ' : '';
   let suffix = `${separator} `;
-  if (after.length > 0 && trimmedAfter.startsWith(',')) suffix = ' ';
+  if (trimmedAfter.startsWith(',')) suffix = '';
   const keepUnderscores = window.opts?.autocomplete_keep_underscores ?? false;
   let body = tagName;
   if (kind !== 'embed' && !keepUnderscores) body = body.replace(/_/g, ' ');
@@ -420,7 +420,7 @@ function createTagEdit(value: string, info: CurrentWord, tagName: string, kind: 
   const from = trimmedBefore.length;
   return {
     from,
-    to: value.length - trimmedAfter.length,
+    to: value.length,
     insert: `${leadingSpace}${insertion}${trimmedAfter}`,
     cursor: from + leadingSpace.length + insertion.length,
   };
