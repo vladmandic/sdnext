@@ -2,11 +2,16 @@
 
 ## Update for 2026-12-02
 
-- support `convrot` pre-quantized finetunes  
-  uses `comfy-kitchen` for native handling  
-  *note*: set offload mode to *group*  
+- **Models**:
+  - support `convrot` pre-quantized finetunes  
+    uses `comfy-kitchen` for native handling  
+    *note*: set offload mode to *group*  
+- **Fixes**:
+  - api: report failed video encodes, thanks @Jackmeson1
+  - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
+  - tag autocomplete: issue with repated prompt segments
 
-### Highlights for 2026-11-30
+### Highlights for 2026-12-02
 
 Slightly longer release cycle resulted in quite large set of updates:
 - New top-level interface: [Chat](https://vladmandic.github.io/sdnext-docs/Chat/)!  
