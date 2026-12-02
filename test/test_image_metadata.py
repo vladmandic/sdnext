@@ -1,7 +1,10 @@
 import base64
 import io
+import struct
 import tempfile
 import unittest
+from contextlib import closing
+from importlib.util import find_spec
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +14,44 @@ from modules import images
 from modules.api.helpers import encode_pil_to_base64
 
 
+def _read_exr_chromaticities(path: Path) -> tuple[float, ...]:
+    data = path.read_bytes()
+    assert data[:4] == b'\x76\x2f\x31\x01', 'invalid EXR magic number'
+    offset = 8  # Skip the magic number and version field.
+    while data[offset]:
+        name_end = data.index(b'\0', offset)
+        name = data[offset:name_end]
+        type_end = data.index(b'\0', name_end + 1)
+        size, = struct.unpack_from('<I', data, type_end + 1)
+        offset = type_end + 5
+        if name == b'chromaticities':
+            assert data[name_end + 1:type_end] == b'chromaticities', 'invalid EXR chromaticities attribute type'
+            return struct.unpack('<8f', data[offset:offset + size])
+        offset += size
+    raise AssertionError('missing EXR chromaticities attribute')
+
+
 class TestImageMetadataRoundtrip(unittest.TestCase):
+    @unittest.skipUnless(find_spec('OpenEXR') is not None, 'OpenEXR is unavailable')
+    def test_exr_preserves_chromaticities_and_rgb(self):
+        import Imath
+        import OpenEXR
+        from modules.image.exr import _CHROMATICITIES, save_exr
+
+        rgb = np.array([[[0.1, 0.2, 0.3], [1.1, 1.2, 1.3]], [[2.1, 2.2, 2.3], [4.1, 4.2, 4.3]]], dtype=np.float32)
+        pixel_type = Imath.PixelType(Imath.PixelType.FLOAT)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            for gamut, primaries in _CHROMATICITIES.items():
+                with self.subTest(gamut=gamut):
+                    path = Path(temp_dir) / f'{gamut}.exr'
+                    save_exr(str(path), rgb, gamut.upper())
+                    with closing(OpenEXR.InputFile(str(path))) as exr:  # pylint: disable=c-extension-no-member
+                        for index, name in enumerate(('R', 'G', 'B')):
+                            pixels = np.frombuffer(exr.channel(name, pixel_type), dtype=np.float32).reshape(rgb.shape[:2])
+                            np.testing.assert_array_equal(pixels, rgb[:, :, index], err_msg=f'{gamut} {name} samples')
+                    expected = tuple(value for point in primaries for value in point)
+                    np.testing.assert_allclose(_read_exr_chromaticities(path), expected, rtol=0, atol=1e-7, err_msg=f'{gamut} EXR chromaticities')
+
     def test_legacy_tiff_stores_generation_text_as_image_description(self):
         from types import SimpleNamespace
         from unittest.mock import patch
