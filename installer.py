@@ -28,7 +28,7 @@ class Torch(dict):
 
 
 # target commit hashes for specific packages
-diffusers_target = '509b7658e8d99a811050f26ce4ed0a40b65ccfee' # diffusers commit hash == 0.43.0.dev == 11-28-2026
+diffusers_target = 'facc812ea3c686f9a3d5d0503a4650d3ed0ff432' # diffusers commit hash == 0.43.0.dev == 12-02-2026
 transformers_target = 'c748111b3bb4d97df452f0fe60e63c480beb6fe6' # transformers commit hash == 5.23.0.dev == 11-18-2026
 sdnq_target = '8853de08850676b75018806ddfb2c3401c9207c6' # sdnq commit hash == 0.3.0.dev == 11-28-2026
 
