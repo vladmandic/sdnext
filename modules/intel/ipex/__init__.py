@@ -50,7 +50,9 @@ def ipex_init(): # pylint: disable=too-many-statements
                 torch._inductor.utils.GPU_TYPES = ["xpu"]
                 torch._inductor.utils.get_gpu_type = return_xpu_string
                 from triton import backends as triton_backends # pylint: disable=import-error
-                triton_backends.backends["nvidia"].driver.is_active = return_false
+                for key, value in triton_backends.backends.items():
+                    if key not in {"xpu", "intel"} and hasattr(value, "driver") and hasattr(value.driver, "is_active"):
+                        value.driver.is_active = return_false
             except Exception:
                 pass
             try:
