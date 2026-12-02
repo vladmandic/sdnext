@@ -2117,6 +2117,41 @@ def test_mpeg4_in_mp4_carries_colr():
     return True
 
 
+def test_vp8_and_avi_colour_roundtrip():
+    """SD and HD colour patches through the shared writer and reader, with UTVideo, MJPEG and RGB controls."""
+    if need_av():
+        return need_av()
+    affected = (('libvpx', 'webm'), ('libvpx', 'mkv'), ('mpeg4', 'avi'), ('ffv1', 'avi'), ('magicyuv', 'avi'))
+    encoders = video_utils.get_codecs()
+    if not any(codec in encoders for codec, _ext in affected):
+        return 'no affected encoders in this av build'
+    pairs = (*affected, ('utvideo', 'avi'), ('mjpeg', 'avi'), ('huffyuv', 'avi'))
+    errors = {}
+    vp8_tags = {}
+    for width, height in ((640, 480), (1280, 720)):
+        img, centres = chart_frame(width, height)
+        expected = sample_patches(img.transpose(2, 0, 1), centres)
+        for codec, ext in pairs:
+            if codec not in encoders:
+                continue
+            case = f'{codec}/{ext} {width}x{height}'
+            fn = legacy_save([img] * 4, f'colour_{codec}_{height}.{ext}', mp4_codec=codec, mp4_ext=ext)
+            assert fn, f'{case}: video save failed'
+            decoded = video_reader.read_frames(fn, num_frames=1)
+            assert decoded and decoded[0].shape == img.shape, f'{case}: could not decode a {width}x{height} RGB frame'
+            measured = sample_patches(decoded[0].transpose(2, 0, 1), centres)
+            errors[case] = max(patch_errors(measured, expected).values())
+            if codec == 'libvpx':
+                info = stream_info(fn)
+                vp8_tags[case] = (info['colorspace'], info['color_range'])
+            elif codec == 'utvideo':
+                assert stream_info(fn)['colorspace'] == STREAM_TAGS['bt709']['colorspace'], f'{case}: expected a BT.709 matrix'
+    verdict('test_vp8_and_avi_colour_roundtrip', 'PASS', patch_errors=errors, vp8_tags=vp8_tags)
+    assert all(error <= 6 for error in errors.values()), f'RGB patch error exceeds 6 levels: {errors}'
+    assert all(tags == (5, 1) for tags in vp8_tags.values()), f'VP8 matrix and range must be BT.601 limited: {vp8_tags}'
+    return True
+
+
 # ============================================================
 # readers
 # ============================================================
@@ -3234,7 +3269,8 @@ GROUPS = [
     ('pixel format', [test_presets_declare_pix_fmt, test_table_pix_fmt_opens_in_legacy_loop, test_table_pix_fmt_opens_in_video_tab_loop, test_rejected_pix_fmt_names_the_list, test_empty_pix_fmt_refused_naming_default, test_out_of_table_codec_defaults_yuv420p, test_ext_none_follows_codec_when_container_refuses, test_odd_size_cropped_under_yuv420p_legacy, test_odd_size_cropped_under_yuv420p_video_tab, test_odd_size_kept_without_subsampling]),
     ('defaults', [test_legacy_default_is_h264_yuv420p, test_legacy_default_quality_matches_old_writer, test_explicit_mpeg4_gets_table_preset, test_legacy_labels_map_to_codecs, test_legacy_labels_encode, test_odd_size_under_default, test_none_codec_kwargs_give_default, test_resolve_video_type_aliases, test_explicit_codec_overrides_label_container, test_extension_rule, test_codec_name_saves_in_its_container, test_video_type_dropdowns_list_the_codec_presets]),
     ('rate', [test_video_rate_fractions, test_mpeg4_opens_at_dlss_long_rate, test_video_tab_keeps_fractional_rate, test_fps_zero_refused_by_name, test_dlss_output_fps_rule, test_dlss_video_extras_passes_framegen_factor_to_video_encoder, test_video_tab_returns_none_video_on_failure]),
-    ('colour', [test_default_outputs_are_tagged_bt709, test_legacy_default_colour_720, test_legacy_default_colour_512, test_video_tab_default_colour, test_rgb_pix_fmt_tagged_full_and_exact, test_prores_tagged_and_within_oracle, test_mpeg4_in_mp4_carries_colr]),
+    ('colour', [test_default_outputs_are_tagged_bt709, test_legacy_default_colour_720, test_legacy_default_colour_512, test_video_tab_default_colour, test_rgb_pix_fmt_tagged_full_and_exact, test_prores_tagged_and_within_oracle,
+                test_mpeg4_in_mp4_carries_colr, test_vp8_and_avi_colour_roundtrip]),
     ('readers', [test_readers_agree_on_h264_fixture, test_readers_fractional_rate, test_readers_per_container, test_reader_codec_names, test_count_frames_without_header_or_duration, test_frames_estimate_ignores_trailing_audio, test_tag_duration_parses_matroska_tags, test_tagged_matroska_not_demuxed, test_reader_decodes_with_stream_tags, test_reader_rotation_follows_display_matrix, test_params_without_capture_read_headers_only, test_iter_frames_skip_and_limit, test_ltx_condition_frames_keep_frame_zero, test_first_frame_equals_read_video_first, test_get_video_info_exact_keys, test_unreadable_file_contracts, test_corrupt_stream_stops_with_warning, test_frames_are_contiguous, test_unchanged_callers, test_reader_decode_speed_measured]),
     ('audio', [test_video_tab_muxes_audio_tensor, test_video_tab_muxes_audio_packets, test_dlss_stream_muxes_input_audio]),
     ('metadata', [test_metadata_roundtrip]),
