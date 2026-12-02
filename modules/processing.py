@@ -316,7 +316,7 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
             image = sample
             sample = np.array(sample)
         else:
-            image = Image.fromarray(validate_sample(sample))
+            image = Image.fromarray(sample)
 
         if isinstance(image, list):
             if len(image) > 1:
