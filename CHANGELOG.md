@@ -1,11 +1,10 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-01
+## Update for 2026-12-02
 
-- chat: accept width and height in video context, thanks @Jackmeson1
-- chat: redact server file paths before persisting messages, thanks @Jackmeson1
-- chat: preserve generation metadata, thanks @Jackmeson1
-- watermark: fix cached random position
+- support `convrot` pre-quantized finetunes  
+  uses `comfy-kitchen` for native handling  
+  *note*: set offload mode to *group*  
 
 ### Highlights for 2026-11-30
 
@@ -163,10 +162,13 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - api: ts video files served as *video/mp2t*
   - autocomplete: *Keep @ on artist insert* applies after a page reload
   - caption: pass args by name, thanks @ryanmeador
+  - chat: accept width and height in video context, thanks @Jackmeson1
+  - chat: preserve generation metadata, thanks @Jackmeson1
+  - chat: redact server file paths before persisting messages, thanks @Jackmeson1
+  - chat: run api uploaded scripts off the event loop
   - cloud: update google veo and omni endpoints
   - control: image metadata is no longer shifted by one when a grid leads the returned images
   - dlss: batch images keep their own seed and prompt in saved metadata, resize and grading are no longer applied twice, the grid is not saved as an extra image
-  - chat: run api uploaded scripts off the event loop
   - dlss: re-apply original audio after video processing, thanks @resonantsky
   - dlss: the returned grid is no longer enhanced as an extra frame and matches the saved grid
   - dlss: use video codec defaults, slow-motion output plays slower
@@ -226,6 +228,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - upscale: handle missing `basicsr` inside realesrgan models gracefully
   - vae: improve requested vae upcast handling, thanks @ryanmeador
   - video: remove incompatible containers for some formats, thanks @Jackmeson1
+  - watermark: fix cached random position
   - watermark: honor auto mask for generated images, thanks @Jackmeson1
   - xyz grid: lora metadata of one cell no longer appears in the images of later cells
   - xyz: *Search & replace all*, *Prompt order* and *Styles* change the prompt of each cell, and lora tags no longer pile up across cells

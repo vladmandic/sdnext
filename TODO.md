@@ -12,6 +12,7 @@ None
 - Integrate natural language image search: [ImageDB](https://github.com/vladmandic/imagedb), @vladmandic
 - Support cloud providers, @CalamitousFelicitousness
 - Automated testing and integrate models repo, @CalamitousFelicitousness
+- VAE: add native loader
 - Video: unify execution path for ui and api
 - Video: support finetunes
 - Video: use Networks/Reference instead of custom, @vladmandic
