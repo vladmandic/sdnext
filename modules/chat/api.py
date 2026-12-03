@@ -255,7 +255,7 @@ def get_session(session_id: str):
     try:
         return ResSessionDetail(
             session=session,
-            messages=db.list_messages(session_id),
+            messages=db.list_messages(session_id, recent=True),
             operations=db.list_operations(session_id),
             artifacts=_public_artifacts(session_id),
         )
@@ -480,7 +480,7 @@ def restore_session(session_id: str):
             # _log_chat_error(f'restore session={session_id} {error}')
     return ResSessionDetail(
         session=db.get_session(session_id),
-        messages=db.list_messages(session_id),
+        messages=db.list_messages(session_id, recent=True),
         operations=db.list_operations(session_id),
         artifacts=_public_artifacts(session_id),
         restore_errors=restore_errors,
