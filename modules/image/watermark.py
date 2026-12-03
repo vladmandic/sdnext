@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 from modules.logger import log
 from modules.api.helpers import decode_base64_to_image, encode_pil_to_base64
+from modules.video_models.video_reader import VideoReadError, iter_frames
 from installer import install
 
 
@@ -65,6 +66,8 @@ def set_video_watermark(
     opacity: float = 1.0,
     pad: int = 0,
     quiet: bool = False,
+    *,
+    raise_input_error: bool = False,
 ):
     if video is None or not position or position.lower() == "none":
         return video
@@ -72,12 +75,13 @@ def set_video_watermark(
     wm_image = load_watermark(wm_image, mask=mask, scale=scale)
     if wm_image is None:
         return video
+    reader = None
     try:
         from modules import video as v
+        reader = iter_frames(video, require_first_frame=raise_input_error)
+        first_frame = next(reader)
         info = v.get_video_info(video) # {'file': 'furiousa-test.mp4', 'size': 3581130, 'container': 'mp4', 'frames': 221, 'fps': 24.0, 'width': 1422, 'height': 800, 'duration': 9.208, 'codec': 'h264', 'format': 'yuv420p', 'bitrate_kbps': 2976, 'audio_streams': 1, 'audio_channels': 2, 'audio_sample_rate': 44100, 'audio': '1x2x44100'}
         meta = v.get_video_metadata(video)
-        reader = v.read_generator(video)
-        first_frame = next(reader)
         etag = str(id(first_frame))
         first_frame = np.asarray(set_image_watermark(Image.fromarray(first_frame), wm_image=wm_image, position=position, opacity=opacity, pad=pad, quiet=True, etag=etag))
         filename, writer = v.save_video(p=None,
@@ -103,7 +107,6 @@ def set_video_watermark(
             wm = np.asarray(wm)
             writer.write(wm)
 
-        reader.close()
         v.write_video_audio(video, writer)
         writer.release()
 
@@ -113,10 +116,15 @@ def set_video_watermark(
         return filename
 
     except Exception as e:
+        if raise_input_error and isinstance(e, VideoReadError):
+            raise
         log.error(f"Watermark: video={video} watermark={wm_image} {e}")
         from modules import errors
         errors.display(e, 'watermark')
         return video
+    finally:
+        if reader is not None:
+            reader.close()
 
 
 @lru_cache(maxsize=1)
@@ -300,16 +308,20 @@ def post_watermark(
         input_path = os.path.join(temp_dir, f"input.{container}")
         with open(input_path, "wb") as file:
             file.write(video_bytes)
-        output_path = set_video_watermark(
-            video=input_path,
-            wm_image=wm,
-            position=position,
-            mask=mask,
-            scale=scale,
-            opacity=opacity,
-            pad=pad,
-            quiet=quiet,
-        )
+        try:
+            output_path = set_video_watermark(
+                video=input_path,
+                wm_image=wm,
+                position=position,
+                mask=mask,
+                scale=scale,
+                opacity=opacity,
+                pad=pad,
+                quiet=quiet,
+                raise_input_error=True,
+            )
+        except VideoReadError as e:
+            raise HTTPException(status_code=400, detail="Unable to read video") from e
         if wm_image and position.lower() != "none" and output_path == input_path:
             raise HTTPException(status_code=500, detail="Unable to apply watermark to video")
         if not output_path or not os.path.isfile(output_path):
