@@ -7,6 +7,7 @@ import sqlite3
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from urllib.parse import quote
 
 from modules.logger import log
@@ -343,6 +344,21 @@ def update_session(session_id, db_path=None, **fields):
         )
         row = connection.execute('SELECT * FROM sessions WHERE id = ?', (session_id,)).fetchone()
     return _session(row)
+
+
+@contextmanager
+def edit_session_drafts(session_id, db_path=None):
+    """Edit the current drafts while holding a SQLite write transaction."""
+    initialize(db_path)
+    with _connection(db_path) as connection:
+        connection.execute('BEGIN IMMEDIATE')
+        row = connection.execute('SELECT drafts FROM sessions WHERE id = ?', (session_id,)).fetchone()
+        drafts = dict(json.loads(row['drafts']) or {}) if row is not None else {}
+        yield drafts
+        connection.execute(
+            'UPDATE sessions SET drafts = ?, updated_at = ? WHERE id = ?',
+            (_dump(drafts), _timestamp(), session_id),
+        )
 
 
 def create_settings_revision(session_id, snapshot, drafts, db_path=None):
