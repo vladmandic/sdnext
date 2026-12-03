@@ -362,9 +362,9 @@ def parse_command(text: str) -> ParsedCommand:
         return ParsedCommand(command, {'name': name})
     if command in {'prompt', 'negative'}:
         value = _normalize_value(raw_arguments.strip())
-        if not value:
-            return ParsedCommand('get', {'name': 'prompt'})
         name = _PARAMETER_ALIASES[command]
+        if not value:
+            return ParsedCommand('get', {'name': name})
         return ParsedCommand('set', {'name': name, 'value': value})
     if command == 'set':
         if not raw_arguments.strip():
