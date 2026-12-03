@@ -138,6 +138,7 @@ def process_images(p: StableDiffusionProcessing) -> Processed | None:
     debug(f'Process images: class={p.__class__.__name__} {vars(p)}')
     if shared.sd_model is None:
         log.warning('Aborted: op=process model not loaded')
+        shared.state.fail('model not loaded')
         return None
     if not hasattr(shared.sd_model, 'sd_checkpoint_info'):
         log.error('Aborted: op=process incomplete model')
