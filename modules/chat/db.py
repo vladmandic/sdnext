@@ -624,7 +624,7 @@ def list_operations(session_id, limit=50, offset=0, db_path=None):
     offset = max(0, int(offset))
     with _connection(db_path) as connection:
         rows = connection.execute(
-            'SELECT * FROM operations WHERE session_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+            'SELECT * FROM operations WHERE session_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?',
             (session_id, limit, offset),
         ).fetchall()
     return [_operation(row) for row in rows]
