@@ -542,15 +542,18 @@ def create_message(session_id, role, content, metadata=None, message_id=None, db
     return _message(row)
 
 
-def list_messages(session_id, limit=500, offset=0, db_path=None):
+def list_messages(session_id, limit=500, offset=0, db_path=None, *, recent=False):
     initialize(db_path)
     limit = min(1000, max(1, int(limit)))
     offset = max(0, int(offset))
+    order = 'created_at DESC, rowid DESC' if recent else 'created_at, rowid'
     with _connection(db_path) as connection:
         rows = connection.execute(
-            'SELECT * FROM messages WHERE session_id = ? ORDER BY created_at, rowid LIMIT ? OFFSET ?',
+            f'SELECT * FROM messages WHERE session_id = ? ORDER BY {order} LIMIT ? OFFSET ?',
             (session_id, limit, offset),
         ).fetchall()
+    if recent:
+        rows.reverse()
     return [_message(row) for row in rows]
 
 
