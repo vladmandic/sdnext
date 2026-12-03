@@ -162,13 +162,16 @@ class TestChatCommands(unittest.TestCase):
         with self.assertRaises(commands.CommandError):
             commands.parse_command('/')
 
-    def test_bare_prompt_returns_the_current_prompt(self):
+    def test_bare_prompt_commands_return_the_current_prompts(self):
         session = self._create_session()
         with patch.object(db, '_db_path', return_value=self.db_path):
             commands.execute_command(session['id'], 'prompt a landscape')
-            result = commands.execute_command(session['id'], 'prompt')
+            commands.execute_command(session['id'], 'negative blurry')
+            positive = commands.execute_command(session['id'], 'prompt')
+            negative = commands.execute_command(session['id'], 'negative')
 
-        self.assertEqual(result['text'], 'prompt=a landscape')
+        self.assertEqual(positive['text'], 'prompt=a landscape')
+        self.assertEqual(negative['text'], 'negative_prompt=blurry')
 
     def test_title_command_reads_and_sets_the_current_session_name(self):
         session = self._create_session()
