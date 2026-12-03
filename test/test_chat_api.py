@@ -590,6 +590,32 @@ class TestChatFileImports(unittest.TestCase):
                 with Image.open(saved_path) as saved:
                     self.assertEqual(saved.info.get('parameters', ''), infotext, 'the saved copy lost the generation metadata')
 
+    def test_image_save_uses_updated_samples_format(self):
+        session = self._create_session()
+        source = self.private_dir / 'result.png'
+        Image.new('RGB', (8, 8), 'red').save(source)
+        outdir = Path(self.temp_dir) / 'saved'
+        with (
+            patch.object(db, '_db_path', return_value=self.db_path),
+            patch.dict(shared.opts.data, {
+                'outdir_save': str(outdir),
+                'samples_filename_pattern': '[seq]',
+                'save_to_dirs': False,
+            }),
+            patch.object(shared.state, 'image_history', 0),
+            patch.object(shared.state, 'state_history', []),
+            patch('modules.image.namegen.seq', 0),
+        ):
+            db.create_artifact(session['id'], 'image/png', source.name, 'result', str(source))
+            for extension, image_format in (('png', 'PNG'), ('webp', 'WEBP')):
+                with self.subTest(samples_format=extension):
+                    shared.opts.data['samples_format'] = extension
+                    submission = chat_api.post_message(session['id'], chat_api.ReqChatMessage(content='image save'))
+                    self.assertEqual(submission.result.kind, 'text', submission.assistant_message.content)
+                    (saved_path,) = submission.result.data['files']
+                    with Image.open(saved_path) as saved:
+                        self.assertEqual(saved.format, image_format)
+
     def test_text_upload_executes_lines_and_stops_at_first_failure(self):
         session = self._create_session()
         upload = UploadFile(
