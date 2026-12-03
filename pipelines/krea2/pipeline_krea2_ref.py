@@ -313,8 +313,8 @@ class Krea2RefPipeline(Krea2Pipeline):
             raise ValueError(f"Unknown Krea 2 reference mode: {reference_mode!r}.")
         images = _image_list(image)
         if not images:
-            if reference_mode != REFERENCE_MODE_VISION:
-                raise ValueError(f"Krea 2 reference mode {reference_mode!r} requires an image.")
+            reference_mode = REFERENCE_MODE_VISION
+            # raise ValueError(f"Krea 2 reference mode {reference_mode!r} requires an image.")
             return super().__call__(
                 prompt=prompt,
                 negative_prompt=negative_prompt,
