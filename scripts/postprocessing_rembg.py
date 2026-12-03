@@ -1,7 +1,7 @@
 import os
 import gradio as gr
 from PIL import Image
-from modules import errors, processing, scripts_manager, scripts_postprocessing
+from modules import errors, processing, scripts_manager, scripts_postprocessing, shared
 
 models = [
     "none",
@@ -137,18 +137,23 @@ class ScriptPostprocessingRembg(scripts_postprocessing.ScriptPostprocessing):
     def process(self, pp: scripts_postprocessing.PostprocessedImage, model, merge_alpha, refine, mask_only, postprocess_mask, alpha_matting, alpha_matting_foreground_threshold, alpha_matting_background_threshold, alpha_matting_erode_size): # pylint: disable=arguments-differ
         if not model or model == "none":
             return pp
-        if isinstance(pp, Image.Image):
-            image = pp
-            info = {}
-        else:
-            image = pp.image
-            info = pp.info
-        image, success = remove_background(image, model, merge_alpha, refine, mask_only, postprocess_mask, alpha_matting, alpha_matting_foreground_threshold, alpha_matting_background_threshold, alpha_matting_erode_size)
-        if not success:
+        image = pp if isinstance(pp, Image.Image) else pp.image
+        if image is None:
             return pp
-        if isinstance(pp, Image.Image):
-            pp = scripts_postprocessing.PostprocessedImage(image=image, info={**info, "Rembg": model})
-        else:
-            pp.image = image
-            pp.info['Rembg'] = model
+        jobid = shared.state.begin(self.name)
+        try:
+            if isinstance(pp, Image.Image):
+                info = {}
+            else:
+                info = pp.info
+            image, success = remove_background(image, model, merge_alpha, refine, mask_only, postprocess_mask, alpha_matting, alpha_matting_foreground_threshold, alpha_matting_background_threshold, alpha_matting_erode_size)
+            if not success:
+                return pp
+            if isinstance(pp, Image.Image):
+                pp = scripts_postprocessing.PostprocessedImage(image=image, info={**info, "Rembg": model})
+            else:
+                pp.image = image
+                pp.info['Rembg'] = model
+        finally:
+            shared.state.end(jobid)
         return pp

@@ -84,7 +84,7 @@ class APIProcess:
         for k, v in (req.params or {}).items():
             if k not in processors.config[processor.processor_id]['params']:
                 return JSONResponse(status_code=400, content={"error": f"Processor invalid parameter: id={req.model} {k}={v}"})
-        jobid = shared.state.begin('API-PRE', api=True)
+        jobid = shared.state.begin('API-PreProcess', api=True)
         processed = processor(image, local_config=req.params)
         image = encode_pil_to_base64(processed)
         shared.state.end(jobid, api=False)
@@ -112,7 +112,7 @@ class APIProcess:
                 return JSONResponse(status_code=400, content={"error": f"Mask invalid parameter: {k}={v}"})
             else:
                 setattr(masking.opts, k, v)
-        jobid = shared.state.begin('API-MASK', api=True)
+        jobid = shared.state.begin('API-Mask', api=True)
         with self.queue_lock:
             processed = masking.run_mask(input_image=image, input_mask=mask, return_type=req.type)
         shared.state.end(jobid, api=False)
@@ -124,7 +124,7 @@ class APIProcess:
     def post_detect(self, req: ReqFace):
         """Detect faces/objects in an image using YOLO. Returns bounding boxes, labels, scores, and cropped images."""
         image = decode_base64_to_image(req.image)
-        jobid = shared.state.begin('API-FACE', api=True)
+        jobid = shared.state.begin('API-Face', api=True)
         images = []
         scores = []
         classes = []
@@ -183,7 +183,7 @@ class APIProcess:
             if val is not None:
                 overrides[p_attr] = val
 
-        jobid = shared.state.begin('API-DETAIL', api=True)
+        jobid = shared.state.begin('API-Detail', api=True)
         try:
             p = shared.detailer.make_processing(
                 image,

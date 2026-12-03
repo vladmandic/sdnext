@@ -98,30 +98,30 @@ class ScriptSeedVR(scripts_postprocessing.ScriptPostprocessing):
         scaler: UpscalerSeedVR = instance.scaler
 
         jobid = shared.state.begin('Upscale')
-
-        scaler.scale = float(seedvr_scale)
-        upscaled = scaler.do_upscale(_input,
-                                     seedvr_selected,
-                                     cfg_scale=seedvr_cfg_scale,
-                                     cfg_rescale=seedvr_cfg_rescale,
-                                     steps=seedvr_steps,
-                                     seed=seedvr_seed,
-                                     tile_size=seedvr_tile_size,
-                                     tile_overlap=seedvr_tile_overlap,
-                                     batch_size=seedvr_batch_size,
-                                     batch_overlap=seedvr_batch_overlap,
-                                     offload=seedvr_offload,
-                                     interpolate=seedvr_interpolate,
-                                     codec=seedvr_codec,
-                                     codec_opt=seedvr_codec_opt,
-                                     vae_memory=seedvr_vae_memory,
-                                     vae_tile_encode=seedvr_vae_tile_encode,
-                                     vae_tile_decode=seedvr_vae_tile_decode,
-                                    )
-        shared.state.end(jobid)
-
-        if isinstance(upscaled, str):
-            pp.video = upscaled
-        else:
-            pp.image = upscaled
-        pp.info["SeedVR"] = f"Scale={seedvr_scale} Seed={seedvr_seed} CFG Scale={seedvr_cfg_scale} CFG Rescale={seedvr_cfg_rescale}"
+        try:
+            scaler.scale = float(seedvr_scale)
+            upscaled = scaler.do_upscale(_input,
+                                         seedvr_selected,
+                                         cfg_scale=seedvr_cfg_scale,
+                                         cfg_rescale=seedvr_cfg_rescale,
+                                         steps=seedvr_steps,
+                                         seed=seedvr_seed,
+                                         tile_size=seedvr_tile_size,
+                                         tile_overlap=seedvr_tile_overlap,
+                                         batch_size=seedvr_batch_size,
+                                         batch_overlap=seedvr_batch_overlap,
+                                         offload=seedvr_offload,
+                                         interpolate=seedvr_interpolate,
+                                         codec=seedvr_codec,
+                                         codec_opt=seedvr_codec_opt,
+                                         vae_memory=seedvr_vae_memory,
+                                         vae_tile_encode=seedvr_vae_tile_encode,
+                                         vae_tile_decode=seedvr_vae_tile_decode,
+                                        )
+            if isinstance(upscaled, str):
+                pp.video = upscaled
+            else:
+                pp.image = upscaled
+            pp.info["SeedVR"] = f"Scale={seedvr_scale} Seed={seedvr_seed} CFG Scale={seedvr_cfg_scale} CFG Rescale={seedvr_cfg_rescale}"
+        finally:
+            shared.state.end(jobid)

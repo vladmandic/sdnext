@@ -95,7 +95,7 @@ def resolve_sha256(entries: list[tuple[str, dict]], size_limit: int | None = Non
             cached += 1
 
     log.info(f'CivitAI metadata: hashing files={len(todo)} size={sum(os.path.getsize(fn) for fn, _title in todo) / GIB:.1f}GB')
-    jobid = state.begin('CivitAI hash')
+    jobid = state.begin('Hash')
     state.job_count = len(todo)
     cached = 0
     try:

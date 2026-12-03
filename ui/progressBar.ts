@@ -40,32 +40,45 @@ export function checkPaused(state) {
   if (v_el) v_el.innerText = lastState.paused ? 'Resume' : 'Pause';
 }
 
+const toCamelCase = (str) => str.replace(/(\s+)(\S+)/g, (match, space, word) => (
+  word === word.toUpperCase() ? match : `${space}${word[0].toUpperCase()}${word.slice(1)}`
+));
+
 export function setProgress(res?: any) {
   const elements = ['txt2img_generate', 'img2img_generate', 'extras_generate', 'control_generate', 'video_generate', 'framepack_generate', 'ltx_generate', 'minimax_generate', 'chat_generate'];
   const progress = res?.progress || 0;
-  const job = res?.textinfo || res?.job || ''; // stage label when the backend reports one, job name otherwise
-  let perc: string;
+  let job = res?.textinfo || res?.job || ''; // stage label when the backend reports one, job name otherwise
+  job = job.trim().replace('vae', 'VAE').replace('te', 'TE');
+  job = toCamelCase(job);
+  let perc = '';
   let eta = '';
-  if (job === 'VAE') perc = 'Decode';
+  let sec = res?.eta || 0;
+  if (!res) eta = 'Unknown';
+  else if (res?.paused) eta = 'Paused';
+  else if (res?.completed || (progress > 0.99)) eta = 'Finishing';
+  else if (res?.skipped || res?.interrupted) eta = '';
+  else if (job.startsWith('VAE') || job.startsWith('Load') || job.startsWith('TE')) eta = '';
+  else if (sec === 0) eta = '...';
   else {
+    const min = Math.floor(sec / 60);
+    sec %= 60;
+    eta = min > 0 ? `${Math.round(min)}m ${Math.round(sec)}s` : `${Math.round(sec)}s`;
     perc = res && (progress > 0) && (progress < 1) ? `${Math.round(100.0 * progress)}% ` : '';
-    let sec = res?.eta || 0;
-    if (res?.paused) eta = 'Paused';
-    else if (res?.completed || (progress > 0.99)) eta = 'Finishing';
-    else if (job.startsWith('VAE') || job.startsWith('Load')) eta = '';
-    else if (sec === 0) eta = 'Start';
-    else {
-      const min = Math.floor(sec / 60);
-      sec %= 60;
-      eta = min > 0 ? `${Math.round(min)}m ${Math.round(sec)}s` : `${Math.round(sec)}s`;
-    }
   }
   const elPerf = document.getElementById('control-performance');
   let hint = '';
+  let stateTxt = 'Idle';
+  let inactive = false;
+  if (res) {
+    stateTxt = res.queued ? 'Queued' : res.paused ? 'Paused' : res.completed ? 'Completed' : res.active ? 'Active' : res.skipped ? 'Skipped' : res.interrupted ? 'Interrupted' : 'Idle'; // eslint-disable-line no-nested-ternary
+    inactive = res.queued || res.paused || res.skipped || res.interrupted;
+    document.title = !res.completed ? `SD.Next ${perc.length > 0 ? perc : eta}` : 'SD.Next';
+  } else {
+    document.title = 'SD.Next';
+  }
   if (elPerf && res) {
     const jobTxt = res.job && res.job !== '' ? ` | Job ${res.job}${res.textinfo ? `: ${res.textinfo}` : ''}` : '';
     const batchTxt = res.batch > 0 ? ` | Batch ${res.batch}/${res.batches}` : '';
-    const stateTxt = res.queued ? 'Queued' : res.paused ? 'Paused' : res.completed ? 'Completed' : res.active ? 'Active' : 'Idle'; // eslint-disable-line no-nested-ternary
     const stepsTxt = res.step > 0 ? ` | Step ${res.step}/${res.steps}` : '';
     const progressTxt = res.progress > 0 ? ` | Progress ${Math.round(100.0 * res.progress)}%` : '';
     const etaTxt = res.eta > 0 ? ` | ETA ${formatTime(res.eta)}` : '';
@@ -75,13 +88,12 @@ export function setProgress(res?: any) {
     hint = `⏱ State ${stateTxt} ${jobTxt} ${startedTxt} ${elapsedTxt} ${batchTxt} ${progressTxt} ${stepsTxt} ${etaTxt} ${previewTxt}`.replaceAll('  ', ' ').trim();
     elPerf.innerHTML = `<p>${hint}`;
   }
-  document.title = `SD.Next ${perc}`;
   for (const elId of elements) {
     const el = document.getElementById(elId);
     if (!el) continue;
-    const jobLabel = (res ? `${job} ${perc}${eta}` : 'Generate').trim();
-    const label = elId === 'chat_generate' ? el.querySelector('span') : el;
-    if (label) label.innerText = jobLabel;
+    const jobLabel = (res && !res.completed ? `${job} ${perc}${eta}` : 'Generate').trim();
+    const labelEl = (elId === 'chat_generate') ? el.querySelector('span') : el;
+    if (labelEl) labelEl.innerText = jobLabel;
     el.title = hint.length > 0 ? hint : jobLabel;
     if (!window.waitForUiReady) {
       const gradient = perc !== '' ? perc : '100%';
@@ -91,19 +103,6 @@ export function setProgress(res?: any) {
       else if (res && progress > 0 && progress < 1) el.style.background = `linear-gradient(to right, var(--primary-500) 0%, var(--primary-800) ${gradient}, var(--neutral-700) ${gradient})`;
       else el.style.background = 'var(--primary-500)';
     }
-  }
-  const el = document.getElementById('control-performance');
-  if (el && res) {
-    const jobTxt = res.job && res.job !== '' ? ` | Job ${res.job}${res.textinfo ? `: ${res.textinfo}` : ''}` : '';
-    const batchTxt = res.batch > 0 ? ` | Batch ${res.batch}/${res.batches}` : '';
-    const stateTxt = res.queued ? 'Queued' : res.paused ? 'Paused' : res.completed ? 'Completed' : res.active ? 'Active' : 'Idle'; // eslint-disable-line no-nested-ternary
-    const stepsTxt = res.step > 0 ? ` | Step ${res.step}/${res.steps}` : '';
-    const progressTxt = res.progress > 0 ? ` | Progress ${Math.round(100.0 * res.progress)}%` : '';
-    const etaTxt = res.eta > 0 ? ` | ETA ${formatTime(res.eta)}` : '';
-    const previewTxt = res.id_live_preview > 0 ? ` | Preview ${res.id_live_preview}` : '';
-    const elapsedTxt = res.job_time > 0 ? ` | Elapsed ${formatTime((Date.now() / 1000) - res.job_time)}` : '';
-    const startedTxt = res.job_time > 0 ? ` | Started ${new Date(res.job_time * 1000).toLocaleTimeString()}` : '';
-    el.innerHTML = `<p>⏱ State ${stateTxt} ${jobTxt} ${startedTxt} ${elapsedTxt} ${batchTxt} ${progressTxt} ${stepsTxt} ${etaTxt} ${previewTxt}</p>`.replaceAll('  ', ' ').trim();
   }
 }
 
@@ -151,6 +150,8 @@ export function requestProgress(id_task = 'undefined', progressEl = null, galler
 
     livePreview = document.createElement('div');
     livePreview.className = 'livePreview';
+    const existingLivePreview = parentGallery.querySelector('.livePreview'); // remove existing livePreview if any
+    if (existingLivePreview) parentGallery.removeChild(existingLivePreview);
     parentGallery.insertBefore(livePreview, galleryEl);
     img = new Image();
     img.id = 'livePreviewImage';
@@ -158,11 +159,7 @@ export function requestProgress(id_task = 'undefined', progressEl = null, galler
     img.onload = () => {
       img.style.width = `min(100%, max(${img.naturalWidth}px, 512px))`;
       const anchored = livePreview.parentElement === parentGallery;
-      if (anchored) {
-        // parentGallery.style.minHeight = `min(82vh, ${img.naturalHeight}px)`;
-        // parentGallery.style.maxHeight = `min(82vh, ${img.naturalHeight}px)`;
-        parentGallery.style.overflow = 'hidden';
-      }
+      if (anchored) parentGallery.style.overflow = 'hidden';
     };
   };
 
@@ -212,6 +209,21 @@ export function requestProgress(id_task = 'undefined', progressEl = null, galler
     lastState = res;
     const elapsedFromStart = (Date.now() - dateStart) / 1000;
     hasStarted = hasStarted || res.active;
+
+    if (res.progress !== prevProgress) {
+      dateStart = Date.now();
+      prevProgress = res.progress;
+    }
+    progressTasks.set(progressKey, res);
+    renderTaskProgress();
+
+    if (res.interrupted && res.active) {
+      debug('progress', { end: res, reason: 'interrupted' });
+      progressTasks.delete(progressKey);
+      renderTaskProgress();
+      // leave the live preview as is, do not remove it
+      return;
+    }
     if (res.completed || (!res.active && (hasStarted || once))) {
       debug('progress', { end: res, reason: res.completed ? 'completed' : 'inactive' });
       const hidden = document.hidden || !previewVisible();
@@ -228,12 +240,7 @@ export function requestProgress(id_task = 'undefined', progressEl = null, galler
       if (!res.paused) removeLivePreview(); // only abort if not paused
       return;
     }
-    if (res.progress !== prevProgress) {
-      dateStart = Date.now();
-      prevProgress = res.progress;
-    }
-    progressTasks.set(progressKey, res);
-    renderTaskProgress();
+
     if (res.live_preview && !livePreview) initLivePreview();
     let id_live_preview = res.id_live_preview;
     if (res.live_preview && galleryEl) {

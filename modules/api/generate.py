@@ -112,7 +112,7 @@ class APIGenerate:
             p.outpath_samples = resolve_output_path(shared.opts.outdir_samples, shared.opts.outdir_txt2img_samples)
             for key, value in getattr(txt2imgreq, "extra", {}).items():
                 setattr(p, key, value)
-            jobid = shared.state.begin('API-TXT', api=True)
+            jobid = shared.state.begin('API-Txt2Img', api=True)
             script_args = script.init_script_args(p, txt2imgreq, self.default_script_arg_txt2img, selectable_scripts, selectable_script_idx, script_runner)
             p.script_args = tuple(script_args) # Need to pass args as tuple here
             if selectable_scripts is not None:
@@ -168,7 +168,7 @@ class APIGenerate:
             p.outpath_samples = resolve_output_path(shared.opts.outdir_samples, shared.opts.outdir_img2img_samples)
             for key, value in getattr(img2imgreq, "extra", {}).items():
                 setattr(p, key, value)
-            jobid = shared.state.begin('API-IMG', api=True)
+            jobid = shared.state.begin('API-Img2Img', api=True)
             script_args = script.init_script_args(p, img2imgreq, self.default_script_arg_img2img, selectable_scripts, selectable_script_idx, script_runner)
             p.script_args = tuple(script_args) # Need to pass args as tuple here
             if selectable_scripts is not None:

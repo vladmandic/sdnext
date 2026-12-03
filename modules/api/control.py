@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import time
 from fastapi.exceptions import HTTPException
 from pydantic import BaseModel, Field # pylint: disable=no-name-in-module
-from modules import errors, shared, processing_helpers, scripts_manager
+from modules import errors, shared, progress, processing_helpers, scripts_manager
 from modules.logger import log
 from modules.api import models, helpers, script
 from modules.control import run
@@ -297,7 +297,8 @@ class APIControl:
         # run
         with self.queue_lock:
             shared.mem_mon.reset()
-            jobid = shared.state.begin('API-CTL', api=True)
+            jobid = shared.state.begin('API-Control', api=True)
+            progress.start_task(jobid, job_name='API')
             started = time.perf_counter()
             output_images = []
             output_processed = []
@@ -325,8 +326,14 @@ class APIControl:
                     output_info += item
                 else:
                     pass
-            error = shared.state.error # read under the lock: the next job's begin clears it
+            if shared.state.interrupted:
+                error = 'interrupted'
+            elif shared.state.skipped:
+                error = 'skipped'
+            else:
+                error = shared.state.error # read under the lock: the next job's begin clears it
             shared.state.end(jobid, api=False)
+            progress.finish_task(jobid)
             from modules.ui_control import return_stats
             stats = return_stats(started)
 

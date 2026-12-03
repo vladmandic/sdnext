@@ -837,7 +837,7 @@ class TestChatApiRegistration(unittest.TestCase):
         self.assertEqual(models.name, 'model')
         self.assertEqual(models.choices, ['Base Model'])
 
-    def test_chat_progress_stays_active_while_shared_job_is_cleared(self):
+    def test_chat_progress_ends_when_chat_operation_finishes_with_stale_shared_job(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             db_path = os.path.join(temp_dir, 'chat.db')
             with patch.object(db, '_db_path', return_value=db_path):
@@ -848,7 +848,7 @@ class TestChatApiRegistration(unittest.TestCase):
                     self.assertTrue(response.active)
                     return {'kind': 'text', 'text': 'done', 'data': {}}
 
-                with patch.object(shared.state, 'job', ''), \
+                with patch.object(shared.state, 'job', 'previous chat job'), \
                         patch.object(chat_api, '_execute_chat_command', side_effect=execute_command):
                     submission = chat_api.post_message(
                         session['id'], chat_api.ReqChatMessage(content='help'),
@@ -1211,7 +1211,9 @@ class TestChatApiRegistration(unittest.TestCase):
         self.assertEqual(len(submission.result.data['images']), 2)
         self.assertEqual(len(submission.artifacts), 2)
         self.assertEqual(submission.result.data['error'], 'Run 2: batch failed')
-        self.assertIn('Error: Run 2: batch failed', submission.assistant_message.content)
+        self.assertIn('<span class="chat-processed">Generated 2 image(s)</span>', submission.assistant_message.content)
+        self.assertIn('<span class="chat-error">Error: Run 2: batch failed</span>', submission.assistant_message.content)
+        self.assertNotIn('failed', submission.assistant_message.metadata)
         self.assertEqual(operation['status'], 'completed')
         self.assertEqual(operation['result']['error'], 'Run 2: batch failed')
 

@@ -173,7 +173,7 @@ class APIVideo:
         extra = getattr(req, 'extra', {}) or {}
 
         with self.queue_lock:
-            jobid = shared.state.begin('API-VID', api=True)
+            jobid = shared.state.begin('API-Video', api=True)
             try:
                 res = video_run.run(
                     selected,

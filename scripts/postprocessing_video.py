@@ -1,5 +1,5 @@
 import gradio as gr
-from modules import video, scripts_postprocessing
+from modules import video, scripts_postprocessing, shared
 from modules.video_models.video_codecs import get_video_type_choices
 
 
@@ -47,4 +47,8 @@ class ScriptPostprocessingVideo(scripts_postprocessing.ScriptPostprocessing):
         filename = filename.strip() if filename is not None else ''
         if video_type == 'None' or len(filename) == 0 or images is None or len(images) < 2:
             return
-        video.save_video(p=None, filename=filename, images=images, video_type=video_type, duration=duration, loop=loop, pad=pad, interpolate=interpolate, scale=scale, change=change)
+        jobid = shared.state.begin(self.name)
+        try:
+            video.save_video(p=None, filename=filename, images=images, video_type=video_type, duration=duration, loop=loop, pad=pad, interpolate=interpolate, scale=scale, change=change)
+        finally:
+            shared.state.end(jobid)

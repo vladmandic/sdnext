@@ -547,6 +547,8 @@ def _execute_chat_operation(session_id: str, user_message: dict[str, Any], resul
                 response_error = getattr(response, 'error', None)
                 if response_error:
                     errors.append(f'Run {run_index + 1}: {response_error}')
+                if response_error == 'interrupted':
+                    break
             if not responses:
                 if run_count == 1 and first_exception is not None:
                     raise first_exception
@@ -559,10 +561,10 @@ def _execute_chat_operation(session_id: str, user_message: dict[str, Any], resul
             stored_artifacts = _store_image_results(
                 session_id, user_message['id'], images, saved_images, session.get('selected_image_id'),
             )
-            completion_text = f'<span class="chat-processed">Generated {len(images)} image(s)</span>'
             error = '\n'.join(errors)
+            completion_text = f'<span class="chat-processed">Generated {len(images)} image(s)</span>'
             if error:
-                completion_text += f'\nError: {error}'
+                completion_text += f'\n<span class="chat-error">Error: {escape(error)}</span>'
             if info:
                 completion_text += f'\n{info}'
             if stats:

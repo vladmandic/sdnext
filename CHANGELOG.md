@@ -1,15 +1,22 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-02
+## Update for 2026-12-03
 
 - **Models**:
   - support `convrot` pre-quantized finetunes  
     uses `comfy-kitchen` for native handling  
     *note*: set offload mode to *group*  
+- **Internal**:
+  - restructure job tracking, impacts logging/report/tracing/previews
 - **Fixes**:
   - api: report failed video encodes, thanks @Jackmeson1
+  - api: return 500 when the selected model fails to load, thanks @Jackmeson1
+  - chat: preserve concurrent session draft edits, thanks @Jackmeson1
+  - chat: return correct recent messages when restoring session, thanks @Jackmeson1
+  - chat: cancel ongoing operations correctly
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
+  - video: correct colour shifts in vp8 and three avi presets, thanks @Jackmeson1
 
 ### Highlights for 2026-12-02
 
