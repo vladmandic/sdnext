@@ -1132,6 +1132,16 @@ class TestChatCommands(unittest.TestCase):
         self.assertIn('generate running - a blue landscape', result['text'])
         self.assertNotIn('No past operations', result['text'])
 
+    def test_history_one_returns_latest_operation_when_timestamps_tie(self):
+        session = self._create_session()
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch.object(db, '_timestamp', return_value='2026-11-29T00:00:00+00:00'):
+            db.create_operation(session['id'], 'generate', 'image', {'prompt': 'op1'}, operation_id='b')
+            db.create_operation(session['id'], 'generate', 'image', {'prompt': 'op2'}, operation_id='a')
+            result = commands.execute_command(session['id'], 'history 1')
+
+        self.assertEqual(result['text'].partition(' - ')[2], 'op2')
+
     def test_video_generation_returns_video_api_descriptor(self):
         session = self._create_session()
         with patch.object(db, '_db_path', return_value=self.db_path):
