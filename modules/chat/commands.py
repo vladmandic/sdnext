@@ -603,6 +603,15 @@ def _resolve_video_model(value: str, engine: str | None = None) -> tuple[str, st
     raise CommandError(f'Invalid value for model\nUse list model to see available choices: {available}')
 
 
+def _set_video_model(session_id: str, value: str) -> tuple[str, str]:
+    with db.edit_session_drafts(session_id) as drafts:
+        video_draft = dict(drafts.get('video') or {})
+        engine, model = _resolve_video_model(value, video_draft.get('engine'))
+        video_draft.update({'engine': engine, 'model': model})
+        drafts['video'] = video_draft
+    return engine, model
+
+
 def _validate_setting(name: str, raw_value: Any) -> tuple[str, Any]:
     canonical = _SETTING_NAMES.get(name)
     if canonical is None:
@@ -1227,7 +1236,7 @@ def _field_range(field) -> tuple[Any, Any] | None:
     return None
 
 
-def _reset_context(session_id: str, session: dict[str, Any]) -> str:
+def _reset_context(session_id: str, context: str) -> str:
     names = set(_SETTING_NAMES.values())
     failures = []
     for name in names:
@@ -1241,14 +1250,12 @@ def _reset_context(session_id: str, session: dict[str, Any]) -> str:
             failure = f'{name}: setting callback rejected the default'
             failures.append(failure)
             log.error(f'Chat: setting reset failed: {failure}')
-    drafts = dict(session.get('drafts') or {})
-    drafts.pop(session['context'], None)
-    db.update_session(session_id, drafts=drafts)
+    with db.edit_session_drafts(session_id) as drafts:
+        drafts.pop(context, None)
     return 'Current context parameters reset to defaults' + (('\n' + '\n'.join(failures)) if failures else '')
 
 
-def _clear_parameter(session_id: str, session: dict[str, Any], name: str) -> str:
-    context = session['context']
+def _clear_parameter(session_id: str, context: str, name: str) -> str:
     name = _resolve_parameter_name(context, name)
     kind, spec = _parameter_spec(context, name)
     if kind == 'setting':
@@ -1276,19 +1283,18 @@ def _clear_parameter(session_id: str, session: dict[str, Any], name: str) -> str
             if state != 'default':
                 raise CommandError(f'No default value is available for {name}')
 
-    drafts = dict(session.get('drafts') or {})
-    context_draft = dict(drafts.get(context) or {})
-    if kind == 'extra':
-        _set_control_extra_value(context_draft, spec[0], spec[1], default)
-    elif kind == 'process_extra':
-        _set_process_script_value(context_draft, spec[0], spec[1], spec[2], default)
-    else:
-        context_draft.pop(name, None)
-    if context_draft:
-        drafts[context] = context_draft
-    else:
-        drafts.pop(context, None)
-    db.update_session(session_id, drafts=drafts)
+    with db.edit_session_drafts(session_id) as drafts:
+        context_draft = dict(drafts.get(context) or {})
+        if kind == 'extra':
+            _set_control_extra_value(context_draft, spec[0], spec[1], default)
+        elif kind == 'process_extra':
+            _set_process_script_value(context_draft, spec[0], spec[1], spec[2], default)
+        else:
+            context_draft.pop(name, None)
+        if context_draft:
+            drafts[context] = context_draft
+        else:
+            drafts.pop(context, None)
     return f'{name} cleared to default {_format_parameter_value(default, "default")}'
 
 
@@ -1872,7 +1878,6 @@ def _execute_command(session_id: str, text: str, image: str | list[str] | None =
             return _command_result(_format_session(session))
         name = _resolve_parameter_name(context, name)
         kind, spec = _parameter_spec(context, name)
-        video_model_engine = None
         if kind == 'setting':
             name, value = _validate_setting(name, command.arguments['value'])
             if not _apply_setting(name, value):
@@ -1882,27 +1887,23 @@ def _execute_command(session_id: str, text: str, image: str | list[str] | None =
         elif kind == 'process_extra':
             value = _validate_process_script_value(name, spec[2], command.arguments['value'])
         elif kind == 'parameter' and context == 'video' and spec[1] == 'model':
-            video_model_engine, value = _resolve_video_model(
-                str(command.arguments['value']), (session.get('drafts') or {}).get(context, {}).get('engine'),
-            )
+            _, model = _set_video_model(session_id, str(command.arguments['value']))
+            return _command_result(f'{name} set to {model}')
         else:
             value = _validate_parameter(
                 context, name, command.arguments['value'], (session.get('drafts') or {}).get(context, {}),
             )
-        drafts = dict(session.get('drafts') or {})
-        context_draft = dict(drafts.get(context) or {})
-        if kind == 'extra':
-            _set_control_extra_value(context_draft, spec[0], spec[1], value)
-        elif kind == 'process_extra':
-            _set_process_script_value(context_draft, spec[0], spec[1], spec[2], value)
-        elif kind == 'parameter':
-            context_draft[spec[1]] = value
-            if video_model_engine:
-                context_draft['engine'] = video_model_engine
-        else:
-            context_draft[name] = value
-        drafts[context] = context_draft
-        db.update_session(session_id, drafts=drafts)
+        with db.edit_session_drafts(session_id) as drafts:
+            context_draft = dict(drafts.get(context) or {})
+            if kind == 'extra':
+                _set_control_extra_value(context_draft, spec[0], spec[1], value)
+            elif kind == 'process_extra':
+                _set_process_script_value(context_draft, spec[0], spec[1], spec[2], value)
+            elif kind == 'parameter':
+                context_draft[spec[1]] = value
+            else:
+                context_draft[name] = value
+            drafts[context] = context_draft
         return _command_result(f'{name} set to {value}')
     if command.name == 'get':
         name = command.arguments['name']
@@ -1945,19 +1946,14 @@ def _execute_command(session_id: str, text: str, image: str | list[str] | None =
     if command.name == 'model':
         values = command.arguments['values']
         if context == 'video':
-            video_draft = (session.get('drafts') or {}).get(context, {})
             if not values:
+                video_draft = (session.get('drafts') or {}).get(context, {})
                 return _command_result(
                     f'engine={video_draft.get("engine", "None")}\nmodel={video_draft.get("model", "None")}',
                 )
             if len(values) != 1:
                 raise CommandError('Use: model <video model>')
-            engine, model = _resolve_video_model(values[0], video_draft.get('engine'))
-            drafts = dict(session.get('drafts') or {})
-            video_draft = dict(video_draft)
-            video_draft.update({'engine': engine, 'model': model})
-            drafts['video'] = video_draft
-            db.update_session(session_id, drafts=drafts)
+            engine, model = _set_video_model(session_id, values[0])
             return _command_result(f'engine set to {engine}\nmodel set to {model}')
         if not values:
             return _command_result(
@@ -2061,9 +2057,9 @@ def _execute_command(session_id: str, text: str, image: str | list[str] | None =
             }],
         )
     if command.name == 'reset':
-        return _command_result(_reset_context(session_id, session))
+        return _command_result(_reset_context(session_id, context))
     if command.name == 'clear':
-        return _command_result(_clear_parameter(session_id, session, command.arguments['name']))
+        return _command_result(_clear_parameter(session_id, context, command.arguments['name']))
     if command.name == 'ping':
         return _command_result('Hello from SD.Next chat', data={'args': command.arguments})
     return _command_error(f'Unsupported command: {command.name}')
