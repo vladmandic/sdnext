@@ -202,7 +202,7 @@ def open_video_writer(filename: str, width: int, height: int, fps: float | Fract
         stream.width = crop_w
         stream.height = crop_h
         stream.pix_fmt = pix_fmt
-        tags, reformat_args = stream_colour(pix_fmt)
+        tags, reformat_args = stream_colour(pix_fmt, stream.codec_context.name, container.format.name)
         for key, value in tags.items(): # read by the encoder at open: x264 writes them as VUI, the mp4 muxer as a colr box
             setattr(stream.codec_context, key, value)
         audio_stream = None
