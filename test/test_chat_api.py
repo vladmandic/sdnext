@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from fastapi import FastAPI, UploadFile
+from fastapi.testclient import TestClient
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
@@ -858,6 +859,29 @@ class TestChatApiRegistration(unittest.TestCase):
 
         self.assertEqual(submission.result.kind, 'text')
         self.assertFalse(response.active)
+
+    def test_session_routes_return_the_latest_messages_in_order(self):
+        app = FastAPI()
+        contents = [f'message {index}' for index in range(501)]
+        # Messages can share a timestamp because the DB records time to the second.
+        with tempfile.TemporaryDirectory() as temp_dir, \
+                patch.object(db, '_db_path', return_value=os.path.join(temp_dir, 'chat.db')), \
+                patch.object(db, '_timestamp', return_value='2026-11-28T00:00:00+00:00'):
+            chat_api.register_api(app)
+            session_id = db.create_session()['id']
+            path = f'/sdapi/v1/chat/sessions/{session_id}'
+            routes = (('GET', path), ('POST', f'{path}/restore'))
+            with TestClient(app) as client:
+                for batch, expected in ((contents[:500], contents[:500]), (contents[500:], contents[1:])):
+                    for content in batch:
+                        db.create_message(session_id, 'user', content)
+                    for method, url in routes:
+                        with self.subTest(method=method, last_message=expected[-1]):
+                            response = client.request(method, url)
+                            self.assertEqual(response.status_code, 200, response.text)
+                            self.assertEqual([message['content'] for message in response.json()['messages']], expected)
+
+            self.assertEqual([message['content'] for message in db.list_messages(session_id, limit=2, offset=1)], contents[1:3])
 
     def test_message_submission_persists_command_exchange_and_restore_state(self):
         with tempfile.TemporaryDirectory() as temp_dir:
