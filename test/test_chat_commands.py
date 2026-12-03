@@ -1,6 +1,8 @@
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import PropertyMock, patch
 
@@ -317,6 +319,32 @@ class TestChatCommands(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(commands.CommandError):
                 commands.parse_command(text)
 
+    def test_concurrent_set_commands_preserve_both_draft_edits(self):
+        session_id = self._create_session()['id']
+        get_session = db.get_session
+        sessions_read = Barrier(2, timeout=10)
+
+        def read_session(*args, **kwargs):
+            session = get_session(*args, **kwargs)
+            # Both commands must read the same starting draft before either can write.
+            sessions_read.wait()
+            return session
+
+        with patch.object(db, '_db_path', return_value=self.db_path):
+            db.update_session(session_id, drafts={'image': {'seed': 42}, 'video': {'frames': 24}})
+            with patch.object(db, 'get_session', read_session), ThreadPoolExecutor(max_workers=2) as executor:
+                steps = executor.submit(commands.execute_command, session_id, 'set steps 9')
+                cfg_scale = executor.submit(commands.execute_command, session_id, 'set cfg_scale 2.5')
+                self.assertEqual(steps.result()['text'], 'steps set to 9')
+                self.assertEqual(cfg_scale.result()['text'], 'cfg_scale set to 2.5')
+            saved = db.get_session(session_id)
+
+        self.assertEqual(
+            saved['drafts'],
+            {'image': {'seed': 42, 'steps': 9, 'cfg_scale': 2.5}, 'video': {'frames': 24}},
+            'Both acknowledged draft edits must survive',
+        )
+
     def test_list_choices_are_printed_one_per_line(self):
         session = self._create_session()
         models = [SimpleNamespace(title='Model A'), SimpleNamespace(title='Model B')]
@@ -540,6 +568,25 @@ class TestChatCommands(unittest.TestCase):
         self.assertEqual(model_choices, ['Video A', 'Shared Model'])
         self.assertEqual(set_model['text'], 'model set to Video A')
         self.assertEqual(saved['drafts']['video']['model'], 'Video A')
+
+    def test_video_model_commands_use_the_current_engine(self):
+        session = self._create_session()
+        get_session = db.get_session
+
+        def read_then_switch_engine(session_id):
+            initial = get_session(session_id)
+            db.update_session(session_id, drafts={'video': {'engine': 'B'}})
+            return initial
+
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch('modules.video_models.models_def.model_names', return_value=['Shared Model']):
+            for text in ('model "Shared Model"', 'set model "Shared Model"'):
+                with self.subTest(text=text):
+                    db.update_session(session['id'], context='video', drafts={'video': {'engine': 'A'}})
+                    with patch.object(db, 'get_session', read_then_switch_engine):
+                        result = commands.execute_command(session['id'], text)
+                    self.assertEqual(result['kind'], 'text', result['text'])
+                    self.assertEqual(db.get_session(session['id'])['drafts']['video'], {'engine': 'B', 'model': 'Shared Model'})
 
     def test_opts_get_set_and_bare_list(self):
         session = self._create_session()
