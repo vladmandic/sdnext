@@ -42,13 +42,12 @@ export function checkPaused(state) {
 
 const toCamelCase = (str) => str.replace(/(\s+)(\S+)/g, (match, space, word) => (
   word === word.toUpperCase() ? match : `${space}${word[0].toUpperCase()}${word.slice(1)}`
-));
+)).replace(/\b(vae|te)\b/gi, (word) => word.toUpperCase());
 
 export function setProgress(res?: any) {
   const elements = ['txt2img_generate', 'img2img_generate', 'extras_generate', 'control_generate', 'video_generate', 'framepack_generate', 'ltx_generate', 'minimax_generate', 'chat_generate'];
   const progress = res?.progress || 0;
   let job = res?.textinfo || res?.job || ''; // stage label when the backend reports one, job name otherwise
-  job = job.trim().replace('vae', 'VAE').replace('te', 'TE');
   job = toCamelCase(job);
   let perc = '';
   let eta = '';

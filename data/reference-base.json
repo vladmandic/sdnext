@@ -1047,6 +1047,15 @@
     "size": 41.4,
     "date": "2026 October"
   },
+  "inclusionAI Ming-Image-0.2-Design": {
+    "path": "OzzyGT/ming_image_0_2_design_diffusers",
+    "preview": "OzzyGT--ming_image_0_2_design_diffusers.jpg",
+    "desc": "Ming-Image-0.2-Design is a 6B text-to-image model for graphic design, with improved composition, lighting and text rendering. It shares the 0.1 architecture and uses a custom Ming text encoder, connector and RGBA VAE.",
+    "variant": "bf16",
+    "extras": "sampler: Default, cfg_scale: 1.0, steps: 12, width: 2048, height: 2048",
+    "size": 49.83,
+    "date": "2026 November"
+  },
   "Black Forest Labs FLUX.3 Klein Base": {
     "path": "SD-Next/flux-3-image-klein-base",
     "preview": "SD-Next--flux-3-image-klein-base.jpg",
