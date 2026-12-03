@@ -5,9 +5,10 @@
 - **Models**:
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
     new version of *6B* text-to-image model for graphic design  
-  - support `convrot` pre-quantized finetunes  
+- **Features**
+  - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
-    *note*: set offload mode to *group*  
+    *note*: enable in *settings -> model loading -> load convrot models ...* and set offload mode to *group*  
 - **Internal**:
   - restructure job tracking, impacts logging/report/tracing/previews
 - **Fixes**:
