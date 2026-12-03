@@ -14,6 +14,7 @@ Covers:
 - ``process_images`` with a failing and an interrupted pipeline
 - v1 ``txt2img``, ``img2img`` and ``control`` route handlers with a failing, a succeeding and an interrupted
   pipeline, and a later batch that fails after the first: 200 with the first batch and the error
+- v1 ``txt2img`` and ``img2img`` when the selected model cannot load, with a loadable txt2img control
 - ``video_run.run`` with a failing and an interrupted pipeline
 - an on-demand component returned to cpu when the pass raises inside its entry point
 
@@ -29,6 +30,7 @@ import time
 import shutil
 import tempfile
 from types import SimpleNamespace
+from unittest.mock import patch
 
 script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, script_dir)
@@ -216,8 +218,8 @@ def generate_video(mode: str, preview: bool = True) -> dict:
         state.end(jobid)
 
 
-def call_v1(route: str, mode: str, n_iter: int = 1, preview: bool = False) -> dict:
-    """One v1 txt2img or img2img request on the stub through the real route handler; the response or the HTTP error it raised."""
+def call_v1(route: str, mode: str | None = None, n_iter: int = 1, preview: bool = False) -> dict:
+    """Call the real v1 handler, preloading a stub pipeline when a mode is given."""
     import threading
     import base64
     import io
@@ -226,7 +228,8 @@ def call_v1(route: str, mode: str, n_iter: int = 1, preview: bool = False) -> di
     from modules.api import models
     from modules.api.generate import APIGenerate
     sd_samplers.list_samplers() # the route validates the sampler name against the list ui startup fills
-    shared.sd_model = StubPipeline(mode, preview)
+    if mode is not None:
+        shared.sd_model = StubPipeline(mode, preview)
     api = APIGenerate(threading.Lock())
     api.default_script_arg_txt2img = [0]
     api.default_script_arg_img2img = [0]
@@ -251,6 +254,21 @@ def call_v1(route: str, mode: str, n_iter: int = 1, preview: bool = False) -> di
         return {'code': e.status_code, 'detail': e.detail}
     finally:
         scripts_manager.scripts_txt2img, scripts_manager.scripts_img2img, scripts_manager.scripts_control = saved
+
+
+def call_v1_with_model_load(route: str, pipeline: StubPipeline | None) -> dict:
+    """Resolve a selected checkpoint through the real lazy getter with a stub loader."""
+    from modules import sd_models
+    with (
+        patch.dict(shared.opts.data, sd_model_checkpoint='stub', sd_model_refiner='None'),
+        patch.object(model_data, 'sd_model', None),
+        patch.object(model_data, 'sd_model_name', ''),
+        patch.object(model_data, 'initial', True),
+        patch.object(sd_models, 'reload_model_weights', return_value=pipeline) as reload_model,
+    ):
+        out = call_v1(route)
+        reload_model.assert_any_call(op='model')
+        return out
 
 
 # --- State ---
@@ -338,6 +356,20 @@ def test_failed_decode_returns_the_ondemand_component():
 
 
 # --- v1 API ---
+
+def test_v1_txt2img_model_not_loaded_answers_500():
+    control = call_v1_with_model_load('txt2img', StubPipeline('ok', preview=False))
+    assert control == {'code': 200, 'images': 1, 'error': None}, f'loadable checkpoint control failed: {control}'
+    out = call_v1_with_model_load('txt2img', None)
+    assert out == {'code': 500, 'detail': 'model not loaded'}, out
+    return True
+
+
+def test_v1_img2img_model_not_loaded_answers_500():
+    out = call_v1_with_model_load('img2img', None)
+    assert out == {'code': 500, 'detail': 'model not loaded'}, out
+    return True
+
 
 def test_v1_txt2img_failed_pass_answers_500_with_the_message():
     """Red before the fix: 200 with an empty image list."""
@@ -434,6 +466,8 @@ def run_all():
         run_test(cat, fn)
     cat = category('v1')
     for fn in [
+        test_v1_txt2img_model_not_loaded_answers_500,
+        test_v1_img2img_model_not_loaded_answers_500,
         test_v1_txt2img_failed_pass_answers_500_with_the_message,
         test_v1_img2img_failed_pass_answers_500_with_the_message,
         test_v1_control_failed_pass_answers_500_with_the_message,
