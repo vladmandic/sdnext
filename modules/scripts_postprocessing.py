@@ -119,7 +119,6 @@ class ScriptPostprocessingRunner:
 
     def run(self, pp: PostprocessedImage, args):
         for script in self.scripts_in_preferred_order():
-            jobid = shared.state.begin(script.name)
             script_args = args[script.args_from:script.args_to]
             process_args = []
             process_kwargs = {}
@@ -130,15 +129,9 @@ class ScriptPostprocessingRunner:
                 for (name, _component), value in zip(script.controls.items(), script_args, strict=False):
                     process_kwargs[name] = value
             clean_kwargs = {k: v for k, v in process_kwargs.items() if v is not None}
-            try:
-                if len(list(clean_kwargs)) + len(process_args) > 0:
-                    log.debug(f'Process: script="{script.name}" args={process_args} kwargs={clean_kwargs}')
-                    script.process(pp, *process_args, **process_kwargs)
-                else:
-                    pass
-                    # log.debug(f'Process: script="{script.name}" skip')
-            finally:
-                shared.state.end(jobid)
+            if len(list(clean_kwargs)) + len(process_args) > 0:
+                log.debug(f'Process: script="{script.name}" args={process_args} kwargs={clean_kwargs}')
+                script.process(pp, *process_args, **process_kwargs)
 
     def create_args_for_run(self, scripts_args):
         if not self.ui_created:
@@ -161,7 +154,6 @@ class ScriptPostprocessingRunner:
         for script in self.scripts_in_preferred_order():
             if not hasattr(script, 'postprocess'):
                 continue
-            jobid = shared.state.begin(script.name)
             script_args = args[script.args_from:script.args_to]
             process_args = []
             process_kwargs = {}
@@ -173,4 +165,3 @@ class ScriptPostprocessingRunner:
                     process_kwargs[name] = value
             log.debug(f'Postprocess: script="{script.name}" args={process_args} kwargs={process_kwargs}')
             script.postprocess(filenames, *process_args, **process_kwargs)
-            shared.state.end(jobid)

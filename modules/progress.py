@@ -4,7 +4,7 @@ import io
 import time
 from threading import Lock
 from pydantic import BaseModel, Field # pylint: disable=no-name-in-module
-import modules.shared as shared
+from modules import shared
 from modules.logger import log
 
 
@@ -36,10 +36,10 @@ def is_chat_operation_active():
         return _active_chat_operations > 0
 
 
-def start_task(id_task):
+def start_task(id_task, job_name=None):
     global current_task # pylint: disable=global-statement
     if current_task != id_task:
-        log.debug(f'State: start id={id_task} pending={len(pending_tasks)} finished={len(finished_tasks)}')
+        log.debug(f'State: start id={id_task} name="{job_name}" pending={len(pending_tasks)} finished={len(finished_tasks)}')
         current_task = id_task
         pending_tasks.pop(id_task, None)
 
@@ -74,7 +74,6 @@ def get_tasks():
     }
 
 
-
 class ProgressRequest(BaseModel):
     id_task: str = Field(default=None, title="Task ID", description="id of the task to get progress for")
     id_live_preview: int = Field(default=-1, title="Live preview image ID", description="id of last received last preview image")
@@ -86,11 +85,13 @@ class InternalProgressResponse(BaseModel):
     job_time: float|None = Field(default=None, title="Job start time", description="Time of the job start")
     textinfo: str|None = Field(default=None, title="Info text", description="Info text used by WebUI.")
     # status fields
-    active: bool = Field(title="Whether the task is being worked on right now")
-    queued: bool = Field(title="Whether the task is in queue")
-    paused: bool = Field(title="Whether the task is paused")
-    completed: bool = Field(title="Whether the task has already finished")
-    debug: bool = Field(title="Debug logging level")
+    active: bool = Field(title="Whether the task is being worked on right now", default=False)
+    queued: bool = Field(title="Whether the task is in queue", default=False)
+    paused: bool = Field(title="Whether the task is paused", default=False)
+    completed: bool = Field(title="Whether the task has already finished", default=False)
+    skipped: bool = Field(title="Whether the task was skipped", default=False)
+    interrupted: bool = Field(title="Whether the task was interrupted", default=False)
+    debug: bool = Field(title="Debug logging level", default=False)
     # raw fields
     step: int = Field(default=None, title="Current step", description="Current step of the task")
     steps: int = Field(default=None, title="Total steps", description="Total number of steps")
@@ -101,16 +102,13 @@ class InternalProgressResponse(BaseModel):
     eta: float|None = Field(default=None, title="ETA in secs")
     # image fields
     live_preview: str|None = Field(default=None, title="Live preview image", description="Current live preview; a data: uri")
-    id_live_preview: int|None = Field(default=None, title="Live preview image ID", description="Send this together with next request to prevent receiving same image")
+    id_live_preview: int|None = Field(default=-1, title="Live preview image ID", description="Send this together with next request to prevent receiving same image")
 
 
 def api_progress(req: ProgressRequest):
-    active = (req.id_task == current_task) or (
-        req.id_task == 'undefined' and (len(shared.state.job) > 0 or is_chat_operation_active())
-    )
+    active = (req.id_task == current_task) or (req.id_task == 'undefined' and is_chat_operation_active())
     queued = req.id_task in pending_tasks
     completed = req.id_task in finished_tasks
-    paused = shared.state.paused
     step = max(shared.state.sampling_step, 0)
     steps = max(shared.state.sampling_steps, 1)
     batch_no = max(shared.state.batch_no, 0)
@@ -128,7 +126,8 @@ def api_progress(req: ProgressRequest):
     textinfo = shared.state.textinfo
     if not active:
         id_live_preview = -1
-        textinfo = "Queued..." if queued else "Waiting..."
+        textinfo = "Queued" if queued else "Starting"
+
 
     debug_log(f'Progress: job="{shared.state.job}" active={active} progress={step}/{steps}/{progress} image={shared.state.current_image_sampling_step} request={id_live_preview} last={shared.state.id_live_preview} job={shared.state.preview_job} elapsed={elapsed:.3f}')
 
@@ -148,26 +147,34 @@ def api_progress(req: ProgressRequest):
             live_preview = None
 
     id_live_preview = shared.state.id_live_preview
-
-    res = InternalProgressResponse(
-        job=shared.state.job,
-        textinfo=textinfo,
-        active=active,
-        queued=queued,
-        paused=paused,
-        completed=completed,
-        debug=debug,
-        progress=progress,
-        step=step,
-        steps=steps,
-        batch_no=batch_no,
-        batch_count=batch_count,
-        job_timestamp=shared.state.job_timestamp,
-        job_time=shared.state.time_start,
-        eta=eta,
-        live_preview=live_preview,
-        id_live_preview=id_live_preview,
-    )
+    # active = current_task is not None
+    if not active:
+        res = InternalProgressResponse(
+            job='Starting',
+            textinfo=textinfo,
+        )
+    else:
+        res = InternalProgressResponse(
+            job=shared.state.job,
+            textinfo=textinfo,
+            active=active,
+            queued=queued,
+            paused=shared.state.paused,
+            skipped=shared.state.skipped,
+            interrupted=shared.state.interrupted,
+            completed=completed,
+            debug=debug,
+            progress=progress,
+            step=step,
+            steps=steps,
+            batch_no=batch_no,
+            batch_count=batch_count,
+            job_timestamp=shared.state.job_timestamp,
+            job_time=shared.state.time_start,
+            eta=eta,
+            live_preview=live_preview,
+            id_live_preview=id_live_preview,
+        )
     return res
 
 

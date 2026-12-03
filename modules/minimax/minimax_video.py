@@ -99,7 +99,7 @@ def generate(task_id, _ui_state,
 
     with call_queue.get_lock():
         t0 = time.time()
-        progress.start_task(task_id)
+        progress.start_task(task_id, job_name='Minimax')
         memstats.reset_stats()
         timer.process.reset()
         timer.video.reset()

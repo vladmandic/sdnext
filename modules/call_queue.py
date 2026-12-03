@@ -57,7 +57,7 @@ def wrap_gradio_gpu_call(func, extra_outputs=None, name=None):
         else:
             id_task = None
         with Queue():
-            progress.start_task(id_task)
+            progress.start_task(id_task, job_name=name)
             try:
                 res = func(*args, **kwargs)
                 progress.record_results(id_task, res)

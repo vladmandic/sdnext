@@ -11096,32 +11096,42 @@ function checkPaused(state) {
   if (c_el) c_el.innerText = lastState.paused ? "Resume" : "Pause";
   if (v_el) v_el.innerText = lastState.paused ? "Resume" : "Pause";
 }
+var toCamelCase = (str) => str.replace(/(\s+)(\S+)/g, (match, space, word) => word === word.toUpperCase() ? match : `${space}${word[0].toUpperCase()}${word.slice(1)}`);
 function setProgress(res) {
   const elements = ["txt2img_generate", "img2img_generate", "extras_generate", "control_generate", "video_generate", "framepack_generate", "ltx_generate", "minimax_generate", "chat_generate"];
   const progress = res?.progress || 0;
-  const job = res?.textinfo || res?.job || "";
-  let perc;
+  let job = res?.textinfo || res?.job || "";
+  job = job.trim().replace("vae", "VAE").replace("te", "TE");
+  job = toCamelCase(job);
+  let perc = "";
   let eta = "";
-  if (job === "VAE") perc = "Decode";
+  let sec = res?.eta || 0;
+  if (!res) eta = "Unknown";
+  else if (res?.paused) eta = "Paused";
+  else if (res?.completed || progress > 0.99) eta = "Finishing";
+  else if (res?.skipped || res?.interrupted) eta = "";
+  else if (job.startsWith("VAE") || job.startsWith("Load") || job.startsWith("TE")) eta = "";
+  else if (sec === 0) eta = "...";
   else {
+    const min = Math.floor(sec / 60);
+    sec %= 60;
+    eta = min > 0 ? `${Math.round(min)}m ${Math.round(sec)}s` : `${Math.round(sec)}s`;
     perc = res && progress > 0 && progress < 1 ? `${Math.round(100 * progress)}% ` : "";
-    let sec = res?.eta || 0;
-    if (res?.paused) eta = "Paused";
-    else if (res?.completed || progress > 0.99) eta = "Finishing";
-    else if (job.startsWith("VAE") || job.startsWith("Load")) eta = "";
-    else if (sec === 0) eta = "Start";
-    else {
-      const min = Math.floor(sec / 60);
-      sec %= 60;
-      eta = min > 0 ? `${Math.round(min)}m ${Math.round(sec)}s` : `${Math.round(sec)}s`;
-    }
   }
   const elPerf = document.getElementById("control-performance");
   let hint = "";
+  let stateTxt = "Idle";
+  let inactive = false;
+  if (res) {
+    stateTxt = res.queued ? "Queued" : res.paused ? "Paused" : res.completed ? "Completed" : res.active ? "Active" : res.skipped ? "Skipped" : res.interrupted ? "Interrupted" : "Idle";
+    inactive = res.queued || res.paused || res.skipped || res.interrupted;
+    document.title = !res.completed ? `SD.Next ${perc.length > 0 ? perc : eta}` : "SD.Next";
+  } else {
+    document.title = "SD.Next";
+  }
   if (elPerf && res) {
     const jobTxt = res.job && res.job !== "" ? ` | Job ${res.job}${res.textinfo ? `: ${res.textinfo}` : ""}` : "";
     const batchTxt = res.batch > 0 ? ` | Batch ${res.batch}/${res.batches}` : "";
-    const stateTxt = res.queued ? "Queued" : res.paused ? "Paused" : res.completed ? "Completed" : res.active ? "Active" : "Idle";
     const stepsTxt = res.step > 0 ? ` | Step ${res.step}/${res.steps}` : "";
     const progressTxt = res.progress > 0 ? ` | Progress ${Math.round(100 * res.progress)}%` : "";
     const etaTxt = res.eta > 0 ? ` | ETA ${formatTime(res.eta)}` : "";
@@ -11131,35 +11141,21 @@ function setProgress(res) {
     hint = `\u23F1 State ${stateTxt} ${jobTxt} ${startedTxt} ${elapsedTxt} ${batchTxt} ${progressTxt} ${stepsTxt} ${etaTxt} ${previewTxt}`.replaceAll("  ", " ").trim();
     elPerf.innerHTML = `<p>${hint}`;
   }
-  document.title = `SD.Next ${perc}`;
   for (const elId of elements) {
-    const el3 = document.getElementById(elId);
-    if (!el3) continue;
-    const jobLabel = (res ? `${job} ${perc}${eta}` : "Generate").trim();
-    const label = elId === "chat_generate" ? el3.querySelector("span") : el3;
-    if (label) label.innerText = jobLabel;
-    el3.title = hint.length > 0 ? hint : jobLabel;
+    const el2 = document.getElementById(elId);
+    if (!el2) continue;
+    const jobLabel = (res && !res.completed ? `${job} ${perc}${eta}` : "Generate").trim();
+    const labelEl = elId === "chat_generate" ? el2.querySelector("span") : el2;
+    if (labelEl) labelEl.innerText = jobLabel;
+    el2.title = hint.length > 0 ? hint : jobLabel;
     if (!window.waitForUiReady) {
       const gradient = perc !== "" ? perc : "100%";
-      if (jobLabel === "Generate") el3.style.background = "var(--primary-500)";
+      if (jobLabel === "Generate") el2.style.background = "var(--primary-500)";
       else if (jobLabel.endsWith("Decode")) continue;
-      else if (jobLabel.endsWith("Start") || jobLabel.endsWith("Finishing")) el3.style.background = "var(--primary-800)";
-      else if (res && progress > 0 && progress < 1) el3.style.background = `linear-gradient(to right, var(--primary-500) 0%, var(--primary-800) ${gradient}, var(--neutral-700) ${gradient})`;
-      else el3.style.background = "var(--primary-500)";
+      else if (jobLabel.endsWith("Start") || jobLabel.endsWith("Finishing")) el2.style.background = "var(--primary-800)";
+      else if (res && progress > 0 && progress < 1) el2.style.background = `linear-gradient(to right, var(--primary-500) 0%, var(--primary-800) ${gradient}, var(--neutral-700) ${gradient})`;
+      else el2.style.background = "var(--primary-500)";
     }
-  }
-  const el2 = document.getElementById("control-performance");
-  if (el2 && res) {
-    const jobTxt = res.job && res.job !== "" ? ` | Job ${res.job}${res.textinfo ? `: ${res.textinfo}` : ""}` : "";
-    const batchTxt = res.batch > 0 ? ` | Batch ${res.batch}/${res.batches}` : "";
-    const stateTxt = res.queued ? "Queued" : res.paused ? "Paused" : res.completed ? "Completed" : res.active ? "Active" : "Idle";
-    const stepsTxt = res.step > 0 ? ` | Step ${res.step}/${res.steps}` : "";
-    const progressTxt = res.progress > 0 ? ` | Progress ${Math.round(100 * res.progress)}%` : "";
-    const etaTxt = res.eta > 0 ? ` | ETA ${formatTime(res.eta)}` : "";
-    const previewTxt = res.id_live_preview > 0 ? ` | Preview ${res.id_live_preview}` : "";
-    const elapsedTxt = res.job_time > 0 ? ` | Elapsed ${formatTime(Date.now() / 1e3 - res.job_time)}` : "";
-    const startedTxt = res.job_time > 0 ? ` | Started ${new Date(res.job_time * 1e3).toLocaleTimeString()}` : "";
-    el2.innerHTML = `<p>\u23F1 State ${stateTxt} ${jobTxt} ${startedTxt} ${elapsedTxt} ${batchTxt} ${progressTxt} ${stepsTxt} ${etaTxt} ${previewTxt}</p>`.replaceAll("  ", " ").trim();
   }
 }
 function renderTaskProgress() {
@@ -11199,6 +11195,8 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
     }
     livePreview = document.createElement("div");
     livePreview.className = "livePreview";
+    const existingLivePreview = parentGallery.querySelector(".livePreview");
+    if (existingLivePreview) parentGallery.removeChild(existingLivePreview);
     parentGallery.insertBefore(livePreview, galleryEl);
     img = new Image();
     img.id = "livePreviewImage";
@@ -11206,9 +11204,7 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
     img.onload = () => {
       img.style.width = `min(100%, max(${img.naturalWidth}px, 512px))`;
       const anchored = livePreview.parentElement === parentGallery;
-      if (anchored) {
-        parentGallery.style.overflow = "hidden";
-      }
+      if (anchored) parentGallery.style.overflow = "hidden";
     };
   };
   const removeLivePreview = (useImage = false) => {
@@ -11254,6 +11250,18 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
     lastState = res;
     const elapsedFromStart = (Date.now() - dateStart) / 1e3;
     hasStarted = hasStarted || res.active;
+    if (res.progress !== prevProgress) {
+      dateStart = Date.now();
+      prevProgress = res.progress;
+    }
+    progressTasks.set(progressKey, res);
+    renderTaskProgress();
+    if (res.interrupted && res.active) {
+      debug("progress", { end: res, reason: "interrupted" });
+      progressTasks.delete(progressKey);
+      renderTaskProgress();
+      return;
+    }
     if (res.completed || !res.active && (hasStarted || once)) {
       debug("progress", { end: res, reason: res.completed ? "completed" : "inactive" });
       const hidden = document.hidden || !previewVisible();
@@ -11270,12 +11278,6 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
       if (!res.paused) removeLivePreview();
       return;
     }
-    if (res.progress !== prevProgress) {
-      dateStart = Date.now();
-      prevProgress = res.progress;
-    }
-    progressTasks.set(progressKey, res);
-    renderTaskProgress();
     if (res.live_preview && !livePreview) initLivePreview();
     let id_live_preview = res.id_live_preview;
     if (res.live_preview && galleryEl) {
@@ -12755,11 +12757,11 @@ async function wsMonitorLoop() {
     ConnectionMonitorState.ws = new WebSocket(`${ConnectionMonitorState.url}/internal/monitor`);
     ConnectionMonitorState.ws.onopen = () => updateIndicator(true);
     ConnectionMonitorState.ws.onmessage = (msg) => updateIndicator(true, msg.data ? JSON.parse(msg.data) : {});
-    ConnectionMonitorState.ws.onclose = () => {
-      updateIndicator(false);
+    ConnectionMonitorState.ws.onclose = (e) => {
+      const details = e.reason || `code ${e.code}`;
+      updateIndicator(false, {}, `WebSocket closed: ${details}`);
       scheduleNextLoop();
     };
-    ConnectionMonitorState.ws.onerror = (e) => updateIndicator(false, {}, String(e.message || "unknown error"));
   } catch (e) {
     updateIndicator(false, {}, String(e.message || e));
     scheduleNextLoop();

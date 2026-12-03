@@ -66,8 +66,8 @@ class State:
         status += 'restart ' if self.need_restart else ''
         status += 'oom ' if self.oom else ''
         status += 'api ' if self.api else ''
-        fn = f'{sys._getframe(3).f_code.co_name}:{sys._getframe(2).f_code.co_name}' # pylint: disable=protected-access
-        return f'State: ts={self.job_timestamp} job={self.job} jobs={self.job_no+1}/{self.job_count}/{self.total_jobs} step={self.sampling_step}/{self.sampling_steps} preview={self.preview_job}/{self.id_live_preview}/{self.current_image_sampling_step} status="{status.strip()}" image={self.current_image} timestep={self.timestep} latent={list(self.current_latent.shape) if self.current_latent is not None else None} fn={fn}'
+        fn = f'{sys._getframe(2).f_code.co_name}:{sys._getframe(1).f_code.co_name}' # pylint: disable=protected-access
+        return f'State: ts={self.job_timestamp} job="{self.job}" jobs={self.job_no+1}/{self.job_count}/{self.total_jobs} step={self.sampling_step}/{self.sampling_steps} preview={self.preview_job}/{self.id_live_preview}/{self.current_image_sampling_step} status="{status.strip()}" image={self.current_image} timestep={self.timestep} latent={list(self.current_latent.shape) if self.current_latent is not None else None} fn={fn}'
 
     @property
     def sampling_step(self):
@@ -81,10 +81,12 @@ class State:
 
     def skip(self):
         log.debug('State: skip requested')
+        # self.job = 'Skip'
         self.skipped = True
 
     def interrupt(self):
         log.debug('State: interrupt requested')
+        # self.job = 'Interrupt'
         self.interrupted = True
 
     def fail(self, e: Exception | str):
@@ -208,14 +210,13 @@ class State:
         self.timestep = 0
         self.duration = None
         self.paused = False
+        self.skipped = False
+        self.interrupted = False
         self.results = []
 
     def begin(self, title="", task_id=0, api=None) -> int:
         import modules.devices
         self.clear()
-        self.interrupted = False
-        self.error = ''
-        self.skipped = False
         self.job_history += 1
         self.total_jobs += 1
         self.current_image = None
@@ -258,7 +259,7 @@ class State:
         if api is not None:
             self.api = api
         self.history('end', task_id or self.id)
-        self.clear()
+        # self.clear()
         modules.devices.torch_gc()
 
     def step(self, step:int=1):

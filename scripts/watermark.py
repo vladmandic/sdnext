@@ -1,5 +1,5 @@
 import gradio as gr
-from modules import processing, scripts_manager, scripts_postprocessing
+from modules import processing, scripts_manager, scripts_postprocessing, shared
 from modules.image.watermark import load_watermark, set_image_watermark, set_text_watermark, set_video_watermark
 
 
@@ -72,20 +72,27 @@ class ScriptPostprocessingWatermark(scripts_postprocessing.ScriptPostprocessing)
     def process(self, pp: scripts_postprocessing.PostprocessedImage, position, wm_image, auto_mask, scale, opacity, padding, wm_text): # pylint: disable=arguments-differ
         if pp is None:
             return pp
-        if pp.image is not None:
-            wm_path = wm_image if isinstance(wm_image, str) else getattr(wm_image, "name", None)
-            if wm_path:
-                wm = set_image_watermark(pp.image, wm_path, position, mask=auto_mask, scale=scale, opacity=opacity, pad=padding)
-                if wm:
-                    pp.image = wm
-            if wm_text:
-                wm = set_text_watermark(pp.image, wm_text)
-                if wm:
-                    pp.image = wm
-        if pp.video is not None:
-            wm_path = wm_image if isinstance(wm_image, str) else getattr(wm_image, "name", None)
-            if wm_path:
+        wm_path = wm_image if isinstance(wm_image, str) else getattr(wm_image, "name", None)
+        position_active = bool(position) and position.lower() != "none"
+        image_active = pp.image is not None and (wm_text or (wm_path and position_active))
+        video_active = pp.video is not None and wm_path and position_active
+        if not (image_active or video_active):
+            return pp
+        jobid = shared.state.begin(self.name)
+        try:
+            if pp.image is not None:
+                if wm_path:
+                    wm = set_image_watermark(pp.image, wm_path, position, mask=auto_mask, scale=scale, opacity=opacity, pad=padding)
+                    if wm:
+                        pp.image = wm
+                if wm_text:
+                    wm = set_text_watermark(pp.image, wm_text)
+                    if wm:
+                        pp.image = wm
+            if pp.video is not None and wm_path:
                 wm = set_video_watermark(pp.video, wm_image=wm_path, position=position, mask=auto_mask, scale=scale, opacity=opacity, pad=padding, quiet=False)
                 if wm:
                     pp.video = wm
+        finally:
+            shared.state.end(jobid)
         return pp

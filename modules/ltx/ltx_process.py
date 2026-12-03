@@ -724,7 +724,7 @@ def run_ltx(task_id,
     # gradio adapter around run(): the signature is frozen since external callers bind to it by keyword
     progress.add_task_to_queue(task_id)
     with call_queue.get_lock():
-        progress.start_task(task_id)
+        progress.start_task(task_id, job_name='LTX')
         memstats.reset_stats()
         timer.process.reset()
         yield None, 'LTX: Loading...'

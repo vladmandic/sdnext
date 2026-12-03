@@ -167,7 +167,7 @@ def generate_click_generator(job_id: str, state: str, active_tab: str, scheduler
         yield [None, None, None, None, 'Control: starting', '']
         shared.mem_mon.reset()
         jobid = shared.state.begin('Control')
-        progress.start_task(job_id)
+        progress.start_task(job_id, job_name='Control')
         t = time.perf_counter()
         results = {}
         try:
@@ -203,7 +203,7 @@ def generate_click(job_id: str, state: str, active_tab: str, scheduler: str, *ar
         results = None
         shared.mem_mon.reset()
         jobid = shared.state.begin('Control')
-        progress.start_task(job_id)
+        progress.start_task(job_id, job_name='Control')
         try:
             t = time.perf_counter()
             for results in generate(state, scheduler, units, helpers.input_source, helpers.input_init, helpers.input_mask, active_tab, True, *args):

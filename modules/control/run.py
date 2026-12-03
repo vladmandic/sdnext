@@ -45,8 +45,9 @@ def restore_pipeline():
 
 
 def terminate(msg):
+    if pipe or instance:
+        log.error(f'Job terminated: {msg}')
     restore_pipeline()
-    log.error(f'Control terminated: {msg}')
     return msg
 
 

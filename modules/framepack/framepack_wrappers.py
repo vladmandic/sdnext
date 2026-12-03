@@ -133,7 +133,7 @@ def run_framepack(task_id, _ui_state, init_image, end_image, start_weight, end_w
 
     progress.add_task_to_queue(task_id)
     with call_queue.get_lock():
-        progress.start_task(task_id)
+        progress.start_task(task_id, job_name='FramePack')
         videojob = shared.state.begin('Video', task_id=task_id)
         try:
             yield from load_model(variant)

@@ -172,4 +172,12 @@ class ScriptPostprocessingNudeNet(scripts_postprocessing.ScriptPostprocessing):
 
     # triggered by callback
     def process(self, pp: scripts_postprocessing.PostprocessedImage, enabled, lang, policy, banned, metadata, copy, score, blocks, censor, method, overlay, allowed, alphabet, words, policy_model, policy_text): # pylint: disable=arguments-differ
-        process(None, pp, enabled, lang, policy, banned, metadata, copy, score, blocks, censor, method, overlay, allowed, alphabet, words, policy_model, policy_text)
+        if pp is None or pp.image is None or not (enabled or policy):
+            process(None, pp, enabled, lang, policy, banned, metadata, copy, score, blocks, censor, method, overlay, allowed, alphabet, words, policy_model, policy_text)
+            return
+        from modules import shared
+        jobid = shared.state.begin(self.name)
+        try:
+            process(None, pp, enabled, lang, policy, banned, metadata, copy, score, blocks, censor, method, overlay, allowed, alphabet, words, policy_model, policy_text)
+        finally:
+            shared.state.end(jobid)

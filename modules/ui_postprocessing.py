@@ -31,7 +31,7 @@ def submit_video(video):
 
 
 def submit_process(job_id, tab_index, extras_image, image_batch, extras_batch_input_dir, extras_batch_output_dir, extras_video, show_extras_results, save_output, *script_inputs):
-    progress.start_task(job_id)
+    progress.start_task(job_id, job_name='Process')
     from modules.ui_common import infotext_to_html
     result_images, result_video, geninfo, _js_info = postprocessing.run_postprocessing(tab_index, extras_image, image_batch, extras_batch_input_dir, extras_batch_output_dir, extras_video, show_extras_results, *script_inputs, save_output=save_output)
     progress.finish_task(job_id)

@@ -29,6 +29,8 @@ class ScriptPostprocessingDetailer(scripts_postprocessing.ScriptPostprocessing):
                 sampler='Default', prediction='default', shift=3.0, cfg_scale=6.0, options=None, seed=-1):
         if not enabled:
             return pp
+        if pp.image is None:
+            return pp
         if not shared.sd_loaded:
             log.warning('Detailer postprocess: SD model not loaded')
             pp.info["Detailer"] = "skipped (SD model not loaded)"
@@ -53,38 +55,40 @@ class ScriptPostprocessingDetailer(scripts_postprocessing.ScriptPostprocessing):
             'schedulers_rescale_betas': 'rescale' in options,
         }
         log.info(f'Detailer postprocess: strength={strength} steps={steps} resolution={resolution} sampler={sampler} cfg={cfg_scale}')
-        p = shared.detailer.make_processing(pp.image,
-                                            prompt=prompt,
-                                            negative=negative,
-                                            steps=steps,
-                                            strength=strength,
-                                            resolution=resolution,
-                                            classes=classes,
-                                            seed=int(seed) if seed is not None else -1,
-                                            overrides=overrides,
-                                           )
-
+        jobid = shared.state.begin(self.name)
         try:
-            result = shared.detailer.restore(np.array(pp.image), p)
-        except Exception as e:
-            log.error(f'Detailer postprocess: {e}')
-            return pp
+            p = shared.detailer.make_processing(pp.image,
+                                                prompt=prompt,
+                                                negative=negative,
+                                                steps=steps,
+                                                strength=strength,
+                                                resolution=resolution,
+                                                classes=classes,
+                                                seed=int(seed) if seed is not None else -1,
+                                                overrides=overrides,
+                                               )
+            try:
+                result = shared.detailer.restore(np.array(pp.image), p)
+            except Exception as e:
+                log.error(f'Detailer postprocess: {e}')
+                return pp
+            # restore() returns list[ndarray] (detailed image at [0], annotated debug at [1] when enabled)
+            # on success, or a single ndarray on early-return paths. The postprocessing pipeline is one
+            # image per input, so the annotated debug image is dropped here; use /sdapi/v1/detail for it.
+            if isinstance(result, list) and len(result) > 0:
+                pp.image = Image.fromarray(result[0])
+            elif isinstance(result, np.ndarray):
+                pp.image = Image.fromarray(result)
 
-        # restore() returns list[ndarray] (detailed image at [0], annotated debug at [1] when enabled)
-        # on success, or a single ndarray on early-return paths. The postprocessing pipeline is one
-        # image per input, so the annotated debug image is dropped here; use /sdapi/v1/detail for it.
-        if isinstance(result, list) and len(result) > 0:
-            pp.image = Image.fromarray(result[0])
-        elif isinstance(result, np.ndarray):
-            pp.image = Image.fromarray(result)
-
-        pp.info["Detailer"] = "Enabled"
-        pp.info["Detailer strength"] = strength
-        pp.info["Detailer steps"] = steps
-        pp.info["Detailer resolution"] = resolution
-        pp.info["Detailer sampler"] = sampler
-        if prompt:
-            pp.info["Detailer prompt"] = prompt
-        if negative:
-            pp.info["Detailer negative"] = negative
+            pp.info["Detailer"] = "Enabled"
+            pp.info["Detailer strength"] = strength
+            pp.info["Detailer steps"] = steps
+            pp.info["Detailer resolution"] = resolution
+            pp.info["Detailer sampler"] = sampler
+            if prompt:
+                pp.info["Detailer prompt"] = prompt
+            if negative:
+                pp.info["Detailer negative"] = negative
+        finally:
+            shared.state.end(jobid)
         return pp
