@@ -125,7 +125,7 @@ def load_transformer(
             fallback = False
 
         # 0. handle comfy prequants
-        if (local_file is not None) and local_file.lower().endswith('.safetensors') and ('convrot' in local_file.lower()):
+        if (local_file is not None) and local_file.lower().endswith('.safetensors') and ('convrot' in local_file.lower()) and shared.opts.convrot_native:
             comfy_ver = '0.2.42'
             from installer import install
             install(f'comfy-kitchen=={comfy_ver}', 'comfy-kitchen')
