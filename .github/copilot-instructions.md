@@ -33,6 +33,13 @@ This file contains general guidelines for contributing to the SD.Next codebase, 
 4. When giving feedback, name the applicable guideline(s) and explain how each one applies.
 5. If the instruction is clear and compliant, proceed and keep resulting changes aligned with project coding style, conventions, and structure.
 
+## Task Execution
+
+- Treat audits, scans, reviews, and report requests as read-only unless the user explicitly authorizes implementation. Deliver the requested findings before making fixes or moving to a later phase.
+- For a requested fix, change only what is necessary to address it. Do not add collateral documentation, assets, renames, or refactors unless requested or required for the fix.
+- Verify behavior from the target-specific implementation, supplied examples, or authoritative contract before coding. Do not infer formats or lifecycle semantics from analogous components without checking; preserve explicitly stated edge cases and ask when behavior is unclear.
+- When given an error, start with the matching tool and narrow command. Use the repository environment and relevant checker (for example, the venv for Python or the appropriate ESLint target for UI); do not run unrelated lint suites or install a tool before confirming it is unavailable in that environment.
+
 ## Language Guidelines
 
 - Use clear and concise language when communicating with users, providing feedback, and explaining guidelines.
