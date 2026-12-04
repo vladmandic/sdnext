@@ -158,7 +158,7 @@ def apply_file_wildcards(prompt, replaced = None, not_found = None, recursion=0,
         return check_wildcard_files(prompt, wildcard, files, file_only=False)
 
     def get_wildcards(prompt):
-        matches = re.findall(r'__(.*?)__', prompt, re.DOTALL)
+        matches = re.findall(r'__(.*?)__', prompt)
         matches = [m for m in matches if m not in not_found]
         # matches = [m for m in matches if m not in replaced]
         return matches
