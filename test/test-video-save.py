@@ -2914,6 +2914,37 @@ def test_option_on_converts_unplayable_h264():
     return True
 
 
+def test_preview_preserves_display_rotation():
+    """The converted MP4 displays the same dimensions and corner colours as the rotated source."""
+    if need_av():
+        return need_av()
+    if not hasattr(av.codec.context.CodecContext, 'coded_side_data') or not hasattr(av.video.stream.VideoStream, 'set_display_rotation'):
+        return f'av {av.__version__} cannot read and write the display matrix for the fixture'
+    src = rotation_fixture()
+    corners = ((16, 16, -17, -17), (16, -17, 16, -17))
+    tolerance = 24 # allow for the two lossy H.264 encodes
+    checks = {}
+    with opts(ui_video_convert=True, temp_dir=temp_dir), binaries_absent():
+        for ext, angle in (('mov', 90), ('mkv', 90), ('mov', 180)):
+            label = f'{ext}/{angle}'
+            fn = encode_reader_fixture(out_path(f'preview_rotated_{angle}.{ext}'), [src] * 3, rotation=angle, convert='bt709', tags=STREAM_TAGS['bt709'])
+            expected = np.rot90(src, k=angle // 90)
+            source_frames = video_reader.read_frames(fn, num_frames=1)
+            assert source_frames and source_frames[0].shape == expected.shape, f'{label}: wrong fixture display size'
+            expected_corners = expected[corners].astype(np.int16)
+            assert np.abs(source_frames[0][corners] - expected_corners).max() <= tolerance, f'{label}: wrong fixture corner colours'
+            preview = simulate_format_video(fn)
+            assert preview != fn and preview.endswith('.mp4'), f'{label}: no converted MP4 preview'
+            frames = video_reader.read_frames(preview, num_frames=1)
+            assert frames, f'{label}: preview has no decoded frames'
+            frame = frames[0]
+            corner_error = int(np.abs(frame[corners] - expected_corners).max())
+            checks[label] = {'shape': frame.shape, 'expected_shape': expected.shape, 'corner_error': corner_error}
+    verdict('test_preview_preserves_display_rotation', 'PASS', clips=checks)
+    assert all(c['shape'] == c['expected_shape'] and c['corner_error'] <= tolerance for c in checks.values()), f'preview display orientation differs: {checks}'
+    return True
+
+
 def test_preview_audio_passthrough_and_drop():
     if need_av():
         return need_av()
@@ -3274,7 +3305,8 @@ GROUPS = [
     ('readers', [test_readers_agree_on_h264_fixture, test_readers_fractional_rate, test_readers_per_container, test_reader_codec_names, test_count_frames_without_header_or_duration, test_frames_estimate_ignores_trailing_audio, test_tag_duration_parses_matroska_tags, test_tagged_matroska_not_demuxed, test_reader_decodes_with_stream_tags, test_reader_rotation_follows_display_matrix, test_params_without_capture_read_headers_only, test_iter_frames_skip_and_limit, test_ltx_condition_frames_keep_frame_zero, test_first_frame_equals_read_video_first, test_get_video_info_exact_keys, test_unreadable_file_contracts, test_corrupt_stream_stops_with_warning, test_frames_are_contiguous, test_unchanged_callers, test_reader_decode_speed_measured]),
     ('audio', [test_video_tab_muxes_audio_tensor, test_video_tab_muxes_audio_packets, test_dlss_stream_muxes_input_audio]),
     ('metadata', [test_metadata_roundtrip]),
-    ('gradio', [test_option_off_does_not_probe_or_convert, test_option_on_converts_without_binaries, test_option_on_serves_playable_as_is, test_option_on_converts_unplayable_h264, test_preview_audio_passthrough_and_drop, test_preview_unopenable_file_served_as_is, test_preview_av_import_failure_does_not_raise, test_cli_fallback_leaves_no_copy, test_cleanup_tmpdr_removes_all_video_extensions]),
+    ('gradio', [test_option_off_does_not_probe_or_convert, test_option_on_converts_without_binaries, test_option_on_serves_playable_as_is, test_option_on_converts_unplayable_h264, test_preview_preserves_display_rotation,
+                test_preview_audio_passthrough_and_drop, test_preview_unopenable_file_served_as_is, test_preview_av_import_failure_does_not_raise, test_cli_fallback_leaves_no_copy, test_cleanup_tmpdr_removes_all_video_extensions]),
     ('process', [test_process_missing_video_reports_reason, test_process_tab_shows_failure_text_whole]),
     ('paths', [test_non_ascii_output_path, test_long_path_truncation, test_output_folder_kept_as_configured, test_video_tab_numbers_in_the_sanitized_folder, test_legacy_numbers_in_the_sanitized_folder, test_frame_export_to_non_ascii_folder, test_unprocessed_job_names_its_video]),
     ('clips', [test_clips_written]),
