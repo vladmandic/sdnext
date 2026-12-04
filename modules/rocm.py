@@ -96,9 +96,9 @@ class Agent:
         return result
 
     @overload
-    def __init__(self, name: str): ... # ty: ignore
+    def __init__(self, name: str): ... # ty: ignore # pyrefly: ignore
     @overload
-    def __init__(self, device: 'torch.types.Device'): ... # ty: ignore
+    def __init__(self, device: 'torch.types.Device'): ... # ty: ignore # pyrefly: ignore
 
     def __init__(self, arg):
         if isinstance(arg, str):
