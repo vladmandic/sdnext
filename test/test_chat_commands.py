@@ -304,6 +304,18 @@ class TestChatCommands(unittest.TestCase):
         self.assertIn('styles set to []', result['text'])
         self.assertEqual(saved['drafts']['image']['styles'], [])
 
+    def test_detailer_models_accept_an_advertised_choice(self):
+        session = self._create_session()
+        detailer = SimpleNamespace(list=['face-yolo8n'])
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch.object(commands.shared, 'detailer', detailer):
+            result = commands.execute_command(session['id'], 'list detailer_models')
+            self.assertEqual(result['text'], 'detailer_models:\n- face-yolo8n')
+            result = commands.execute_command(session['id'], 'set detailer_models ["face-yolo8n"]')
+            self.assertEqual(result['kind'], 'text', result['text'])
+            result = commands.execute_command(session['id'], 'get detailer_models')
+        self.assertEqual(result['text'], "detailer_models=['face-yolo8n']")
+
     def test_clear_resets_one_parameter_to_its_default(self):
         session = self._create_session()
         with patch.object(db, '_db_path', return_value=self.db_path):
