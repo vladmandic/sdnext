@@ -37,7 +37,7 @@ class CivitModel:
         self.status = 'Not found'
 
 
-PAGE_KINDS = {'model': 'checkpoint', 'lora': 'lora', 'unet/dit': 'unet', 'vae': 'vae'}
+PAGE_KINDS = {'model': 'checkpoint', 'lora': 'lora', 'finetune': 'unet', 'unet/dit': 'unet', 'vae': 'vae'}
 
 
 def cache_title(page: str, item: dict) -> str | None:
@@ -218,13 +218,13 @@ def civit_update_metadata(raw: bool = False):
 
 
 def needs_metadata(item: dict) -> bool:
-    """True when the item's file exists and it lacks a sidecar, a preview, or preview parameters."""
+    """True when the item's file exists and it lacks a sidecar or preview parameters."""
     from modules.civitai.download_civitai import preview_has_parameters, resolve_preview_file
     filename = item.get('filename') or ''
     if not os.path.isfile(filename):
         return False
     meta = os.path.splitext(filename)[0] + '.json'
-    if 'missing.png' in (item.get('preview') or '') or not (os.path.isfile(meta) and os.stat(meta).st_size > 0):
+    if not (os.path.isfile(meta) and os.stat(meta).st_size > 0):
         return True
     actual_preview = resolve_preview_file(item)
     return bool(actual_preview) and not preview_has_parameters(actual_preview)
@@ -327,8 +327,10 @@ def civit_search_metadata(title: str | None = None, raw: bool = False):
             if meta is None:
                 results.append({**result, 'type': 'metadata', 'code': failed_models.get(version.model_id, 404)})
                 continue
-            meta_fn = save_civit_meta(fn, meta)
-            log.info(f'CivitAI download: id={version.model_id} file="{meta_fn}"')
+            meta_fn = os.path.splitext(fn)[0] + '.json'
+            if not (os.path.isfile(meta_fn) and os.stat(meta_fn).st_size > 0):
+                meta_fn = save_civit_meta(fn, meta)
+                log.info(f'CivitAI download: id={version.model_id} file="{meta_fn}"')
             results.append({**result, 'type': 'metadata', 'code': 200, 'size': len(meta)})
         yield results if raw else create_search_metadata_table(results)
         if max_workers == 0:

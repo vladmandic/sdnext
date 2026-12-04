@@ -21,6 +21,7 @@
   - chat: show the newest operation when history timestamps tie, thanks @Jackmeson1
   - chat: accept advertised detailer model lists, thanks @Jackmeson1
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
+  - network: civitai metadata scan/refresh
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
   - video: correct colour shifts in vp8 and three avi presets, thanks @Jackmeson1
