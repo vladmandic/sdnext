@@ -131,6 +131,7 @@ def load_transformer(
             install(f'comfy-kitchen=={comfy_ver}', 'comfy-kitchen')
             import importlib
             import diffusers.utils.import_utils # pylint: disable=W0611,C0411
+            import diffusers.quantizers.comfy.comfy_quantizer # pylint: disable=W0611,C0411
             diffusers.utils.import_utils._comfy_kitchen_available = True # pylint: disable=protected-access
             diffusers.utils.import_utils._comfy_kitchen_version = comfy_ver # pylint: disable=protected-access
             importlib.reload(diffusers.quantizers.comfy.comfy_quantizer)

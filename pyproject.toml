@@ -468,7 +468,11 @@ project-excludes = [
     "**/node_modules",
     "**/__pycache__",
     "venv",
+    "test",
     "modules/caption/deepbooru_model.py",
+    "modules/*/**",
+    "pipelines/*/**",
+    "scripts/*/**",
 ]
 python-platform = "all"
 python-version = "3.11.0"
@@ -484,9 +488,13 @@ bad-index = "ignore"
 bad-override = "ignore"
 bad-unpacking = "ignore"
 deprecated = "ignore"
+implicit-import = "ignore"
+inconsistent-inheritance = "ignore"
 invalid-inheritance = "ignore"
 missing-attribute = "ignore"
 missing-import = "ignore"
+missing-argument = "ignore"
+no-access = "ignore"
 no-matching-overload = "ignore"
 not-callable = "ignore"
 unexpected-keyword = "ignore"

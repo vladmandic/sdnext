@@ -233,7 +233,7 @@ def vae_postprocess(tensor, model, output_type='np'):
                 try:
                     with np.errstate(all='raise'):
                         images = model.video_processor.postprocess_video(tensor, output_type='pil')
-                except (Exception, FloatingPointError) as e:
+                except Exception as e:
                     amin, amax = tensor.min().item(), tensor.max().item()
                     log.warning(f'VAE postprocess: type=video tensor={tensor.shape}:{tensor.device}:{tensor.dtype} min={amin} max={amax} error="{e}"')
                     images = tensor
@@ -247,7 +247,7 @@ def vae_postprocess(tensor, model, output_type='np'):
                 try:
                     with np.errstate(all='raise'):
                         images = model.image_processor.postprocess(tensor, output_type=output_type)
-                except (Exception, FloatingPointError) as e:
+                except Exception as e:
                     amin, amax = tensor.min().item(), tensor.max().item()
                     log.warning(f'VAE postprocess: type=image tensor={tensor.shape}:{tensor.device}:{tensor.dtype} min={amin} max={amax} error="{e}"')
                     images = tensor
@@ -279,7 +279,7 @@ def vae_postprocess(tensor, model, output_type='np'):
                         images = (images - images.min()) / (images.max() - images.min()) # naive normalization
                     if output_type == "pil":
                         images = model.numpy_to_pil(images)
-                except (Exception, FloatingPointError) as e:
+                except Exception as e:
                     amin, amax = images.min().item(), images.max().item()
                     log.warning(f'VAE postprocess: type=fallback tensor={images.shape}:{images.device}:{images.dtype} min={amin} max={amax} error="{e}"')
                     if debug:
