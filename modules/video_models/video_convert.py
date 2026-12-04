@@ -1,5 +1,6 @@
 """Browser previews of saved videos, probed and converted in-process with av; no ffmpeg binary is needed."""
 import os
+import struct
 import time
 import uuid
 from modules.logger import log
@@ -48,6 +49,10 @@ def convert_for_preview(av, path: str, temp_dir: str) -> str:
             video_out = output.add_stream('libx264', rate=video_rate(fps), options={'preset': 'veryfast', 'crf': '23'})
             video_out.width, video_out.height, video_out.pix_fmt = width, height, 'yuv420p'
             video_out.codec_context.time_base = video_in.time_base # encode() rebases each decoded frame from its source time base into this one
+            # The MP4 header needs the display matrix before any packet, including audio, is muxed.
+            matrix = getattr(context, 'coded_side_data', {}).get('display_matrix')
+            if matrix is not None and len(matrix) == 36 and hasattr(video_out, 'set_display_matrix'):
+                video_out.set_display_matrix(struct.unpack('=9i', matrix))
             tags, reformat_args = stream_colour('yuv420p')
             for key, value in tags.items():
                 setattr(video_out.codec_context, key, value)
