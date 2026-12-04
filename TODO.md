@@ -39,8 +39,6 @@ None
 
 ### Image
 
-- [Nemotron-Labs-Image-30B-A3B](https://huggingface.co/nvidia/Nemotron-Labs-Image-30B-A3B)
-
 ### Video
 
 - [Kandinski 6.0](https://huggingface.co/collections/kandinskylab/kandinsky-60-diffusers)
@@ -110,10 +108,11 @@ None
 
 ### Rejected
 
-- [Mugen](https://huggingface.co/CabalResearch/Mugen) (sdxl with flux vae experiment, not clean)
-- [Liquid](https://github.com/FoundationVision/Liquid) (autoregressive, not clean)
-- [SenseNova-U1.5](https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT) (custom multi-modal)
-- [Iris-3B](https://huggingface.co/speridlabs/iris-3b)
+- [Nemotron-Labs-Image-30B-A3B](https://huggingface.co/nvidia/Nemotron-Labs-Image-30B-A3B): requires vllm
+- [Mugen](https://huggingface.co/CabalResearch/Mugen): sdxl with flux vae experiment, not clean
+- [Liquid](https://github.com/FoundationVision/Liquid): autoregressive, not clean
+- [SenseNova-U1.5](https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT): custom multi-modal
+- [Iris-3B](https://huggingface.co/speridlabs/iris-3b): custom pixel-space with custom sampling loop
 
 ## Code TODO
 
@@ -128,5 +127,4 @@ modules/sd_hijack_hypertile.py:TODO hypertile: vae breaks when using non-standar
 modules/sd_samplers_diffusers.py:TODO enso-required
 modules/ui_models_load.py:TODO loader: load receipe
 modules/ui_models_load.py:TODO loader: save receipe
-pipelines/objectclear/pipeline_objectclear.py:TODO: Logic should ideally just be moved out of the pipeline
 ```

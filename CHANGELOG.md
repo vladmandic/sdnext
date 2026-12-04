@@ -19,6 +19,7 @@
   - chat: cancel ongoing operations correctly
   - chat: honor the current image format, thanks @Jackmeson1
   - chat: show the newest operation when history timestamps tie, thanks @Jackmeson1
+  - chat: accept advertised detailer model lists, thanks @Jackmeson1
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
