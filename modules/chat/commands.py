@@ -171,7 +171,7 @@ def _parse_value(raw_value: str, annotation: Any, example: Any = None):
         list_type = type(example[0]) if example else str
     elif origin is not None and args:
         for arg in args:
-            if get_origin(arg) is list:
+            if arg is list or get_origin(arg) is list:
                 list_args = get_args(arg)
                 list_type = list_args[0] if list_args else str
                 break
