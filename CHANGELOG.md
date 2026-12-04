@@ -1,6 +1,6 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-03
+## Update for 2026-12-04
 
 - **Models**:
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
@@ -18,9 +18,12 @@
   - chat: return correct recent messages when restoring session, thanks @Jackmeson1
   - chat: cancel ongoing operations correctly
   - chat: honor the current image format, thanks @Jackmeson1
+  - chat: show the newest operation when history timestamps tie, thanks @Jackmeson1
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
+  - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
   - video: correct colour shifts in vp8 and three avi presets, thanks @Jackmeson1
+  - video: preserve stream display rotation in converted previews, thanks @Jackmeson1
 
 ### Highlights for 2026-12-02
 
