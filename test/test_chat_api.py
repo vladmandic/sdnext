@@ -670,6 +670,26 @@ class TestChatFileImports(unittest.TestCase):
         self.assertEqual(message_states, [('user', True), ('assistant', True)])
         self.assertFalse(progress.is_chat_operation_active())
 
+    def test_text_upload_stops_at_session_transition(self):
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch.object(artifacts, 'storage_root', return_value=self.private_dir):
+            db.create_session(title='Switch target')
+            for command in ('session create from-script', 'session Switch target', 'session rm'):
+                session = db.create_session()
+                script = f'set steps=15\n{command}\nset steps=16\n'
+                upload = UploadFile(filename='commands.txt', file=io.BytesIO(script.encode('utf-8')))
+                submission = asyncio.run(chat_api.upload_chat_file(session['id'], upload))
+                saved = db.get_session(session['id'])
+
+                with self.subTest(command=command, check='transcript'):
+                    transcript = submission.assistant_message.content
+                    self.assertIn('commands.txt:2</span> Session creation, switching, and deletion require interactive chat', transcript)
+                    self.assertEqual(submission.result.kind, 'error')
+                    self.assertNotIn('commands.txt:3', transcript)
+
+                with self.subTest(command=command, check='draft'):
+                    self.assertEqual(saved['drafts']['image']['steps'], 15)
+
     def test_text_upload_renders_hash_and_slash_comment_lines(self):
         session = self._create_session()
         upload = UploadFile(
