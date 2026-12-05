@@ -690,6 +690,30 @@ class TestChatFileImports(unittest.TestCase):
                 with self.subTest(command=command, check='draft'):
                     self.assertEqual(saved['drafts']['image']['steps'], 15)
 
+    def test_text_upload_stops_at_control_import(self):
+        session = self._create_session()
+        drafts = {'image': {'steps': 15}}
+        upload = UploadFile(
+            filename='commands.txt',
+            file=io.BytesIO(b'# Start\nimport\nset steps=16\n'),
+        )
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch.object(artifacts, 'storage_root', return_value=self.private_dir):
+            db.update_session(session['id'], drafts=drafts)
+            submission = asyncio.run(chat_api.upload_chat_file(session['id'], upload))
+            saved = db.get_session(session['id'])
+            revisions = db.list_settings_revisions(session['id'])
+
+        with self.subTest(check='transcript'):
+            transcript = submission.assistant_message.content
+            self.assertIn('commands.txt:2</span> Control settings import requires interactive chat', transcript)
+            self.assertEqual(submission.result.kind, 'error')
+            self.assertNotIn('commands.txt:3', transcript)
+
+        with self.subTest(check='state'):
+            self.assertEqual(saved['drafts'], drafts)
+            self.assertEqual(revisions, [])
+
     def test_text_upload_renders_hash_and_slash_comment_lines(self):
         session = self._create_session()
         upload = UploadFile(
