@@ -782,6 +782,8 @@ def _import_staged_file(session_id: str, user_message: dict[str, Any], imported:
                     line_result = _execute_import_endpoint(line_result)
                 except Exception as exc:
                     line_result = {'kind': 'error', 'text': f'Endpoint command failed: {exc}', 'data': {}}
+            elif line_result.get('kind') == 'session':
+                line_result = {'kind': 'error', 'text': 'Session creation, switching, and deletion require interactive chat', 'data': {}}
             line_text = str(line_result.get('text') or '')
             if line_result.get('kind') == 'error':
                 failed = True
