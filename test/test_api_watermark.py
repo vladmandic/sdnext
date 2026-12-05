@@ -164,6 +164,30 @@ class TestAPIWatermark(unittest.TestCase):
             self.assertEqual(base64.b64decode(result), b"watermarked video")
             self.assertFalse(os.path.exists(output_path))
 
+    def test_post_video_classifies_read_and_write_failures(self):
+        from modules import video
+
+        mark = helpers.encode_pil_to_base64(Image.new("RGBA", (1, 1), "white"), ext="PNG").decode("ascii")
+        header = b"YUV4MPEG2 W2 H2 F25:1 Ip A1:1 C420jpeg\n"
+        frame = b"FRAME\n" + bytes((16, 16, 16, 16, 128, 128))
+        for case, data, container, status, detail in (
+            ("unreadable container", b"not a video at all", "mp4", 400, "Unable to read video"),
+            ("no decodable frame", header, "y4m", 400, "Unable to read video"),
+            ("writer failure", header + frame, "y4m", 500, "Unable to apply watermark to video"),
+        ):
+            with self.subTest(case=case):
+                request = models.ReqWatermark(
+                    video=base64.b64encode(data).decode("ascii"),
+                    video_format=container,
+                    wm_image=mark,
+                    position="center",
+                )
+                with patch.object(video, "save_video", side_effect=video.VideoWriteError("forced write failure")) as save, self.assertRaises(HTTPException) as caught:
+                    endpoints.post_watermark(request)
+                self.assertEqual(caught.exception.status_code, status)
+                self.assertEqual(caught.exception.detail, detail)
+                self.assertEqual(save.call_count, int(status == 500))
+
     def test_video_rejects_image_only_text_watermarking(self):
         request = models.ReqWatermark(video="video-data", wm_text="hidden")
         with self.assertRaises(HTTPException) as caught:
