@@ -140,7 +140,7 @@ def _is_input_error(av, exc: Exception) -> bool:
     return isinstance(exc, (VideoReadError, av.error.InvalidDataError, av.error.EOFError, av.error.DecoderNotFoundError, av.error.DemuxerNotFoundError))
 
 
-def open_video(fn: str, *, raise_input_error: bool = False):
+def open_video(fn: str, raise_input_error: bool = False):
     """av, the open container and its video stream; logs and raises RuntimeError when the file cannot be opened or has no video stream."""
     from modules.video_models.video_utils import check_av
     av = check_av()
@@ -210,7 +210,7 @@ def probe_video(fn: str) -> tuple[MediaProbe, np.ndarray | None]:
         container.close()
 
 
-def iter_frames(fn: str, num_frames: int = -1, skip_frames: int = 0, *, require_first_frame: bool = False) -> Iterator[np.ndarray]:
+def iter_frames(fn: str, num_frames: int = -1, skip_frames: int = 0, require_first_frame: bool = False) -> Iterator[np.ndarray]:
     """Decoded frames as contiguous HxWx3 uint8 RGB in display orientation.
 
     Keeps frame 0 and every (skip_frames + 1)th frame after it, and stops after num_frames kept frames when that is positive.
