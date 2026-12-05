@@ -1,6 +1,6 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-04
+## Update for 2026-12-05
 
 - **Models**:
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
@@ -11,6 +11,7 @@
     *note*: enable in *settings -> model loading -> load convrot models ...* and set offload mode to *group*  
 - **Internal**:
   - restructure job tracking, impacts logging/report/tracing/previews
+  - sdnq updates
 - **Fixes**:
   - api: report failed video encodes, thanks @Jackmeson1
   - api: return 500 when the selected model fails to load, thanks @Jackmeson1
@@ -20,12 +21,15 @@
   - chat: honor the current image format, thanks @Jackmeson1
   - chat: show the newest operation when history timestamps tie, thanks @Jackmeson1
   - chat: accept advertised detailer model lists, thanks @Jackmeson1
+  - chat: read the negative prompt for bare negative, thanks @Jackmeson1
+  - chat: stop scripts at session transitions, thanks @Jackmeson1
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - network: civitai metadata scan/refresh
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
   - video: correct colour shifts in vp8 and three avi presets, thanks @Jackmeson1
   - video: preserve stream display rotation in converted previews, thanks @Jackmeson1
+  - watermark: return a client error for unreadable video input, thanks @Jackmeson1
 
 ### Highlights for 2026-12-02
 
