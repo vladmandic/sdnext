@@ -66,7 +66,6 @@ def set_video_watermark(
     opacity: float = 1.0,
     pad: int = 0,
     quiet: bool = False,
-    *,
     raise_input_error: bool = False,
 ):
     if video is None or not position or position.lower() == "none":
