@@ -11,6 +11,10 @@ from modules.logger import log
 debug = log.trace if os.environ.get('SD_VIDEO_DEBUG', None) is not None else lambda *args, **kwargs: None
 
 
+class VideoReadError(RuntimeError):
+    """The input could not be opened or decoded as a video."""
+
+
 @dataclass
 class MediaProbe:
     """What a container header reports, without decoding any of it; width and height are the coded size."""
@@ -132,7 +136,11 @@ def count_frames(fn: str) -> int:
     return count
 
 
-def open_video(fn: str):
+def _is_input_error(av, exc: Exception) -> bool:
+    return isinstance(exc, (VideoReadError, av.error.InvalidDataError, av.error.EOFError, av.error.DecoderNotFoundError, av.error.DemuxerNotFoundError))
+
+
+def open_video(fn: str, raise_input_error: bool = False):
     """av, the open container and its video stream; logs and raises RuntimeError when the file cannot be opened or has no video stream."""
     from modules.video_models.video_utils import check_av
     av = check_av()
@@ -143,12 +151,14 @@ def open_video(fn: str):
         container = av.open(fn)
         stream = container.streams.best('video')
         if stream is None:
-            raise RuntimeError('no video stream')
+            raise VideoReadError('no video stream')
     except Exception as e:
         if container is not None:
             container.close()
         msg = f'Video open failed: path="{fn}"'
         log.error(f'{msg} {e}')
+        if raise_input_error and av is not None and _is_input_error(av, e):
+            raise VideoReadError(msg) from e
         raise RuntimeError(msg) from e
     return av, container, stream
 
@@ -200,13 +210,14 @@ def probe_video(fn: str) -> tuple[MediaProbe, np.ndarray | None]:
         container.close()
 
 
-def iter_frames(fn: str, num_frames: int = -1, skip_frames: int = 0) -> Iterator[np.ndarray]:
+def iter_frames(fn: str, num_frames: int = -1, skip_frames: int = 0, require_first_frame: bool = False) -> Iterator[np.ndarray]:
     """Decoded frames as contiguous HxWx3 uint8 RGB in display orientation.
 
     Keeps frame 0 and every (skip_frames + 1)th frame after it, and stops after num_frames kept frames when that is positive.
     Raises RuntimeError when the file cannot be opened or has no video stream; a decode error later ends the frames with a warning.
+    With require_first_frame, an unreadable input raises VideoReadError and decoder failures unrelated to the input propagate before the first frame.
     The file stays open until the generator is exhausted or closed, and Windows refuses to rename or remove an open file."""
-    av, container, stream = open_video(fn)
+    av, container, stream = open_video(fn, raise_input_error=require_first_frame)
     stream.thread_type = 'AUTO' # libav defaults to slice threads, one slice per frame for x264 output
     try:
         decoded = container.decode(stream)
@@ -218,6 +229,8 @@ def iter_frames(fn: str, num_frames: int = -1, skip_frames: int = 0) -> Iterator
             except StopIteration:
                 break
             except av.error.FFmpegError as e:
+                if require_first_frame and index == 0 and not _is_input_error(av, e):
+                    raise
                 log.warning(f'Video decode: file="{fn}" frame={index} {e}')
                 break
             if index % (skip_frames + 1) == 0:
@@ -226,6 +239,8 @@ def iter_frames(fn: str, num_frames: int = -1, skip_frames: int = 0) -> Iterator
                 if 0 < num_frames <= kept:
                     break
             index += 1
+        if require_first_frame and not kept:
+            raise VideoReadError('Video has no decodable frames')
     finally:
         container.close()
 
