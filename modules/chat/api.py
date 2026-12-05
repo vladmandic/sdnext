@@ -783,7 +783,7 @@ def _import_staged_file(session_id: str, user_message: dict[str, Any], imported:
                 except Exception as exc:
                     line_result = {'kind': 'error', 'text': f'Endpoint command failed: {exc}', 'data': {}}
             elif line_result.get('kind') == 'session':
-                line_result = {'kind': 'error', 'text': 'Session creation, switching, and deletion require interactive chat', 'data': {}}
+                line_result = {'kind': 'error', 'text': 'Session operations require interactive chat', 'data': {}}
             elif line_result.get('kind') == 'import-control':
                 line_result = {'kind': 'error', 'text': 'Control settings import requires interactive chat', 'data': {}}
             line_text = str(line_result.get('text') or '')
