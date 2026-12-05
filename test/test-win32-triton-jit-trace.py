@@ -2,7 +2,7 @@
 """Trace loaded modules and child executables around one small Triton GPU JIT.
 
 Run from the SD.Next virtual environment:
-    python test/test-triton-jit-trace.py
+    python test/test-win32-triton-jit-trace.py
 
 The report and isolated Triton cache are written under tmp/triton-jit-trace/.
 """
