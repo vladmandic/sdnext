@@ -24,6 +24,18 @@ options = {
     "send_images": True,
 }
 
+try:
+    import importlib
+    import sys
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not sys.path or os.path.abspath(sys.path[0] or os.curdir) != repo_root:
+        sys.path.insert(0, repo_root)
+    mod = importlib.import_module('modules.image.extensions')
+    if hasattr(mod, 'register_extensions'):
+        mod.register_extensions()
+except Exception:
+    pass
+
 
 def auth():
     if sd_username is not None and sd_password is not None:
@@ -40,15 +52,6 @@ def post(endpoint: str, dct: dict | None = None):
 
 
 def display(image: Image.Image):
-    """
-    # pip install sixel
-    from sixel import converter
-    buf = io.BytesIO()
-    image.save(buf, format="PNG")
-    buf.seek(0)
-    conv = converter.SixelConverter(buf, f8bit=False, ncolor=256, fast=False)
-    conv.write(sys.stdout)
-    """
     try:
         import subprocess
         buf = io.BytesIO()

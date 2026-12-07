@@ -34,6 +34,11 @@ def register_extensions():
         import pillow_jxl # pylint: disable=unused-import
     except Exception:
         pass
+    try:
+        from modules.image.exr import register_openexr
+        register_openexr()
+    except Exception:
+        pass
     registered = True
 
 

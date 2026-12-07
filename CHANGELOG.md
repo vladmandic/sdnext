@@ -26,6 +26,7 @@
   - chat: stop scripts at bare ui settings imports, thanks @Jackmeson1
   - framepack: fix layernorm imports
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
+  - image: add exr loader
   - network: civitai metadata scan/refresh
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
