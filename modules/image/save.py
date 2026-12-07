@@ -211,7 +211,12 @@ def save_image_to_file(image, fn, image_format, exifinfo='', pnginfo=None, metad
             save_args['exif'] = exif_bytes
     elif fmt == 'EXR':
         from modules.image.exr import save_exr
-        rgb = raw if raw is not None else np.asarray(image.convert('RGB'), dtype=np.float32) / 255.0
+        if isinstance(raw, Image.Image):
+            rgb = np.asarray(raw.convert('RGB'), dtype=np.float32) / 255.0
+        elif raw is not None:
+            rgb = np.asarray(raw, dtype=np.float32)
+        else:
+            rgb = np.asarray(image.convert('RGB'), dtype=np.float32) / 255.0
         linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
         save_exr(fn, linear, 'rec.709')
         saved = True
@@ -254,21 +259,25 @@ def atomically_save_image():
                     log.warning(f'Save failed: description={filename_txt} {e}')
 
             # actual save
+            image = None
             try:
                 image = save_image_to_file(params.image, fn, image_format, exifinfo=exifinfo, pnginfo=params.pnginfo, metadata=shared.opts.image_metadata, raw=params.raw)
             except Exception as e:
                 log.error(f'Save failed: file="{fn}" format={image_format} {e}')
                 errors.display(e, 'Image save')
-            size = os.path.getsize(fn) if os.path.exists(fn) else 0
-            what = 'grid' if is_grid else 'image'
-            log.info(f'Save: {what}="{fn}" type={image_format} width={image.width} height={image.height} size={size} max={shared.opts.image_max_depth} hdr={shared.opts.image_max_hdr} quality={shared.opts.jpeg_quality}')
-            savejob.outputs.append(fn)
+            if image is None:
+                log.error(f'Save failed: file="{fn}" format={image_format} image is None')
+            else:
+                size = os.path.getsize(fn) if os.path.exists(fn) else 0
+                what = 'grid' if is_grid else 'image'
+                log.info(f'Save: {what}="{fn}" type={image_format} width={image.width} height={image.height} size={size} max={shared.opts.image_max_depth} hdr={shared.opts.image_max_hdr} quality={shared.opts.jpeg_quality}')
+                savejob.outputs.append(fn)
 
-            if shared.opts.save_log_fn != '' and len(exifinfo) > 0:
-                try:
-                    append_save_log(filename, exifinfo)
-                except Exception as e:
-                    log.error(f'Save failed: json="{shared.opts.save_log_fn}" {e}')
+                if shared.opts.save_log_fn != '' and len(exifinfo) > 0:
+                    try:
+                        append_save_log(filename, exifinfo)
+                    except Exception as e:
+                        log.error(f'Save failed: json="{shared.opts.save_log_fn}" {e}')
         except Exception as e: # one failed save must not stop the thread every later save waits on
             log.error(f'Save failed: file="{filename}{extension}" {e}')
             errors.display(e, 'Image save')

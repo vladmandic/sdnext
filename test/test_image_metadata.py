@@ -52,6 +52,47 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
                     expected = tuple(value for point in primaries for value in point)
                     np.testing.assert_allclose(_read_exr_chromaticities(path), expected, rtol=0, atol=1e-7, err_msg=f'{gamut} EXR chromaticities')
 
+    @unittest.skipUnless(find_spec('OpenEXR') is not None, 'OpenEXR is unavailable')
+    def test_exr_opens_as_pillow_rgb_image(self):
+        from unittest.mock import patch
+        from modules.image import exr
+
+        rgb = np.array([[[0.1, 0.2, 0.3], [1.2, -0.1, 0.4]]], dtype=np.float32)
+        expected = (np.clip(rgb, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / 'roundtrip.exr'
+            exr.save_exr(str(path), rgb)
+            exr.register_openexr()
+            with patch.object(exr, 'install_exr'):
+                with Image.open(path) as image:
+                    self.assertEqual(image.format, 'EXR')
+                    self.assertEqual(image.mode, 'RGB')
+                    self.assertEqual(image.size, (2, 1))
+                    np.testing.assert_array_equal(np.asarray(image), expected)
+                    self.assertIsNone(image.fp)
+
+    @unittest.skipUnless(find_spec('OpenEXR') is not None, 'OpenEXR is unavailable')
+    def test_exr_saver_accepts_pillow_raw_image(self):
+        import Imath
+        import OpenEXR
+        from types import SimpleNamespace
+        from modules.image import save
+        from unittest.mock import patch
+
+        image = Image.new('RGB', (2, 1))
+        image.putdata([(128, 64, 32), (255, 0, 127)])
+        rgb = np.asarray(image, dtype=np.float32) / 255.0
+        expected = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / 'raw-image.exr'
+            with patch.object(save.shared, 'opts', SimpleNamespace(image_max_depth=False, image_max_hdr=False)):
+                save.save_image_to_file(image, str(path), 'EXR', raw=image)
+            pixel_type = Imath.PixelType(Imath.PixelType.FLOAT)
+            with closing(OpenEXR.InputFile(str(path))) as exr:
+                for index, name in enumerate(('R', 'G', 'B')):
+                    pixels = np.frombuffer(exr.channel(name, pixel_type), dtype=np.float32).reshape((1, 2))
+                    np.testing.assert_allclose(pixels, expected[:, :, index], rtol=0, atol=1e-7)
+
     def test_legacy_tiff_stores_generation_text_as_image_description(self):
         from types import SimpleNamespace
         from unittest.mock import patch

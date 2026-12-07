@@ -1,4 +1,5 @@
 import numpy as np
+from PIL import Image, ImageFile
 
 
 _CHROMATICITIES = {
@@ -8,30 +9,73 @@ _CHROMATICITIES = {
 }
 
 
-def _write_with_openexr(path: str, rgb: np.ndarray, gamut: str) -> None:
-    import OpenEXR
-    primaries = _CHROMATICITIES[gamut.lower()]
-    # pylint: disable=c-extension-no-member
-    header = {
-        'compression': OpenEXR.ZIP_COMPRESSION,
-        'type': OpenEXR.scanlineimage,
-        'chromaticities': tuple(value for point in primaries for value in point),
-    }
-    channels = {name: np.ascontiguousarray(rgb[:, :, index], dtype=np.float32) for index, name in enumerate(('R', 'G', 'B'))}
-    with OpenEXR.File(header, channels) as output:
-        output.write(path)
+def install_exr():
+    from installer import install
+    install('OpenEXR==3.3.5', 'OpenEXR', quiet=True)
 
 
 def save_exr(path: str, rgb: np.ndarray, gamut: str = 'Rec.2020') -> None:
     rgb = np.asarray(rgb, dtype=np.float32)
     if rgb.ndim != 3 or rgb.shape[2] != 3:
         raise ValueError(f'expected HxWx3 RGB image, got {rgb.shape}')
-    try:
-        _write_with_openexr(path, rgb, gamut)
+    install_exr()
+    import OpenEXR
+    primaries = _CHROMATICITIES[gamut.lower()]
+    header = {
+        'compression': OpenEXR.ZIP_COMPRESSION, # pylint: disable=c-extension-no-member
+        'type': OpenEXR.scanlineimage, # pylint: disable=c-extension-no-member
+        'chromaticities': tuple(value for point in primaries for value in point),
+    }
+    channels = {name: np.ascontiguousarray(rgb[:, :, index], dtype=np.float32) for index, name in enumerate(('R', 'G', 'B'))}
+    with OpenEXR.File(header, channels) as output: # pylint: disable=c-extension-no-member
+        output.write(path)
 
-    except ImportError:
-        from installer import install
-        install('OpenEXR==3.3.5', 'OpenEXR', quiet=True)
-        import importlib
-        importlib.invalidate_caches()
-        _write_with_openexr(path, rgb, gamut)
+
+class EXRImageFile(ImageFile.ImageFile):
+    format = "EXR"
+    format_description = "OpenEXR HDR image"
+
+    def _open(self) -> None:
+        install_exr()
+        import OpenEXR
+        with OpenEXR.File(self.fp, separate_channels=True) as exr: # pylint: disable=c-extension-no-member
+            part = exr.parts[0]
+            dw_min, dw_max = part.header["dataWindow"]
+            width = int(dw_max[0] - dw_min[0] + 1)
+            height = int(dw_max[1] - dw_min[1] + 1)
+            channels = part.channels
+            has_alpha = "A" in channels
+            names = ("R", "G", "B", "A") if has_alpha else ("R", "G", "B")
+            planes = [
+                np.asarray(channels[name].pixels, dtype=np.float32) if name in channels
+                else np.ones((height, width), dtype=np.float32)
+                for name in names
+            ]
+        rgba_f32 = np.stack(planes, axis=-1)
+        u8 = (np.clip(rgba_f32, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+
+        self._size = (width, height)
+        self._mode = "RGBA" if has_alpha else "RGB"
+        self.tile = []
+        self._decoded_bytes = u8.tobytes()
+
+    def load(self):
+        if self._im is None and hasattr(self, "_decoded_bytes"):
+            self.im = Image.frombytes(self._mode, self.size, self._decoded_bytes).im
+            del self._decoded_bytes
+        image = super().load()
+        if self._exclusive_fp and self.fp is not None:
+            self.fp.close()
+            self.fp = None
+        return image
+
+
+def save_pil(im, fp, filename: str) -> None: # pylint: disable=unused-argument
+    arr = np.asarray(im.convert("RGB"), dtype=np.float32) / 255.0
+    save_exr(fp, arr)
+
+
+def register_openexr() -> None:
+    Image.register_open(EXRImageFile.format, EXRImageFile, lambda p: p[:4] == b"\x76\x2f\x31\x01")
+    Image.register_save(EXRImageFile.format, save_pil)
+    Image.register_extension(EXRImageFile.format, ".exr")
