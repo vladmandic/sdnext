@@ -18,12 +18,16 @@ class UpscalerDCC(Upscaler):
         import numpy as np
         from modules.postprocess.dcc import DCC
         t0 = time.time()
+        scale = self.scale
+        target_size = (max(1, int(img.width * scale)), max(1, int(img.height * scale)))
+        levels = max(0, math.ceil(math.log2(scale)))
         normalized = np.array(img).astype(np.float32) / 255.0
-        scale = math.ceil(self.scale)
-        upscaled = DCC(normalized, scale)
-        upscaled = (upscaled - upscaled.min()) / (upscaled.max() - upscaled.min())
-        upscaled = (255.0 * upscaled).astype(np.uint8)
+        upscaled = DCC(normalized, levels)
+        upscaled = np.rint(255.0 * np.clip(upscaled, 0, 1)).astype(np.uint8)
         upscaled = Image.fromarray(upscaled)
+        if upscaled.size != target_size:
+            from modules.image import sharpfin
+            upscaled = sharpfin.resize(upscaled, target_size)
         t1 = time.time()
         log.debug(f"Upscale: name=DCC input={img.size} output={upscaled.size} time={t1 - t0:.2f}")
         return upscaled
