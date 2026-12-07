@@ -1,6 +1,6 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-05
+## Update for 2026-12-07
 
 - **Models**:
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
@@ -23,6 +23,8 @@
   - chat: accept advertised detailer model lists, thanks @Jackmeson1
   - chat: read the negative prompt for bare negative, thanks @Jackmeson1
   - chat: stop scripts at session transitions, thanks @Jackmeson1
+  - chat: stop scripts at bare ui settings imports, thanks @Jackmeson1
+  - framepack: fix layernorm imports
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - network: civitai metadata scan/refresh
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
