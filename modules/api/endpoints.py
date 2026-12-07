@@ -208,15 +208,14 @@ def get_extra_network_details(page: str | None = None, name: str | None = None, 
 
 def get_schedulers():
     """List all available schedulers with their class names and options."""
-    from modules.sd_samplers import list_samplers
-    all_schedulers = list_samplers()
+    from modules import sd_samplers_diffusers
     return [
         {
             'name': scheduler.name,
-            'cls': scheduler.constructor.__name__ if scheduler.constructor is not None else None,
+            'cls': scheduler.constructor.__name__,
             'options': scheduler.options,
         }
-        for scheduler in all_schedulers
+        for scheduler in sd_samplers_diffusers.samplers_data_diffusers if scheduler.constructor is not None
     ]
 
 def post_unload_checkpoint():
