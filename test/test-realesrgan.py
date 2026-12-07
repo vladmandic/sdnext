@@ -9,7 +9,9 @@ import sys
 from unittest.mock import patch
 import unittest
 
+import numpy as np
 import torch
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -78,6 +80,42 @@ class TestMiDaSCheckpointDownload(unittest.TestCase):
         with patch('modules.modelloader.load_file_from_url', return_value=None):
             with self.assertRaises(FileNotFoundError):
                 midas_api.load_model('dpt_hybrid', missing_path)
+
+
+class TestDCCInterpolation(unittest.TestCase):
+    def _upscale(self, image, scale, expected_size):
+        from modules.upscaler_algo import UpscalerDCC
+
+        scaler = UpscalerDCC()
+        try:
+            result = scaler.upscale(image, scale, scaler.scalers[0].name)
+        except (ValueError, IndexError) as exc:
+            self.fail(f'DCC failed for {image.mode} {image.size} at {scale}x ({exc})')
+        self.assertEqual(result.size, expected_size)
+        self.assertEqual(result.mode, image.mode)
+        return result
+
+    def test_rgb_double_size_preserves_samples(self):
+        pixels = np.random.default_rng(1).integers(32, 192, size=(24, 32, 3), dtype=np.uint8)
+        result = self._upscale(Image.fromarray(pixels), 2.0, (64, 48))
+        np.testing.assert_array_equal(np.asarray(result)[::2, ::2], pixels)
+
+    def test_rgb_fractional_scale_returns_exact_size(self):
+        from functools import partial
+        from modules.image import sharpfin
+
+        image = Image.new('RGB', (13, 11), (48, 96, 144))
+        # The native 2x result is within the shared upscaler's eight-pixel resize threshold.
+        self._upscale(image, 1.5, (19, 16))
+        self._upscale(Image.new('RGB', (1, 8)), 0.5, (1, 4))
+
+        resize = partial(sharpfin.resize, kernel='Sharpfin Lanczos3', device=torch.device('cpu'), dtype=torch.float32)
+        with patch.object(sharpfin, 'allow_sharpfin', return_value=True), patch.object(sharpfin, 'resize', resize):
+            self._upscale(Image.new('RGB', (2, 4)), 1.5, (3, 6))
+
+    def test_constant_grayscale_preserves_intensity(self):
+        result = self._upscale(Image.new('L', (8, 8), 97), 2.0, (16, 16))
+        self.assertEqual(result.getextrema(), (97, 97))
 
 
 if __name__ == '__main__':
