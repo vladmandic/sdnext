@@ -9,9 +9,10 @@
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
     *note*: enable in *settings -> model loading -> load convrot models ...* and set offload mode to *group*  
+- [SDNQ](https://github.com/Disty0/sdnq) updates
 - **Internal**:
-  - restructure job tracking, impacts logging/report/tracing/previews
-  - sdnq updates
+  - restructure job tracking  
+    impacts logging/report/tracing/previews  
 - **Fixes**:
   - api: report failed video encodes, thanks @Jackmeson1
   - api: return 500 when the selected model fails to load, thanks @Jackmeson1

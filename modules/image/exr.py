@@ -35,7 +35,7 @@ class EXRImageFile(ImageFile.ImageFile):
     format = "EXR"
     format_description = "OpenEXR HDR image"
 
-    def _open(self) -> None:
+    def _open(self) -> None: # pylint: disable=access-member-before-definition, attribute-defined-outside-init
         install_exr()
         import OpenEXR
         with OpenEXR.File(self.fp, separate_channels=True) as exr: # pylint: disable=c-extension-no-member
@@ -59,7 +59,7 @@ class EXRImageFile(ImageFile.ImageFile):
         self.tile = []
         self._decoded_bytes = u8.tobytes()
 
-    def load(self):
+    def load(self): # pylint: disable=access-member-before-definition, attribute-defined-outside-init
         if self._im is None and hasattr(self, "_decoded_bytes"):
             self.im = Image.frombytes(self._mode, self.size, self._decoded_bytes).im
             del self._decoded_bytes
