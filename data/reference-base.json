@@ -855,7 +855,7 @@
     "preview": "vladmandic--Anima-1.0-Base.jpg",
     "desc": "Anima 1.0 Base with extended 1024-resolution training and expanded dataset coverage for less common artists. A 2B parameter anime-focused text-to-image model based on modified Cosmos-Predict-2B with Qwen3-0.6B text encoder, created by CircleStone Labs and Comfy Org.",
     "date": "2026 May",
-    "size": 4.99
+    "size": 5.25
   },
   "HiDream-O1 Image": {
     "path": "HiDream-ai/HiDream-O1-Image",
@@ -913,10 +913,18 @@
   "Anima 1.0 Aesthetic": {
     "path": "CalamitousFelicitousness/Anima-1.0-Aesthetic-Diffusers",
     "preview": "CalamitousFelicitousness--Anima-1.0-Aesthetic-Diffusers.jpg",
-    "desc": "Anima 1.0 Aesthetic, fine-tuned for better consistency and a higher quality default art style. A 2B parameter anime-focused text-to-image model based on modified Cosmos-Predict-2B with Qwen3-0.6B text encoder, created by CircleStone Labs and Comfy Org.",
+    "desc": "Anima 1.0 Aesthetic, fine-tuned for better consistency and a higher quality default art style. A 2B parameter anime-focused text-to-image model based on modified Cosmos-Predict-2B with Qwen3-0.6B text encoder, created by CircleStone Labs",
     "extras": "sampler: Default, cfg_scale: 4.5, steps: 30",
     "date": "2026 July",
-    "size": 4.99
+    "size": 5.25
+  },
+  "Anima 1.1 Aesthetic": {
+    "path": "SD-Next/Anima-1.1-Aesthetic",
+    "preview": "CalamitousFelicitousness--Anima-1.0-Aesthetic-Diffusers.jpg",
+    "desc": "Anima 1.1 Aesthetic, fine-tuned for better consistency and a higher quality default art style. A 2B parameter anime-focused text-to-image model based on modified Cosmos-Predict-2B with Qwen3-0.6B text encoder, created by CircleStone Labs",
+    "extras": "sampler: Default, cfg_scale: 4.5, steps: 30",
+    "date": "2026 July",
+    "size": 5.25
   },
   "JoyAI Image Edit Plus": {
     "path": "jdopensource/JoyAI-Image-Edit-Plus-Diffusers",

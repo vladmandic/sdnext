@@ -5,6 +5,10 @@
 - **Models**:
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
     new version of *6B* text-to-image model for graphic design  
+  - [CircleStone Labs Anima](https://civitai.com/models/2458426/anima) new version 1.2
+    updated versions *1.0, 1.1, 1.2, 1.2b*  
+    in *Base, Aesthetic and Turbo* variants   
+    also available as pre-quantized *sdnq-uint4*  
 - **Features**
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
@@ -28,6 +32,7 @@
   - framepack: fix layernorm imports
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - image: add exr loader
+  - model: load model from local diffusers-folder without online repo
   - network: civitai metadata scan/refresh
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
