@@ -1,3 +1,4 @@
+import asyncio
 import os
 import tempfile
 from pathlib import Path
@@ -52,18 +53,16 @@ def check_file(filename, path, overwrite):
         raise HTTPException(status_code=400, detail="File exists")
     return fn
 
-def put_upload(request: Request,
-               filename: str = Header(''),
-               filetype: str = Header('application/octet-stream'),
-               overwrite: str = Header(''),
-               path: str = Header('')
-              ) -> ResUpload:
-    fn = check_file(filename, path, overwrite)
+async def put_upload(request: Request,
+                     filename: str = Header(''),
+                     filetype: str = Header('application/octet-stream'),
+                     overwrite: str = Header(''),
+                     path: str = Header('')
+                    ) -> ResUpload:
+    fn = await asyncio.to_thread(check_file, filename, path, overwrite)
     try:
-        from asyncio import run
-        content = run(request.body())
-        with open(fn, 'wb') as f:
-            f.write(content)
+        content = await request.body()
+        await asyncio.to_thread(Path(fn).write_bytes, content)
         res = ResUpload(input=filename, output=fn, mime=filetype, size=len(content), overwrite=len(overwrite) > 0)
         log.trace(f'API upload: {res.dict()}')
         return res
