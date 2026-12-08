@@ -10,6 +10,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 import os
 import re
 from collections import namedtuple
+from itertools import pairwise
 import lark
 import torch
 from compel import Compel
@@ -61,6 +62,8 @@ re_attention_v2 = re.compile(r"""
 \]               |      # End ']'
 [^\\()\[\]:]+    |      # Content matches any character except '\', '(', ')', '[', ']', ':'
 """, re.X)
+re_literal_bracket = re.compile(r'\\([()\[\]])')
+re_native_attention = re.compile(r'(?:[^\\()\[\]:]|\\[()\[\]])+|' + re_attention_v2.pattern, re.X)
 re_attention_v1 = re.compile(r"""
 \\\(|
 \\\)|
@@ -318,6 +321,11 @@ def parse_prompt_attention(text):
     res = []
     round_brackets = []
     square_brackets = []
+    native = opts.prompt_attention == 'native'
+    literal_spans, leading_brackets, trailing_brackets, breaks = set(), set(), set(), set()
+    separators = {}
+    pending_separator, group_boundary = '', False
+    empty_pair_spans = set()
     if opts.prompt_attention == 'fixed':
         res = [[text, 1.0]]
         debug(f'Prompt: parser="{opts.prompt_attention}" {res}')
@@ -335,7 +343,7 @@ def parse_prompt_attention(text):
         re_attention = re_attention_v1
         whitespace = ''
     else:
-        re_attention = re_attention_v2
+        re_attention = re_native_attention if native else re_attention_v2
         if opts.sd_textencder_linebreak:
             text = text.replace('\n', ' BREAK ')
         else:
@@ -356,12 +364,16 @@ def parse_prompt_attention(text):
             # log.trace(f'Prompt: text="{text[m.start():m.end()]}" section="{section}" weight="{weight}"')
             if len(section) == 0:
                 continue
-            if section.startswith('\\'):
+            if section.startswith('\\') and not (native and re_literal_bracket.match(section)):
                 if len(res) > 0 and text[m.start()-1] != ' ':
                     res[-1][0] += section[1:] # append literal character to the last section
                 else:
                     res.append([section[1:], 1.0])
-            elif section == '(':
+                if len(section) > 1:
+                    pending_separator, group_boundary = '', False
+                    trailing_brackets.discard(len(res) - 1)
+                continue
+            if section == '(':
                 round_brackets.append(len(res))
             elif section == '[':
                 square_brackets.append(len(res))
@@ -375,13 +387,37 @@ def parse_prompt_attention(text):
                 parts = re.split(re_break, section)
                 for i, part in enumerate(parts):
                     if i > 0:
+                        breaks.add(len(res))
                         res.append(["BREAK", -1])
-                    if opts.prompt_attention == 'native':
-                        part = re_clean.sub("", part)
-                        part = re_whitespace.sub(" ", part).strip()
-                        if len(part) == 0:
+                        pending_separator, group_boundary = '', False
+                    if native:
+                        head, slash, tail = part.partition('\\')
+                        clean_head = re_clean.sub('', head)
+                        if section not in (')', ']') and weight is None:
+                            pending_separator += head[:len(head) - len(clean_head)]
+                        literals = slash + tail
+                        part = re_whitespace.sub(' ', clean_head + (re_literal_bracket.sub(r'\1', literals) if slash else ''))
+                        if not part:
                             continue
+                        index = len(res)
+                        separators[index] = re_whitespace.sub(' ', pending_separator) or (' ' if group_boundary else '')
+                        if group_boundary and section.strip() in (r'\(\)', r'\[\]'):
+                            closing = re_attention.match(text, m.end())
+                            closer = ')' if closing and closing[1] is not None else text[m.end():m.end() + 1]
+                            # An open group at the end of the prompt is closed implicitly.
+                            if text[m.start() - 1] + closer in ('()', '[]', '(', '['):
+                                empty_pair_spans.add(index)
+                        pending_separator, group_boundary = ' ' if part.endswith(' ') else '', False
+                        if slash:
+                            literal_spans.add(index)
+                            if not clean_head:
+                                leading_brackets.add(index)
+                            if not re.search(r'\w', literals.rpartition('\\')[2]):
+                                trailing_brackets.add(index)
+                        part = part.rstrip()
                     res.append([part, 1.0])
+                continue
+            group_boundary = True
         except Exception as e:
             log.error(f'Prompt parser: section="{text[m.start():m.end()]}" position={m.start()}:{m.end()} text="{text}" error={e}')
     for pos in round_brackets:
@@ -390,17 +426,52 @@ def parse_prompt_attention(text):
         multiply_range(pos, square_bracket_multiplier)
     if len(res) == 0:
         res = [["", 1.0]]
-    # merge runs of identical weights
-    i = 0
-    while i + 1 < len(res):
-        if res[i][1] == res[i+1][1]:
-            sep = whitespace if res[i][0][-1].isalnum() else ''
-            res[i][0] += sep + res[i+1][0]
-            res.pop(i+1)
+    protected_breaks, empty_spans = set(), set()
+    if literal_spans:
+        visible = [-1, *(i for i, (part, _) in enumerate(res) if part), len(res)]
+        for left, right in pairwise(visible[1:-1]):
+            for span, marker in ((left, right), (right, left)):
+                if span in literal_spans and marker in breaks and res[marker][0] == 'BREAK':
+                    protected_breaks.add(marker)
+                    res[marker][1] = -1
+        for left, right in pairwise(visible):
+            if left in trailing_brackets or right in leading_brackets or left in protected_breaks or right in protected_breaks:
+                empty_spans.update(range(left + 1, right))
+    # Later escapes can append text to a pair's span. Keep that text and its weight.
+    for i in empty_pair_spans:
+        res[i][0] = res[i][0][2:]
+    removed_spans = {i for i in empty_pair_spans if not res[i][0]}
+    # Merge equal weights, preserving source separators only at literal bracket edges.
+    merged, previous_index, previous_span = [], -1, -1
+    for i, (part, weight) in enumerate(res):
+        if i in empty_spans:
+            continue
+        removed = i in removed_spans
+        sep = None
+        # Preserve the original equal-weight separator on either side of an erased pair.
+        if (removed or previous_span in removed_spans) and previous_span >= 0 and previous_span not in protected_breaks and i not in breaks and res[previous_span][1] == weight:
+            sep = separators.get(i, ' ')
+        previous_span = i
+        if removed:
+            sep = sep.rstrip() if sep else ''
+            if not sep:
+                continue
+        if not merged or previous_index in protected_breaks or i in protected_breaks or merged[-1][1] != weight:
+            merged.append([sep.lstrip() + part, weight] if sep else res[i])
         else:
-            i += 1
-    debug(f'Prompt: parser="{opts.prompt_attention}" {res}')
-    return res
+            previous = merged[-1]
+            if sep is None:
+                if (previous_index in trailing_brackets or i in leading_brackets) and i not in breaks:
+                    sep = separators.get(i, ' ')
+                else:
+                    tail = previous[0][-1:] if literal_spans else previous[0][-1]
+                    sep = whitespace if tail.isalnum() else ''
+            previous[0] += sep + part
+        previous_index = i
+    if not merged:
+        merged = [["", 1.0]]
+    debug(f'Prompt: parser="{opts.prompt_attention}" {merged}')
+    return merged
 
 if __name__ == "__main__":
     input_text = '[black] [[grey]] (white) ((gray)) ((orange:1.1) yellow) ((purple) and [dark] red:1.1) [mouse:0.2] [(cat:1.1):0.5]'
