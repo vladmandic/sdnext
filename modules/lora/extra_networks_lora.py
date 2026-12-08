@@ -15,6 +15,11 @@ COMPONENT_TAGS = {'high': 'transformer', 'low': 'transformer_2', **TOWER_TAGS}
 COMPONENT_ALIASES = {'te': 'text_encoder'} # module= names as lora_diffusers.load_per_module reads them
 
 
+def reset_compiled_weights():
+    from modules.intel.torch_tweak import reset_torch_tweak # its backends serve the weights they were built on
+    reset_torch_tweak()
+
+
 def get_stepwise(param, step, steps): # from https://github.com/cheald/sd-webui-loractl/blob/master/loractl/lib/utils.py
     def sorted_positions(raw_steps):
         steps = [[float(s.strip()) for s in re.split("[@~]", x)]
@@ -358,6 +363,7 @@ class ExtraNetworkLora(extra_networks.ExtraNetwork):
 
         if has_changed:
             sd_hijack_te.prompt_cache.cache.clear()
+            reset_compiled_weights()
 
         bound = load_method in ('diffusers', 'nunchaku') or any(len(n.modules) > 0 for n in l.loaded_networks) # not applied_layers: a pass over layers already carrying the set writes none
         if len(l.loaded_networks) > 0 and bound and step == 0:
@@ -375,6 +381,7 @@ class ExtraNetworkLora(extra_networks.ExtraNetwork):
             unload_diffusers()
         if force:
             networks.network_deactivate()
+            reset_compiled_weights()
             sd_model = getattr(shared.sd_model, 'pipe', shared.sd_model)
             if sd_model is not None and hasattr(sd_model, 'loaded_loras'):
                 sd_model.loaded_loras.clear() # the sets came off: the same tags without force reload must apply again
