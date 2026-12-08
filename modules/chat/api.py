@@ -303,11 +303,6 @@ def import_control_settings(
         name: value for name, value in validated.items()
         if value != defaults.get(name, api_control.ReqControl.model_fields[name].default)
     }
-    drafts = dict(session.get('drafts') or {})
-    image_draft = dict(drafts.get('image') or {})
-    previous_revision = db.get_settings_revision(session_id, session.get('active_settings_revision_id')) \
-        if session.get('active_settings_revision_id') is not None else None
-    previous_snapshot = (previous_revision or {}).get('snapshot')
     snapshot = {
         'schema_version': 1,
         'context': 'image',
@@ -316,9 +311,9 @@ def import_control_settings(
         'parameters': jsonable_encoder(parameters),
         'extras': jsonable_encoder(normalized_extras),
     }
-    image_draft = _apply_control_settings_snapshot(image_draft, snapshot, previous_snapshot)
-    drafts['image'] = image_draft
-    created = db.create_settings_revision(session_id, snapshot, drafts)
+    created = db.create_settings_revision(
+        session_id, snapshot, edit_drafts=lambda drafts, previous: _apply_control_settings_snapshot(drafts, snapshot, previous),
+    )
     return {
         'session': created['session'],
         'imported': sorted(parameters),
@@ -335,8 +330,7 @@ def save_chat_settings_revision(session_id: str):
     if session['context'] != 'image':
         raise commands.CommandError(f'Not yet implemented for {session["context"]} context')
 
-    drafts = dict(session.get('drafts') or {})
-    image_draft = dict(drafts.get('image') or {})
+    image_draft = dict((session.get('drafts') or {}).get('image') or {})
     values = {name: image_draft[name] for name in _CONTROL_IMPORT_FIELDS if name in image_draft}
     try:
         validated = api_control.ReqControl.model_validate(values).model_dump(mode='json', exclude_unset=True)
@@ -356,7 +350,7 @@ def save_chat_settings_revision(session_id: str):
         'parameters': jsonable_encoder(parameters),
         'extras': jsonable_encoder(extras),
     }
-    return db.create_settings_revision(session_id, snapshot, drafts)
+    return db.create_settings_revision(session_id, snapshot)
 
 
 def _validate_control_settings_revision(snapshot: Any) -> dict[str, Any]:
@@ -386,8 +380,8 @@ def _validate_control_settings_revision(snapshot: Any) -> dict[str, Any]:
     return {**snapshot, 'parameters': parameters, 'extras': normalized_extras}
 
 
-def _apply_control_settings_snapshot(draft: dict[str, Any], snapshot: dict[str, Any], previous: Any = None):
-    updated = dict(draft)
+def _apply_control_settings_snapshot(drafts: dict[str, Any], snapshot: dict[str, Any], previous: Any):
+    updated = dict(drafts.get('image') or {})
     previous_parameters = previous.get('parameters', {}) if isinstance(previous, dict) else {}
     if not isinstance(previous_parameters, dict):
         previous_parameters = {}
@@ -403,7 +397,7 @@ def _apply_control_settings_snapshot(draft: dict[str, Any], snapshot: dict[str, 
         updated['control_extras'] = new_extras
     elif old_extras:
         updated.pop('control_extras', None)
-    return updated
+    drafts['image'] = updated
 
 
 def restore_control_settings_revision(session_id: str, revision_id: int):
@@ -418,17 +412,9 @@ def restore_control_settings_revision(session_id: str, revision_id: int):
     if revision is None:
         raise commands.CommandError(f'No Control settings snapshot with ID {revision_id}')
     snapshot = _validate_control_settings_revision(revision['snapshot'])
-    active_revision_id = session.get('active_settings_revision_id')
-    previous_revision = db.get_settings_revision(session_id, active_revision_id) if active_revision_id is not None else None
-    drafts = dict(session.get('drafts') or {})
-    image_draft = dict(drafts.get('image') or {})
-    image_draft = _apply_control_settings_snapshot(
-        image_draft,
-        snapshot,
-        (previous_revision or {}).get('snapshot'),
+    activated = db.activate_settings_revision(
+        session_id, revision_id, edit_drafts=lambda drafts, previous: _apply_control_settings_snapshot(drafts, snapshot, previous),
     )
-    drafts['image'] = image_draft
-    activated = db.activate_settings_revision(session_id, revision_id, drafts)
     if activated is None:
         raise commands.CommandError(f'Could not activate Control settings snapshot {revision_id}')
     return activated

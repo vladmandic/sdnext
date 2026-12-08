@@ -1,13 +1,15 @@
 import os
+import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event, current_thread
 from types import SimpleNamespace
 from unittest.mock import PropertyMock, patch
 
 from modules import processing_diffusers, scripts_manager
 from modules.chat import commands, db
+from modules.chat import api as chat_api
 
 
 class TestChatCommands(unittest.TestCase):
@@ -359,6 +361,81 @@ class TestChatCommands(unittest.TestCase):
             {'image': {'seed': 42, 'steps': 9, 'cfg_scale': 2.5}, 'video': {'frames': 24}},
             'Both acknowledged draft edits must survive',
         )
+
+    def _run_snapshot_with_concurrent_set(self, session_id, operation, read_from):
+        get_session = db.get_session
+        session_read, edit_done = Event(), Event()
+
+        def run_snapshot():
+            victim = current_thread()
+
+            def read_session(*args, **kwargs):
+                session = get_session(*args, **kwargs)
+                caller = sys._getframe(1).f_code.co_name  # pylint: disable=protected-access
+                if current_thread() is victim and caller == read_from and not session_read.is_set():
+                    session_read.set()
+                    if not edit_done.wait(10):
+                        raise TimeoutError('Concurrent set did not finish')
+                return session
+
+            with patch.object(db, 'get_session', read_session):
+                return operation()
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            snapshot = executor.submit(run_snapshot)
+            try:
+                self.assertTrue(session_read.wait(10), 'Snapshot operation did not read the session')
+                result = commands.execute_command(session_id, 'set seed 999')
+                self.assertEqual(result['text'], 'seed set to 999')
+            finally:
+                edit_done.set()
+            return snapshot.result(timeout=10)
+
+    def test_snapshot_save_preserves_concurrent_draft_edit(self):
+        session_id = self._create_session()['id']
+        with patch.object(db, '_db_path', return_value=self.db_path):
+            db.update_session(session_id, drafts={'image': {'steps': 31}})
+            result = self._run_snapshot_with_concurrent_set(
+                session_id, lambda: commands.execute_command(session_id, 'snapshot save'), 'save_chat_settings_revision',
+            )
+            saved = db.get_session(session_id)
+            revision_id = result['data']['revision_id']
+            revision = db.get_settings_revision(session_id, revision_id)
+
+        self.assertEqual(saved['active_settings_revision_id'], revision_id)
+        self.assertEqual(revision['snapshot']['parameters'], {'steps': 31})
+        self.assertEqual(saved['drafts']['image'].get('seed'), 999, 'Snapshot save overwrote the acknowledged seed edit')
+
+    def test_snapshot_restore_preserves_concurrent_draft_edit(self):
+        session_id = self._create_session()['id']
+        with patch.object(db, '_db_path', return_value=self.db_path):
+            db.update_session(session_id, drafts={'image': {'steps': 31}})
+            revision_id = commands.execute_command(session_id, 'snapshot save')['data']['revision_id']
+            db.update_session(session_id, drafts={'image': {'steps': 12}})
+            self.assertEqual(commands.execute_command(session_id, 'snapshot save')['kind'], 'text')
+            result = self._run_snapshot_with_concurrent_set(
+                session_id, lambda: commands.execute_command(session_id, f'snapshot {revision_id}'), 'restore_control_settings_revision',
+            )
+            saved = db.get_session(session_id)
+
+        self.assertEqual(result['kind'], 'text', result['text'])
+        self.assertEqual(saved['active_settings_revision_id'], revision_id)
+        self.assertEqual(saved['drafts']['image']['steps'], 31)
+        self.assertEqual(saved['drafts']['image'].get('seed'), 999, 'Snapshot restore overwrote the acknowledged seed edit')
+
+    def test_control_settings_import_preserves_concurrent_draft_edit(self):
+        session_id = self._create_session()['id']
+        with patch.object(db, '_db_path', return_value=self.db_path):
+            db.update_session(session_id, drafts={'image': {'steps': 12}})
+            result = self._run_snapshot_with_concurrent_set(
+                session_id, lambda: chat_api.import_control_settings(session_id, {'steps': 31}, {'steps': 20}), 'import_control_settings',
+            )
+            saved = db.get_session(session_id)
+
+        self.assertEqual(result['imported'], ['steps'])
+        self.assertEqual(saved['active_settings_revision_id'], result['revision_id'])
+        self.assertEqual(saved['drafts']['image']['steps'], 31)
+        self.assertEqual(saved['drafts']['image'].get('seed'), 999, 'Control import overwrote the acknowledged seed edit')
 
     def test_list_choices_are_printed_one_per_line(self):
         session = self._create_session()
