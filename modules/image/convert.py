@@ -23,8 +23,8 @@ def to_tensor(image: Image.Image | np.ndarray):
     return tensor.to(torch.float32)
 
 
-def to_pil(tensor: torch.Tensor | np.ndarray, quiet=False):
-    """Float CHW/HWC or BCHW/BHWC tensor [0,1] -> PIL Image. Pure torch, no torchvision."""
+def to_pil(tensor: torch.Tensor | np.ndarray, quiet=False, *, infer_layout=True):
+    """Float CHW/HWC or BCHW/BHWC tensor [0,1] -> PIL Image. Disable layout inference for known CHW/BCHW input."""
     if isinstance(tensor, torch.Tensor):
         tensor = tensor.detach().cpu()
     elif isinstance(tensor, np.ndarray):
@@ -34,11 +34,11 @@ def to_pil(tensor: torch.Tensor | np.ndarray, quiet=False):
         raise TypeError(f"convert: target=image type={type(tensor)} fn={fn} unsupported")
     try:
         if tensor.dim() == 4:
-            if tensor.shape[-1] in (1, 3, 4) and tensor.shape[-1] < tensor.shape[-2]:  # BHWC
+            if infer_layout and tensor.shape[-1] in (1, 3, 4) and tensor.shape[-1] < tensor.shape[-2]:  # BHWC
                 tensor = tensor.permute(0, 3, 1, 2)
             tensor = tensor[0]
         elif tensor.dim() == 3:
-            if tensor.shape[-1] in (1, 3, 4) and tensor.shape[-1] < tensor.shape[-2] and tensor.shape[-1] < tensor.shape[-3]:  # HWC
+            if infer_layout and tensor.shape[-1] in (1, 3, 4) and tensor.shape[-1] < tensor.shape[-2] and tensor.shape[-1] < tensor.shape[-3]:  # HWC
                 tensor = tensor.permute(2, 0, 1)
         if tensor.dtype != torch.uint8:
             tensor = (tensor.clamp(0, 1) * 255).round().to(torch.uint8)

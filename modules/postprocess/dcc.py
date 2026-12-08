@@ -109,19 +109,13 @@ def _DCC(I, k, T):
     return A[3:-3,3:-3]
 
 
-'''
-img: Shape[H,W,C], Value Range[0-1]
-level: super resolution level
-Return: super resolution img who shape is the same with input
-'''
 def DCC(img, level):
+    """Double the height and width of a normalized grayscale or multichannel image at each level."""
     # hyper parameters
     k, T = 5, 1.15
-    sr_img = img
-    # get the high resolution image channel by channel
-    for channel in range(img.shape[-1]):
-        sr_img_simple = img[:,:,channel]
-        for _ in range(level):
-            sr_img_simple  = _DCC(sr_img_simple, k, T)
-        sr_img[:,:,channel] = sr_img_simple
-    return sr_img
+    for _ in range(level):
+        if img.ndim == 2:
+            img = _DCC(img, k, T)
+        else:
+            img = np.stack([_DCC(img[:, :, channel], k, T) for channel in range(img.shape[-1])], axis=-1)
+    return img

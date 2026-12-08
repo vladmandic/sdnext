@@ -166,7 +166,7 @@ def resize_pil(image: Image.Image, target_size: tuple[int, int], *, kernel=None,
     both_down = (h <= src_h and w <= src_w)
     both_up = (h >= src_h and w >= src_w)
     result = _scale_pil(scale, tensor, out_res, rk, dev, dt, do_linear, src_h, src_w, h, w, both_down, both_up)
-    return to_pil(result)
+    return to_pil(result, infer_layout=False)
 
 
 def resize_tensor(tensor: torch.Tensor, target_size: tuple[int, int], *, kernel=None, linearize=False):
