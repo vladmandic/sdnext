@@ -1,14 +1,15 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-07
+## Update for 2026-12-09
 
 - **Models**:
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
     new version of *6B* text-to-image model for graphic design  
-  - [CircleStone Labs Anima](https://civitai.com/models/2458426/anima) new version 1.2
+  - [CircleStone Labs Anima](https://civitai.com/models/2458426/anima) new version *1.2*
     updated versions *1.0, 1.1, 1.2, 1.2b*  
     in *Base, Aesthetic and Turbo* variants   
     also available as pre-quantized *sdnq-uint4*  
+  - [Google Nano Banana 3](https://cloud.google.com/blog/products/ai-machine-learning/announcing-nano-banana-3)
 - **Features**
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
@@ -18,24 +19,31 @@
   - restructure job tracking  
     impacts logging/report/tracing/previews  
 - **Fixes**:
+  - api: handle uploads asynchronously, thanks @Jackmeson1
+  - api: list schedulers, thanks @Jackmeson1
   - api: report failed video encodes, thanks @Jackmeson1
   - api: return 500 when the selected model fails to load, thanks @Jackmeson1
-  - chat: preserve concurrent session draft edits, thanks @Jackmeson1
-  - chat: return correct recent messages when restoring session, thanks @Jackmeson1
+  - chat: accept advertised detailer model lists, thanks @Jackmeson1
   - chat: cancel ongoing operations correctly
   - chat: honor the current image format, thanks @Jackmeson1
-  - chat: show the newest operation when history timestamps tie, thanks @Jackmeson1
-  - chat: accept advertised detailer model lists, thanks @Jackmeson1
+  - chat: preserve concurrent edits during snapshot operations, thanks @Jackmeson1
+  - chat: preserve concurrent session draft edits, thanks @Jackmeson1
   - chat: read the negative prompt for bare negative, thanks @Jackmeson1
-  - chat: stop scripts at session transitions, thanks @Jackmeson1
+  - chat: return correct recent messages when restoring session, thanks @Jackmeson1
+  - chat: show the newest operation when history timestamps tie, thanks @Jackmeson1
   - chat: stop scripts at bare ui settings imports, thanks @Jackmeson1
+  - chat: stop scripts at session transitions, thanks @Jackmeson1
+  - cloud: invalidate api keys on change
   - framepack: fix layernorm imports
-  - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - image: add exr loader
+  - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - model: load model from local diffusers-folder without online repo
   - network: civitai metadata scan/refresh
+  - prompt: preserve separators around escaped brackets, thanks @Jackmeson1
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
+  - styles: handle boolean values correctly, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
+  - upscale: dcc correct size, thanks @Jackmeson1
   - video: correct colour shifts in vp8 and three avi presets, thanks @Jackmeson1
   - video: preserve stream display rotation in converted previews, thanks @Jackmeson1
   - watermark: return a client error for unreadable video input, thanks @Jackmeson1

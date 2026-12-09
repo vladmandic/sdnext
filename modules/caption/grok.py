@@ -13,6 +13,7 @@ class XAIGrokPipeline():
     def __init__(self, model_name: str):
         self.url = 'https://api.x.ai/v1'
         self.model = model_name.split(' (')[0].replace('xai/', '')
+        self.api_key = None
         from installer import install
         install('openai')
         from openai import OpenAI # pylint: disable=no-name-in-module
@@ -30,6 +31,7 @@ class XAIGrokPipeline():
         if not has_api_key: # Gemini Developer API: api_key only
             log.error(f'Cloud: model="{self.model}" API key not provided')
             return None
+        self.api_key = api_key
         args = {
             'api_key': api_key,
             'base_url': self.url,
@@ -42,6 +44,8 @@ class XAIGrokPipeline():
         return args
 
     def __call__(self, question, image, model, instructions, prefill, thinking, kwargs):
+        if self.api_key != shared.opts.xai_api_key:
+            self.get_args()
         question = question.replace('<', '').replace('>', '').replace('_', ' ')
         if prefill:
             question += prefill
