@@ -28,5 +28,11 @@
     "desc": "Our best engine for high-velocity visual creation, offering state-of-the-art speed and efficiency. Gemini 2.5 Flash Image, also known as Nano Banana, is best for high-volume generation, conversational image editing, and low-latency creative workflows that require native multimodal understanding. (Knowledge cutoff June 2025)",
     "preview": "gemini-2.5-flash-image.jpg",
     "date": "2025 August"
+  },
+  "Nano Banana 3": {
+    "path": "gemini-nano-banana-3",
+    "desc": "Nano Banana 3 is a high-efficiency image generation and editing model with native alpha transparency, layer decomposition, and object segmentation. The model supports 1K, 2K, 4K, and 8K",
+    "preview": "gemini-nano-banana-3.jpg",
+    "date": "2026 December"
   }
 }
