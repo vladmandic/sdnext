@@ -81,7 +81,9 @@ def post_upload(file: UploadFile, overwrite: str = Form(''), path: str = Form(''
     except Exception as e:
         raise HTTPException(status_code=400, detail="Upload failed") from e
 
-def register_api():
-    from modules.shared import api
+def register_api(api=None):
+    if api is None: # fallback for callers relying on the shared global
+        from modules.shared import api as shared_api
+        api = shared_api
     api.add_api_route("/sdapi/v1/upload", post_upload, methods=["POST"], response_model=ResUpload, tags=["Upload"])
     api.add_api_route("/sdapi/v1/upload", put_upload, methods=["PUT"], response_model=ResUpload, tags=["Upload"])
