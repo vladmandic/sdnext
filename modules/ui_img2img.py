@@ -4,15 +4,28 @@ from modules import ui_common, ui_sections, ui_guidance
 from modules.logger import log
 
 
+def caption_source(value):
+    # editor-backed tabs return {'image': ..., 'mask': ...}, plain tabs return a PIL image
+    if isinstance(value, dict):
+        return value.get('image')
+    return value
+
+
 def process_caption(mode, ii_input_files, ii_input_dir, ii_output_dir, *ii_singles):
     import os
     from PIL import Image
     from modules.caption.caption import caption
     mode = int(mode)
-    if mode in {0, 1, 3, 4}:
-        return [caption(ii_singles[mode]), None]
-    if mode == 2:
-        return [caption(ii_singles[mode]["image"]), None]
+    # mode follows the DOM tab order: 0=image, 1=inpaint, 2=sketch, 3=composite, 4=upload, 5=batch
+    # ii_singles carries only the captionable inputs, in binding order: image, sketch, inpaint
+    single_map = {0: 0, 1: 2, 2: 1}
+    if mode in single_map:
+        index = single_map[mode]
+        source = caption_source(ii_singles[index]) if index < len(ii_singles) else None
+        if source is None:
+            log.error(f'Caption: no input image for mode={mode}')
+            return [gr.update(), None]
+        return [caption(source), None]
     if mode == 5:
         if len(ii_input_files) > 0:
             image_paths = [f.name for f in ii_input_files]
@@ -34,6 +47,8 @@ def process_caption(mode, ii_input_files, ii_input_dir, ii_output_dir, *ii_singl
             left, _ = os.path.splitext(filename)
             with open(os.path.join(ii_output_dir, f"{left}.txt"), 'a', encoding='utf-8') as f:
                 print(caption(img), file=f)
+    else:
+        log.error(f'Caption: unsupported mode={mode}')
     return [gr.update(), None]
 
 
@@ -121,7 +136,8 @@ def create_ui():
                         img2img_batch_output_dir = gr.Textbox(label="Batch output directory", **shared.hide_dirs, elem_id="img2img_batch_output_dir")
                         img2img_batch_inpaint_mask_dir = gr.Textbox(label="Batch mask directory", **shared.hide_dirs, elem_id="img2img_batch_inpaint_mask_dir")
 
-                    img2img_tabs = [tab_img2img, tab_sketch, tab_inpaint, tab_inpaint_color, tab_inpaint_upload, tab_batch]
+                    # order matches the DOM tab order, which is also the backend `mode` order
+                    img2img_tabs = [tab_img2img, tab_inpaint, tab_sketch, tab_inpaint_color, tab_inpaint_upload, tab_batch]
                     for i, tab in enumerate(img2img_tabs):
                         tab.select(fn=lambda tabnum=i: tabnum, inputs=[], outputs=[img2img_selected_tab])
 
@@ -161,7 +177,8 @@ def create_ui():
                             inpaint_full_res = gr.Radio(label="Inpaint area", choices=["full", "masked"], value="full", type="index", elem_id="img2img_inpaint_full_res")
 
                         def select_img2img_tab(tab):
-                            return gr.update(visible=tab in [2, 3, 4]), gr.update(visible=tab == 3)
+                            # mask controls: inpaint(1), composite(3), upload(4); alpha slider: composite(3)
+                            return gr.update(visible=tab in [1, 3, 4]), gr.update(visible=tab == 3)
 
                         for i, elem in enumerate(img2img_tabs):
                             elem.select(fn=lambda tab=i: select_img2img_tab(tab), inputs=[], outputs=[inpaint_controls, mask_alpha]) # pylint: disable=cell-var-from-loop
