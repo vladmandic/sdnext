@@ -23,6 +23,7 @@
   - api: list schedulers, thanks @Jackmeson1
   - api: report failed video encodes, thanks @Jackmeson1
   - api: return 500 when the selected model fails to load, thanks @Jackmeson1
+  - caption: correct order of caption sources
   - chat: accept advertised detailer model lists, thanks @Jackmeson1
   - chat: cancel ongoing operations correctly
   - chat: honor the current image format, thanks @Jackmeson1
@@ -37,6 +38,7 @@
   - framepack: fix layernorm imports
   - image: add exr loader
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
+  - img2img: batch processing called after twice
   - model: load model from local diffusers-folder without online repo
   - network: civitai metadata scan/refresh
   - prompt: preserve separators around escaped brackets, thanks @Jackmeson1
