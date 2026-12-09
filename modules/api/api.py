@@ -192,7 +192,7 @@ class Api:
 
         # upload api
         from modules.api import upload
-        upload.register_api()
+        upload.register_api(self)
 
         # rate limiter
         from modules.api.validate import init_limiter
