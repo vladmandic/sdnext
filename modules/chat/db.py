@@ -77,6 +77,14 @@ def _connection(db_path=None, timeout=5):
     return _Connection(db_path, timeout)
 
 
+@contextmanager
+def _write_transaction(db_path):
+    initialize(db_path)
+    with _connection(db_path) as connection:
+        connection.execute('BEGIN IMMEDIATE')
+        yield connection
+
+
 def _reset_schema(connection):
     connection.execute('PRAGMA foreign_keys = OFF')
     try:
@@ -349,9 +357,7 @@ def update_session(session_id, db_path=None, **fields):
 @contextmanager
 def edit_session_drafts(session_id, db_path=None):
     """Edit the current drafts while holding a SQLite write transaction."""
-    initialize(db_path)
-    with _connection(db_path) as connection:
-        connection.execute('BEGIN IMMEDIATE')
+    with _write_transaction(db_path) as connection:
         row = connection.execute('SELECT drafts FROM sessions WHERE id = ?', (session_id,)).fetchone()
         drafts = dict(json.loads(row['drafts']) or {}) if row is not None else {}
         yield drafts
@@ -361,34 +367,56 @@ def edit_session_drafts(session_id, db_path=None):
         )
 
 
-def create_settings_revision(session_id, snapshot, drafts, db_path=None):
-    initialize(db_path)
+def _set_active_settings_revision(connection, session_id, revision_id, now, drafts, edit_drafts):
+    """Apply a draft edit and activate the revision in the caller's transaction."""
+    if edit_drafts is not None:
+        row = connection.execute(
+            'SELECT sessions.drafts, settings_revisions.snapshot FROM sessions LEFT JOIN settings_revisions '
+            'ON settings_revisions.id = sessions.active_settings_revision_id AND settings_revisions.session_id = sessions.id '
+            'WHERE sessions.id = ? AND sessions.context = ?',
+            (session_id, 'image'),
+        ).fetchone()
+        current = _decode_row(row, {'drafts': {}, 'snapshot': None})
+        if current is None:
+            return None
+        drafts = dict(current['drafts'] or {})
+        edit_drafts(drafts, current['snapshot'])
+
+    fields = {'active_settings_revision_id': revision_id, 'updated_at': now}
+    if drafts is not None:
+        fields['drafts'] = _dump(drafts)
+    assignments = ', '.join(f'{key} = ?' for key in fields)
+    updated = connection.execute(
+        f'UPDATE sessions SET {assignments} WHERE id = ? AND context = ?',
+        (*fields.values(), session_id, 'image'),
+    )
+    if not updated.rowcount:
+        return None
+    return connection.execute('SELECT * FROM sessions WHERE id = ?', (session_id,)).fetchone()
+
+
+def create_settings_revision(session_id, snapshot, drafts=None, db_path=None, *, edit_drafts=None):
     if not isinstance(snapshot, dict):
         raise ValueError('Chat settings revision snapshot must be an object')
     if snapshot.get('context') != 'image':
         raise ValueError('Chat settings snapshots are supported only for image context')
-    if not isinstance(drafts, dict):
+    if drafts is not None and not isinstance(drafts, dict):
         raise ValueError('Chat drafts must be an object')
     serialized_snapshot = _dump(snapshot)
-    serialized_drafts = _dump(drafts)
     now = _timestamp()
-    with _connection(db_path) as connection:
+    with _write_transaction(db_path) as connection:
         cursor = connection.execute(
             'INSERT INTO settings_revisions(session_id, context, snapshot, created_at) VALUES (?, ?, ?, ?)',
             (session_id, 'image', serialized_snapshot, now),
         )
         revision_id = cursor.lastrowid
-        updated = connection.execute(
-            'UPDATE sessions SET drafts = ?, active_settings_revision_id = ?, updated_at = ? WHERE id = ? AND context = ?',
-            (serialized_drafts, revision_id, now, session_id, 'image'),
-        )
-        if not updated.rowcount:
+        session_row = _set_active_settings_revision(connection, session_id, revision_id, now, drafts, edit_drafts)
+        if session_row is None:
             raise ValueError('Chat session not found')
         revision_row = connection.execute(
             'SELECT * FROM settings_revisions WHERE id = ? AND session_id = ?',
             (revision_id, session_id),
         ).fetchone()
-        session_row = connection.execute('SELECT * FROM sessions WHERE id = ?', (session_id,)).fetchone()
     return {'revision': _settings_revision(revision_row), 'session': _session(session_row)}
 
 
@@ -417,26 +445,20 @@ def get_settings_revision(session_id, revision_id, db_path=None):
     return _settings_revision(row)
 
 
-def activate_settings_revision(session_id, revision_id, drafts, db_path=None):
-    initialize(db_path)
-    if not isinstance(drafts, dict):
+def activate_settings_revision(session_id, revision_id, drafts=None, db_path=None, *, edit_drafts=None):
+    if edit_drafts is None and not isinstance(drafts, dict):
         raise ValueError('Chat drafts must be an object')
-    serialized_drafts = _dump(drafts)
     now = _timestamp()
-    with _connection(db_path) as connection:
+    with _write_transaction(db_path) as connection:
         revision_row = connection.execute(
             'SELECT * FROM settings_revisions WHERE session_id = ? AND id = ? AND context = ?',
             (session_id, revision_id, 'image'),
         ).fetchone()
         if revision_row is None:
             return None
-        updated = connection.execute(
-            'UPDATE sessions SET drafts = ?, active_settings_revision_id = ?, updated_at = ? WHERE id = ? AND context = ?',
-            (serialized_drafts, revision_id, now, session_id, 'image'),
-        )
-        if not updated.rowcount:
+        session_row = _set_active_settings_revision(connection, session_id, revision_id, now, drafts, edit_drafts)
+        if session_row is None:
             return None
-        session_row = connection.execute('SELECT * FROM sessions WHERE id = ?', (session_id,)).fetchone()
     return {'revision': _settings_revision(revision_row), 'session': _session(session_row)}
 
 
