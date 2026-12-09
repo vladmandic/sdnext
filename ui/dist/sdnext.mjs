@@ -11096,12 +11096,11 @@ function checkPaused(state) {
   if (c_el) c_el.innerText = lastState.paused ? "Resume" : "Pause";
   if (v_el) v_el.innerText = lastState.paused ? "Resume" : "Pause";
 }
-var toCamelCase = (str) => str.replace(/(\s+)(\S+)/g, (match, space, word) => word === word.toUpperCase() ? match : `${space}${word[0].toUpperCase()}${word.slice(1)}`);
+var toCamelCase = (str) => str.replace(/(\s+)(\S+)/g, (match, space, word) => word === word.toUpperCase() ? match : `${space}${word[0].toUpperCase()}${word.slice(1)}`).replace(/\b(vae|te)\b/gi, (word) => word.toUpperCase());
 function setProgress(res) {
   const elements = ["txt2img_generate", "img2img_generate", "extras_generate", "control_generate", "video_generate", "framepack_generate", "ltx_generate", "minimax_generate", "chat_generate"];
   const progress = res?.progress || 0;
   let job = res?.textinfo || res?.job || "";
-  job = job.trim().replace("vae", "VAE").replace("te", "TE");
   job = toCamelCase(job);
   let perc = "";
   let eta = "";
@@ -11937,6 +11936,9 @@ function currentImageResolutionimg2img(_a, _b, scaleBy) {
   const img = gradioApp().querySelector('#mode_img2img > div[style="display: block;"] img');
   return img ? [img.naturalWidth, img.naturalHeight, scaleBy] : [0, 0, scaleBy];
 }
+function currentImageResolutiontxt2img(_a, _b, scaleBy) {
+  return [0, 0, scaleBy];
+}
 function currentImageResolutioncontrol(_a, _b, scaleBy) {
   if (window.kanvas) {
     const active2 = window.kanvas.stages?.getActiveStage();
@@ -12040,6 +12042,7 @@ window.consumeDesiredVAEName = consumeDesiredVAEName;
 window.consumeDesiredUNetName = consumeDesiredUNetName;
 window.getDesiredCheckpointName = getDesiredCheckpointName;
 window.currentImageResolutionimg2img = currentImageResolutionimg2img;
+window.currentImageResolutiontxt2img = currentImageResolutiontxt2img;
 window.currentImageResolutioncontrol = currentImageResolutioncontrol;
 window.updateImg2imgResizeToTextAfterChangingImage = updateImg2imgResizeToTextAfterChangingImage;
 window.create_submit_args = create_submit_args;

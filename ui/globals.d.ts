@@ -95,6 +95,7 @@ declare global {
     submit_video_schedule_wrapper?: (...args: unknown[]) => void; // ui/ui.ts
     submit_video_wrapper?: (...args: unknown[]) => void; // ui/ui.ts
     currentImageResolutionimg2img?: (...args: unknown[]) => unknown[]; // ui/ui.ts
+    currentImageResolutiontxt2img?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     currentImageResolutioncontrol?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     switch_to_txt2img?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     switch_to_img2img_tab?: (...args: unknown[]) => void; // ui/ui.ts
