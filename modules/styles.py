@@ -281,9 +281,24 @@ def apply_styles_to_extra(p, style: Style):
             k = name_map[k]
         if k in name_exclude: # exclude some fields
             continue
+        is_bool_text = v in ('true', 'false')
         if hasattr(p, k):
             orig = getattr(p, k)
-            if (type(orig) != type(v)) and (orig is not None):
+            is_bool = isinstance(orig, bool)
+            if is_bool_text and not is_bool:
+                # Processing subclasses inherit parameter annotations from their base constructors.
+                for cls in type(p).__mro__:
+                    annotations = getattr(cls, '__annotations__', {})
+                    init_annotations = getattr(vars(cls).get('__init__'), '__annotations__', {})
+                    if k in annotations or k in init_annotations:
+                        annotation = annotations.get(k, init_annotations.get(k))
+                        if isinstance(annotation, str):
+                            annotation = annotation.replace(' ', '').strip("'\"")
+                        is_bool = annotation in (bool, bool | None, 'bool', 'bool|None', 'None|bool', 'Optional[bool]', 'typing.Optional[bool]')
+                        break
+            if is_bool_text and is_bool:
+                v = v == 'true'
+            elif (type(orig) != type(v)) and (orig is not None):
                 if not (type(orig) == int and type(v) == float): # dont convert float to int
                     v = type(orig)(v)
             setattr(p, k, v)
@@ -291,6 +306,8 @@ def apply_styles_to_extra(p, style: Style):
                 log.trace(f'Apply style param: {k}={v}')
             params.append(f'{k}={v}')
         elif shared.opts.data_labels.get(k, None) is not None:
+            if is_bool_text and isinstance(shared.opts.get_default(k), bool):
+                v = v == 'true'
             if debug_enabled:
                 log.trace(f'Apply style setting: {k}={v}')
             shared.opts.data[k] = v
