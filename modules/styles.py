@@ -45,6 +45,15 @@ def merge_prompts(style_prompt: str, prompt: str) -> str:
     return res
 
 
+def _append_style_to_template(template: str, style_prompt: str) -> str:
+    style_prompt = style_prompt.strip()
+    if not style_prompt:
+        return template
+    template = template.rstrip()
+    separator = " " if template.endswith(",") else ", "
+    return separator.join(filter(None, (template, style_prompt)))
+
+
 def apply_styles_to_prompt(prompt, styles):
     for style in styles:
         prompt = merge_prompts(style, prompt)
@@ -462,7 +471,7 @@ class StyleDatabase:
             prompt = apply_wildcards_to_prompt(prompt, [self.find_style(x).wildcards for x in styles], seeds[i], p=p)
             parsed_positive.append(prompt)
             style_prompts = ' '.join([self.find_style(x).prompt for x in styles])
-            p.all_templates[i] += (' ' + style_prompts).strip()
+            p.all_templates[i] = _append_style_to_template(p.all_templates[i], style_prompts)
         for i in range(len(negatives)):
             if seeds[i]> 0:
                 random.seed(seeds[i])
@@ -472,7 +481,7 @@ class StyleDatabase:
             prompt = apply_wildcards_to_prompt(prompt, [self.find_style(x).wildcards for x in styles], seeds[i], p=p)
             parsed_negative.append(prompt)
             style_negative = ' '.join([self.find_style(x).negative_prompt for x in styles])
-            p.all_negative_templates[i] += (' ' + style_negative).strip()
+            p.all_negative_templates[i] = _append_style_to_template(p.all_negative_templates[i], style_negative)
 
         random.setstate(random_state)
         shared.state.end(jobid)

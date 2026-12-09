@@ -70,3 +70,59 @@ class TestStyleExtra(unittest.TestCase):
             styles.apply_styles_to_extra(p, styles.Style('test', extra='Model: first, Steps: 30, MODEL: second'))
             self.assertEqual(shared.opts.data['sd_model_checkpoint'], 'second')
             reload_model.assert_called_once_with()
+
+
+class TestStyleTemplates(unittest.TestCase):
+    @staticmethod
+    def apply_style(prompt, negative_prompt, style):
+        db = styles.StyleDatabase.__new__(styles.StyleDatabase)
+        db.no_style = styles.Style('None')
+        db.styles = {
+            'plain': styles.Style('plain', prompt='masterpiece', negative_prompt='blurry'),
+            'cinematic': styles.Style('cinematic', prompt='cinematic, {prompt}, 4k', negative_prompt='noise, {prompt}'),
+            'empty': styles.Style('empty'),
+            'negative-only': styles.Style('negative-only', negative_prompt='blurry'),
+        }
+        p = StableDiffusionProcessingTxt2Img(prompt=prompt, negative_prompt=negative_prompt, styles=[style], seed=1234)
+        generated = db.apply_styles_to_prompts([prompt], [negative_prompt], p.styles, [p.seed], p=p)
+        return p, generated
+
+    def assert_templates(self, p, positive, negative):
+        with self.subTest(field='Template'):
+            self.assertEqual(p.all_templates, [positive])
+        with self.subTest(field='Negative template'):
+            self.assertEqual(p.all_negative_templates, [negative])
+
+    def test_plain_style_separates_templates(self):
+        p, _ = self.apply_style('a cat', 'ugly', 'plain')
+        self.assert_templates(p, 'a cat, masterpiece', 'ugly, blurry')
+
+    def test_template_reuses_trailing_comma(self):
+        p, _ = self.apply_style('a cat,', 'ugly,\t', 'plain')
+        self.assert_templates(p, 'a cat, masterpiece', 'ugly, blurry')
+
+    def test_template_keeps_literal_placeholder(self):
+        p, _ = self.apply_style('a cat', 'ugly', 'cinematic')
+        self.assert_templates(p, 'a cat, cinematic, {prompt}, 4k', 'ugly, noise, {prompt}')
+
+    def test_empty_original_has_no_separator(self):
+        p, _ = self.apply_style('', '', 'plain')
+        self.assert_templates(p, 'masterpiece', 'blurry')
+
+    def test_empty_style_keeps_original_templates(self):
+        p, _ = self.apply_style(' a cat ', 'ugly, ', 'empty')
+        self.assert_templates(p, ' a cat ', 'ugly, ')
+
+    def test_negative_only_style_preserves_whitespace(self):
+        p, _ = self.apply_style(' a cat ', ' ugly ', 'negative-only')
+        self.assert_templates(p, ' a cat ', ' ugly, blurry')
+
+    def test_generated_prompts_are_unchanged(self):
+        cases = [
+            ('plain', 'a cat, masterpiece', 'ugly, blurry'),
+            ('cinematic', 'cinematic, a cat, 4k', 'noise, ugly'),
+        ]
+        for style, positive, negative in cases:
+            with self.subTest(style=style):
+                _, generated = self.apply_style('a cat', 'ugly', style)
+                self.assertEqual(generated, ([positive], [negative]))
