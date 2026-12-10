@@ -121,6 +121,7 @@ def setup_middleware(app: FastAPI, cmd_opts):
             return res
         except CancelledError:
             log.warning('WebSocket closed')
+            raise
         except BaseException as e:
             return handle_exception(req, e)
 

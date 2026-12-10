@@ -101,10 +101,10 @@ def install_traceback(suppress: list | None = None):
         extra_lines=int(os.environ.get("SD_TRACELINES", 1)),
         max_frames=int(os.environ.get("SD_TRACEFRAMES", 16)),
         width=width,
-        word_wrap=str_to_bool(os.environ.get("SD_TRACEWRAP", False)),
-        indent_guides=str_to_bool(os.environ.get("SD_TRACEINDENT", False)),
-        show_locals=str_to_bool(os.environ.get("SD_TRACELOCALS", False)),
-        locals_hide_dunder=str_to_bool(os.environ.get("SD_TRACEDUNDER", True)),
+        word_wrap=str_to_bool(os.environ.get("SD_TRACEWRAP", "False")),
+        indent_guides=str_to_bool(os.environ.get("SD_TRACEINDENT", "False")),
+        show_locals=str_to_bool(os.environ.get("SD_TRACELOCALS", "False")),
+        locals_hide_dunder=str_to_bool(os.environ.get("SD_TRACEDUNDER", "True")),
         locals_hide_sunder=str_to_bool(os.environ.get("SD_TRACESUNDER", None)),
         suppress=suppress,
     )
@@ -119,7 +119,7 @@ def setup_logging(debug=None, trace=None, filename=None):
 
     def patch_traceback_panel():
         # Rich traceback always wraps output in Panel; replace only traceback-local Panel with passthrough.
-        if str_to_bool(os.environ.get("SD_TRACEBOX", False)):
+        if str_to_bool(os.environ.get("SD_TRACEBOX", "False")):
             return
         try:
             import rich.traceback as rich_traceback
