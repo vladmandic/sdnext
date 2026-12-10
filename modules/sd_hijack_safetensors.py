@@ -13,7 +13,7 @@ def hijacked_load_file(checkpoint_file, device="cpu"):
     if not checkpoint_file.endswith('.safetensors'):
         return orig_load_file(checkpoint_file, device=device)
 
-    install('runai_model_streamer>=0.15.1')
+    install('runai_model_streamer==0.18.1')
     state_dict = {}
     from runai_model_streamer import SafetensorsStreamer
     try:
@@ -31,7 +31,7 @@ def hijacked_load_state_dict(checkpoint_file, is_quantized: bool = False, map_lo
     if not checkpoint_file.endswith(".safetensors"):
         return orig_load_state_dict(checkpoint_file=checkpoint_file, is_quantized=is_quantized, map_location=map_location, weights_only=weights_only)
 
-    install('runai_model_streamer>=0.15.1')
+    install('runai_model_streamer==0.18.1')
     state_dict = {}
     from runai_model_streamer import SafetensorsStreamer
     try:

@@ -14,8 +14,8 @@ load_lock = threading.Lock()
 def dependencies():
     from installer import install
     install('ultralytics==8.4.67', ignore=True, quiet=True)
-    install('omegaconf')
-    install('antlr4-python3-runtime')
+    install('omegaconf', ignore=True, quiet=True)
+    install('antlr4-python3-runtime==4.13.2', ignore=True, quiet=True)
 
 
 def load(self, model_name: str | None = None):

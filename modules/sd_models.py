@@ -865,7 +865,7 @@ def load_sdnq_model(checkpoint_info: CheckpointInfo, pipeline, diffusers_load_co
     if shared.opts.runai_streamer_diffusers and (sys.platform == 'linux'):
         load_method = 'streamer'
         from installer import install
-        install('runai_model_streamer>=0.15.1')
+        install('runai_model_streamer==0.18.1')
     elif shared.opts.sd_parallel_load:
         load_method = 'threaded'
     else:
