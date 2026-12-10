@@ -4,6 +4,8 @@ import json
 import queue
 import datetime as dt
 import threading
+import unicodedata
+from pathlib import Path
 import numpy as np
 import piexif.helper
 from PIL import Image, PngImagePlugin, ImageCms
@@ -252,9 +254,11 @@ def atomically_save_image():
             # additional metadata saved in files
             if shared.opts.save_txt and len(exifinfo) > 0:
                 try:
-                    with open(filename_txt, "w", encoding="utf8") as file:
+                    with open(filename_txt, "x", encoding="utf8") as file:
                         file.write(f"{exifinfo}\n")
                     log.info(f'Save: text="{filename_txt}" len={len(exifinfo)}')
+                except FileExistsError:
+                    log.warning(f'Save: text="{filename_txt}" already exists, skipping write')
                 except Exception as e:
                     log.warning(f'Save failed: description={filename_txt} {e}')
 
@@ -324,27 +328,22 @@ def save_image(image,
     namegen = FilenameGenerator(p, seed, prompt, image, grid=grid)
     suffix = suffix if suffix is not None else ''
     basename = '' if basename is None else basename
+    dirname = ''
     if save_to_dirs is not None and isinstance(save_to_dirs, str) and len(save_to_dirs) > 0:
         dirname = save_to_dirs
-        path = os.path.join(path, dirname)
     elif shared.opts.save_to_dirs:
         dirname = namegen.apply(shared.opts.directories_filename_pattern or "[prompt_words]")
-        path = os.path.join(path, dirname)
     if forced_filename is None:
-        if shared.opts.samples_filename_pattern and len(shared.opts.samples_filename_pattern) > 0:
-            file_decoration = shared.opts.samples_filename_pattern
-        else:
-            file_decoration = "[seq]-[prompt_words]"
-        file_decoration = namegen.apply(file_decoration)
-        file_decoration += suffix
-        if file_decoration.startswith(basename):
-            basename = ''
-        filename = os.path.join(path, f"{file_decoration}.{extension}") if basename == '' else os.path.join(path, f"{basename}-{file_decoration}.{extension}")
-    else:
-        forced_filename += suffix
-        if forced_filename.startswith(basename):
-            basename = ''
-        filename = os.path.join(path, f"{forced_filename}.{extension}") if basename == '' else os.path.join(path, f"{basename}-{forced_filename}.{extension}")
+        pattern = shared.opts.samples_filename_pattern or "[seq]-[prompt_words]"
+        forced_filename = namegen.apply(pattern)
+    decoration = forced_filename + suffix
+    if basename and not decoration.startswith(basename):
+        decoration = f"{basename}-{decoration}"
+    subdir, stem = os.path.split(unicodedata.normalize('NFKC', decoration))
+    folders = (Path(unicodedata.normalize('NFKC', dirname)), Path(subdir))
+    directories = tuple(part for folder in folders for part in folder.parts[bool(folder.anchor):])
+    extension = unicodedata.normalize('NFKC', f'.{extension}').strip()
+    filename = namegen.image_path(base, directories, stem, extension)
     pnginfo = existing_info or {}
     if info is None:
         info = image.info.get(pnginfo_section_name, '')
@@ -352,20 +351,18 @@ def save_image(image,
         pnginfo[pnginfo_section_name] = info
 
     params = script_callbacks.ImageSaveParams(image, p, filename, pnginfo, raw=raw)
-    params.filename = namegen.sanitize(filename, base=base)
     dirname = os.path.dirname(params.filename)
     if dirname is not None and len(dirname) > 0:
         os.makedirs(dirname, exist_ok=True)
-    params.filename = namegen.sequence(params.filename)
-    params.filename = namegen.sanitize(params.filename, base=base)
     # callbacks
     script_callbacks.before_image_saved_callback(params)
     exifinfo = params.pnginfo.get('UserComment', '')
     exifinfo = exifinfo + ', ' if len(exifinfo) > 0 else ''
     exifinfo += params.pnginfo.get(pnginfo_section_name, '')
-    filename, extension = os.path.splitext(params.filename)
-    filename_txt = f"{filename}.txt" if shared.opts.save_txt and len(exifinfo) > 0 else None
-    save_queue.put((params, filename, extension, exifinfo, filename_txt, grid)) # actual save is executed in a thread that polls data from queue
+    _, file_ext = os.path.splitext(os.path.basename(params.filename))
+    extension = extension if os.fspath(params.filename) == filename and filename.endswith(extension) else file_ext
+    filename_txt = f"{os.fspath(params.filename).removesuffix(file_ext)}.txt" if shared.opts.save_txt and len(exifinfo) > 0 else None
+    save_queue.put((params, os.fspath(params.filename).removesuffix(extension), extension, exifinfo, filename_txt, grid)) # actual save is executed in a thread that polls data from queue
     save_queue.join()
     if not hasattr(params.image, 'already_saved_as'):
         debug(f'Image marked: "{params.filename}"')
