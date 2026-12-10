@@ -24,7 +24,7 @@ httptools
 
 # versioned
 fastapi==0.124.4
-uvicorn==0.52.4
+uvicorn==0.56.0
 rich==15.0.0
 safetensors==0.8.0
 peft==0.22.0
@@ -35,15 +35,15 @@ accelerate==1.16.0
 einops==0.8.2
 huggingface_hub==2.6.0
 hf_xet==1.8.2
-pandas==2.3.1
-protobuf==7.36.2
+pandas==2.3.3
+protobuf==7.37.0
 pytorch_lightning==2.6.6
 urllib3==1.26.19
 Pillow==13.0.0
-timm==1.0.29
+timm==1.0.32
 pyparsing==3.3.3
 typing-extensions==4.16.0
-sentencepiece==0.2.2
+sentencepiece==0.2.3
 
 # lint
 ty

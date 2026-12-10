@@ -1,6 +1,6 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-09
+## Update for 2026-12-10
 
 - **Models**:
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
@@ -16,6 +16,10 @@
     *note*: enable in *settings -> model loading -> load convrot models ...* and set offload mode to *group*  
 - [SDNQ](https://github.com/Disty0/sdnq) updates
 - **Internal**:
+  - improve `python==3.14` experimental support  
+    *note*: some packages do not exist as pre-built wheels, so building from source may be required  
+  - add `python==3.15` experimental support  
+    *note*: `onnxruntime` does not exist for `python==3.15`  
   - restructure job tracking  
     impacts logging/report/tracing/previews  
 - **Fixes**:
