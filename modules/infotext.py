@@ -35,7 +35,6 @@ def parse(infotext):
         return {}
     debug(f'Raw: {infotext}')
 
-    remaining = infotext.replace('\nSteps:', ' Steps:')
     params = ['steps: ', 'seed: ', 'width: ', 'height: ', 'sampler: ', 'size: ', 'cfg scale: ', 'pipeline: '] # first param is one of those
     prompts = ['negative prompt: ', 'template: ', 'negative template: '] # first prompt field is implied
     search = params + prompts
@@ -50,15 +49,28 @@ def parse(infotext):
         idxs = [text.lower().find(param) for param in search if param in text.lower()]
         idx = min(idxs) if len(idxs) > 0 else 0
         res = text[:idx]
-        text = text.replace(res, '')
+        text = text[idx:]
         res = res.strip("\n").strip()
         debug(f'Params extract: keyword="{keyword}" idx={idx} res="{res}"')
         return res, text
 
-    prompt, remaining = extract('', remaining) # prompt is always first
-    negative, remaining = extract('negative prompt', remaining)
-    template, remaining = extract('template', remaining)
-    negative_template, remaining = extract('negative template', remaining)
+    body, newline, remaining = infotext.rstrip().rpartition('\n')
+    prompt, negative_marker, negative = f'\n{body}'.partition('\nNegative prompt: ')
+    fields = negative if negative_marker else prompt
+    fields, _, negative_template = fields.partition('\nNegative template: ')
+    fields, _, template = fields.partition('\nTemplate: ')
+    prompt, negative = (prompt, fields) if negative_marker else (fields, '')
+    # Without the writer's negative header, keep legacy inline fields and continued parameter lists.
+    legacy_prompt = f'{prompt.rstrip().lower()} '
+    legacy = not negative_marker and (body.rstrip().endswith(',') or any(label in legacy_prompt for label in prompts))
+    if newline and remaining.startswith('Steps:') and not legacy:
+        prompt, negative, template, negative_template = (value.strip() for value in (prompt, negative, template, negative_template))
+    else:
+        remaining = infotext.replace('\nSteps:', ' Steps:')
+        prompt, remaining = extract('', remaining) # prompt is always first
+        negative, remaining = extract('negative prompt', remaining)
+        template, remaining = extract('template', remaining)
+        negative_template, remaining = extract('negative template', remaining)
 
     params = dict(re_param.findall(remaining))
     if len(list(params)) == 0:
