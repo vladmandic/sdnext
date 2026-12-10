@@ -175,6 +175,8 @@ def guess_by_name(fn, current_guess):
         new_guess = 'ZImage'
     elif 'krea-2' in fn.lower() or 'krea2' in fn.lower():
         new_guess = 'Krea2'
+    elif 'ideogram-4.6' in fn.lower() or 'ideogram46' in fn.lower():
+        new_guess = 'Ideogram46'
     elif 'ideogram' in fn.lower():
         new_guess = 'Ideogram4'
     elif 'longcat-image' in fn.lower():
