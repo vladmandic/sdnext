@@ -33,6 +33,7 @@ vae_map = {
            'ernieimage',
            'lens',
            'ideogram4',
+           'ideogram46',
            'lladaimage',
            'mossimage',
            'sefi',

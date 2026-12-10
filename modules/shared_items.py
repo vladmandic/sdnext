@@ -46,6 +46,7 @@ pipelines = {
     'HiDream': getattr(diffusers, 'HiDreamImagePipeline', None),
     'HunyuanDiT': getattr(diffusers, 'HunyuanDiTPipeline', None),
     'HunyuanImage': getattr(diffusers, 'HunyuanImagePipeline', None),
+    'Ideogram46': getattr(diffusers, 'Ideogram46Pipeline', None),
     'JoyEdit': getattr(diffusers, 'JoyImageEditPipeline', None),
     'Kandinsky21': getattr(diffusers, 'KandinskyCombinedPipeline', None),
     'Kandinsky22': getattr(diffusers, 'KandinskyV22CombinedPipeline', None),

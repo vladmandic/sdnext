@@ -1095,5 +1095,13 @@
     "extras": "sampler: FlowMatch Euler, cfg_scale: 3.0, steps: 4",
     "size": 36.31,
     "date": "2026 November"
+  },
+  "Ideogram 4.6 dev": {
+    "path": "ideogram-ai/Ideogram-4.6-dev",
+    "preview": "ideogram-ai--Ideogram-4.6-dev.jpg",
+    "desc": "Ideogram 4.6 dev is a flow-matching text-to-image and image-editing model with a single-stream DiT, Qwen3-VL-8B-Instruct text encoder, and Flux 2 VAE. It supports reference-image conditioning.",
+    "variant": "bf16",
+    "size": 37.97,
+    "date": "2026 December"
   }
 }

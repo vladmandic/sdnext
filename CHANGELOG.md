@@ -3,6 +3,9 @@
 ## Update for 2026-12-10
 
 - **Models**:
+  - [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)  
+    text-to-image and image editing with reference-image conditioning  
+    Ideogram 4.6 is a 9.3B flow-matching model for  using single-stream DiT and Qwen3-VL-8B-Instruct text-encoder  
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
     new version of *6B* text-to-image model for graphic design  
   - [CircleStone Labs Anima](https://civitai.com/models/2458426/anima) new version *1.2*

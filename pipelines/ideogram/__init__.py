@@ -44,3 +44,5 @@ IDEOGRAM4_SPEC = TransformerSpec(
     converter=convert_ideogram4_transformer_checkpoint,
     converter_handles_quant=True,
 )
+
+IDEOGRAM46_SPEC = TransformerSpec(cls=diffusers.Ideogram46Transformer2DModel)

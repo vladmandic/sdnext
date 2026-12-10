@@ -638,6 +638,10 @@ def load_diffuser_force(detected_model_type: str, checkpoint_info: CheckpointInf
             from pipelines.model_krea2 import load_krea2
             sd_model = load_krea2(checkpoint_info, diffusers_load_config)
             allow_post_quant = False
+        elif model_type in ['Ideogram46']:
+            from pipelines.model_ideogram46 import load_ideogram46
+            sd_model = load_ideogram46(checkpoint_info, diffusers_load_config)
+            allow_post_quant = False
         elif model_type in ['Ideogram4']:
             from pipelines.model_ideogram4 import load_ideogram4
             sd_model = load_ideogram4(checkpoint_info, diffusers_load_config)
