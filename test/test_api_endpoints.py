@@ -1,7 +1,12 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
+import httpx
+from fastapi import FastAPI
 from pydantic import TypeAdapter, ValidationError
 
+from modules import shared
 from modules.api import endpoints, models
 
 
@@ -19,6 +24,37 @@ class TestAPIEnumerators(unittest.TestCase):
             TypeAdapter(list[models.ItemScheduler]).validate_python(schedulers)
         except ValidationError as error:
             self.fail(f'Invalid scheduler response: {error}')
+
+
+class TestAPIExtraNetworkDetail(unittest.IsolatedAsyncioTestCase):
+    path = '/sdapi/v1/extra-network-detail'
+
+    async def get_detail(self, page, name):
+        lora_page = SimpleNamespace(name='lora', items=[{'name': 'subdir/model.v1', 'filename': '/models/lora/subdir/model.v1.safetensors'}])
+        app = FastAPI()
+        app.add_api_route(self.path, endpoints.get_extra_network_detail, methods=['GET'], response_model=models.ItemExtraNetworkFull)
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        with patch.object(shared, 'extra_networks', [lora_page]):
+            async with httpx.AsyncClient(transport=transport, base_url='http://test') as client:
+                return await client.get(self.path, params={'page': page, 'name': name})
+
+    async def test_known_item_returns_detail(self):
+        response = await self.get_detail('LORA', 'SUBDIR/MODEL.V1')
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body['name'], 'subdir/model.v1')
+        self.assertEqual(body['type'], 'lora')
+        self.assertEqual(body['filename'], '/models/lora/subdir/model.v1.safetensors')
+
+    async def test_unknown_item_returns_404(self):
+        response = await self.get_detail('lora', 'model_v1')
+        self.assertEqual(response.status_code, 404, response.text)
+        self.assertEqual(response.json()['detail'], "Extra network 'model_v1' not found on page 'lora'")
+
+    async def test_unknown_page_returns_404(self):
+        response = await self.get_detail('missing', 'subdir/model.v1')
+        self.assertEqual(response.status_code, 404, response.text)
+        self.assertEqual(response.json()['detail'], "Extra network 'subdir/model.v1' not found on page 'missing'")
 
 
 if __name__ == '__main__':
