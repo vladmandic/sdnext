@@ -64,7 +64,7 @@ def add_network_args(p):
     p.add_argument("--allowed-paths", nargs='+', default=[], type=str, required=False, help="add additional paths to paths allowed for web access")
     p.add_argument("--insecure", default=env_flag("SD_INSECURE", False), action='store_true', help="Enable extensions tab regardless of other options, default: %(default)s")
     p.add_argument("--listen", default=env_flag("SD_LISTEN", False), action='store_true', help="Launch web server using public IP address, default: %(default)s")
-    p.add_argument("--port", type=int, default=os.environ.get("SD_PORT", 7860), help="Launch web server with given server port, default: %(default)s")
+    p.add_argument("--port", type=int, default=os.environ.get("SD_PORT", "7860"), help="Launch web server with given server port, default: %(default)s")
 
 
 def add_diag_args(p):
@@ -109,9 +109,9 @@ def main_args():
     group_config = parser.add_argument_group('Configuration')
     add_config_arg(group_config, data_path)
     group_config.add_argument("--ui-config", type=str, default=os.environ.get("SD_UICONFIG", os.path.join(data_path, 'ui-config.json')), help="Use specific UI configuration file, default: %(default)s")
-    group_config.add_argument("--freeze", default=os.environ.get("SD_FREEZE", False), action='store_true', help="Disable editing settings")
-    group_config.add_argument("--medvram", default=os.environ.get("SD_MEDVRAM", False), action='store_true', help="Split model stages and keep only active part in VRAM, default: %(default)s")
-    group_config.add_argument("--lowvram", default=os.environ.get("SD_LOWVRAM", False), action='store_true', help="Split model components and keep only active part in VRAM, default: %(default)s")
+    group_config.add_argument("--freeze", default=os.environ.get("SD_FREEZE") or False, action='store_true', help="Disable editing settings")
+    group_config.add_argument("--medvram", default=os.environ.get("SD_MEDVRAM") or False, action='store_true', help="Split model stages and keep only active part in VRAM, default: %(default)s")
+    group_config.add_argument("--lowvram", default=os.environ.get("SD_LOWVRAM") or False, action='store_true', help="Split model components and keep only active part in VRAM, default: %(default)s")
     group_config.add_argument("--disable", default=os.environ.get("SD_DISABLE", ''),  help="Disable specific UI tabs: %(default)s")
 
     group_compute = parser.add_argument_group('Compute Engine')
