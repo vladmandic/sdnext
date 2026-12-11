@@ -467,6 +467,21 @@ class PromptEnhanceScript(scripts_manager.Script):
                 debug_log(f'Prompt enhance: response="{response}"')
                 self.busy = False
                 return result(response)
+            elif model == 'OpenAI client':
+                from modules.caption import openai_client
+                kwargs = {
+                    'temperature': temperature,
+                    'max_output_tokens': max_tokens,
+                }
+                response = openai_client.predict(prompt_text, current_image, model, system, prefill_text, thinking, kwargs)
+                thinking_output, answer = self.extract_thinking(response)
+                if thinking_output:
+                    response = f'Reasoning:\n{thinking_output}\n\nAnswer:\n{answer}' if keep_thinking else answer
+                t1 = time.time()
+                log.info(f'Prompt enhance: model="{model}" nsfw={nsfw} time={t1-t0:.2f} prompt={has_prompt} prefill={has_prefill} image={current_image} thinking={thinking} response={len(response)}')
+                debug_log(f'Prompt enhance: response="{response}"')
+                self.busy = False
+                return result(response)
             else:
                 self.busy = False
                 return result('Model not recognized')

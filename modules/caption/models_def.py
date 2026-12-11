@@ -102,6 +102,7 @@ vlm_models = {
     f"X.AI Grok 3 Fast {ui_symbols.cloud}": "grok-3-fast-latest",
     f"X.AI Grok 3 Mini {ui_symbols.cloud}": "grok-3-mini-latest",
     f"X.AI Grok 3 Mini Fast {ui_symbols.cloud}": "grok-3-mini-fast-latest",
+    f"OpenAI client {ui_symbols.cloud}": "openai",
 }
 
 # Default model

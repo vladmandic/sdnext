@@ -1852,6 +1852,11 @@ class VQA:
                 gen_kwargs = get_kwargs(self.model)
                 from modules.caption import grok
                 answer = grok.predict(question, image, vqa_model, system_prompt, prefill, thinking_mode, gen_kwargs)
+            elif vqa_model == 'openai':
+                handler = 'openai'
+                gen_kwargs = get_kwargs(self.model)
+                from modules.caption import openai_client
+                answer = openai_client.predict(question, image, vqa_model, system_prompt, prefill, thinking_mode, gen_kwargs)
             else:
                 raise ValueError(f'no handler for model repo "{vqa_model}"')
         except Exception as e:

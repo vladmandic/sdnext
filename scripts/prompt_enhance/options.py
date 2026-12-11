@@ -57,6 +57,7 @@ class Options:
         'xai/grok-3-fast-latest',
         'xai/grok-3-mini-latest',
         'xai/grok-3-mini-fast-latest',
+        'OpenAI client',
     ]
     models = {
         # Default
@@ -118,6 +119,7 @@ class Options:
         'xai/grok-3-fast-latest': {},
         'xai/grok-3-mini-latest': {},
         'xai/grok-3-mini-fast-latest': {},
+        'OpenAI client': {},
         # SmolLM
         'HuggingFaceTB/SmolLM2-135M-Instruct': {},
         'HuggingFaceTB/SmolLM2-360M-Instruct': {},
