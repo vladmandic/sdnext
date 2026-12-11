@@ -1,3 +1,4 @@
+import math
 from PIL import Image
 import gradio as gr
 from modules import scripts_postprocessing, shared, modelloader
@@ -56,6 +57,8 @@ class ScriptPostprocessingUpscale(scripts_postprocessing.ScriptPostprocessing):
             return None
         if upscale_mode == 1:
             upscale_by = max(upscale_to_width / image.width, upscale_to_height / image.height)
+            if image.width * upscale_by < upscale_to_width or image.height * upscale_by < upscale_to_height:
+                upscale_by = math.nextafter(upscale_by, math.inf) # keep the limiting axis from truncating a pixel short
             info["Postprocess upscale to"] = f"{upscale_to_width}x{upscale_to_height}"
         else:
             info["Postprocess upscale by"] = upscale_by
