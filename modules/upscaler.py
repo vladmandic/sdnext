@@ -109,8 +109,8 @@ class Upscaler:
         jobid = shared.state.begin('Upscale')
         self.scale = scale
         if isinstance(img, Image.Image):
-            dest_w = int(img.width * scale)
-            dest_h = int(img.height * scale)
+            dest_w = max(1, int(img.width * scale))
+            dest_h = max(1, int(img.height * scale))
         else:
             dest_w = int(img.shape[-1] * scale)
             dest_h = int(img.shape[-2] * scale)
@@ -124,7 +124,7 @@ class Upscaler:
                     break
                 if (abs(img.width - dest_w) <= 12 or img.width >= dest_w) or (abs(img.height - dest_h) <= 12 or img.height >= dest_h): # close enough, do not run one more iteration
                     break
-            if abs(img.width - dest_w) > 8 or abs(img.height - dest_h) > 8:
+            if (img.width, img.height) != (dest_w, dest_h):
                 from modules.image import sharpfin
                 img = sharpfin.resize(img, (int(dest_w), int(dest_h)))
         shared.state.end(jobid)
