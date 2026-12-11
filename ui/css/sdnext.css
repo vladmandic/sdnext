@@ -2288,12 +2288,12 @@ div:has(>#tab-gallery-folders) {
   flex: none;
 }
 
-#civitai_token textarea, #hf_token textarea, #setting_huggingface_token textarea {
+#settings_section_tab_tokens textarea {
   filter: blur(4px);
 }
 
-#civitai_token textarea:hover, #hf_token textarea:hover, #setting_huggingface_token textarea:hover,
-#civitai_token textarea:focus, #hf_token textarea:focus, #setting_huggingface_token textarea:focus {
+#settings_section_tab_tokens textarea:hover,
+#settings_section_tab_tokens textarea:focus {
   filter: blur(0);
 }
 

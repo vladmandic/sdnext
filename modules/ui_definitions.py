@@ -118,13 +118,6 @@ def create_settings(cmd_opts):
         "model_krea2_dense": OptionInfo(False, "Use dense masking"),
         "model_moss_sep": OptionInfo("<h2>MOSS-Image</h2>", "", gr.HTML),
         "model_moss_ref": OptionInfo("disabled", "MOSS-Image reference mode", gr.Radio, {"choices": ['disabled', 'vision-only', 'append', 'prepend'] }),
-        "model_google_sep": OptionInfo("<h2>Google GenAI</h2>", "", gr.HTML),
-        "google_use_vertexai": OptionInfo(False, "Google cloud use VertexAI endpoints"),
-        "google_api_key": OptionInfo("", "Google cloud API key", gr.Textbox, secret=True, env_var='GOOGLE_API_KEY'),
-        "google_project_id": OptionInfo("", "Google Cloud project ID", gr.Textbox, secret=True, env_var='GOOGLE_PROJECT_ID'),
-        "google_location_id": OptionInfo("", "Google Cloud location ID", gr.Textbox),
-        "model_xai_sep": OptionInfo("<h2>XAI Grok</h2>", "", gr.HTML),
-        "xai_api_key": OptionInfo("", "XAI Grok API key", gr.Textbox, secret=True, env_var='XAI_API_KEY'),
         "model_sd3_sep": OptionInfo("<h2>Stable Diffusion 3.x</h2>", "", gr.HTML),
         "model_sd3_disable_te5": OptionInfo(False, "Disable T5 text encoder"),
         "model_h1_sep": OptionInfo("<h2>HiDream</h2>", "", gr.HTML),
@@ -708,7 +701,6 @@ def create_settings(cmd_opts):
     options_templates.update(options_section(('huggingface', "Huggingface"), {
         "huggingface_sep": OptionInfo("<h2>Huggingface</h2>", "", gr.HTML),
         "diffuser_cache_config": OptionInfo(True, "Use cached model config when available"),
-        "huggingface_token": OptionInfo('', 'HuggingFace token', gr.Textbox, {"lines": 2}, secret=True, env_var='HF_TOKEN'),
         "hf_transfer_mode": OptionInfo("XET", "HuggingFace download method", gr.Dropdown, {"choices": ['HTTP', 'XET', 'XET HighPerformance', 'XET Sequential']}),
         "huggingface_mirror": OptionInfo('None', 'HuggingFace mirror', gr.Dropdown, {"choices": ['None', 'HF-Mirror']}),
         "offline_mode": OptionInfo(False, 'Force offline mode', gr.Checkbox).needs_restart(),
@@ -716,7 +708,6 @@ def create_settings(cmd_opts):
         "diffusers_model_load_variant": OptionInfo("default", "Preferred Model variant", gr.Radio, {"choices": ['default', 'fp32', 'fp16']}),
         "diffusers_vae_load_variant": OptionInfo("default", "Preferred VAE variant", gr.Radio, {"choices": ['default', 'fp32', 'fp16']}),
         "custom_diffusers_pipeline": OptionInfo('', 'Load custom Diffusers pipeline'),
-        "civitai_token": OptionInfo('', 'CivitAI token', gr.Textbox, {"lines": 2, "visible": False}, secret=True, env_var='CIVITAI_TOKEN'),
         "civitai_save_subfolder_enabled": OptionInfo(False, 'CivitAI save to subfolders', gr.Checkbox, {"visible": False}),
         "civitai_save_subfolder": OptionInfo('{{BASEMODEL}}', 'CivitAI subfolder template', gr.Textbox, {"visible": False}),
         "civitai_discard_hash_mismatch": OptionInfo(True, 'CivitAI discard downloads with hash mismatch', gr.Checkbox, {"visible": False}),
@@ -781,6 +772,24 @@ def create_settings(cmd_opts):
         "lora_stack_density": OptionInfo(0.5, "LoRA stack density", gr.Slider, {"minimum": 0.05, "maximum": 1.0, "step": 0.05}),
         "lora_stack_alpha": OptionInfo(0.0, "LoRA stack ramp", gr.Slider, {"minimum": 0.0, "maximum": 3.0, "step": 0.1}),
         "lora_stack_discrepancy": OptionInfo(0.5, "LoRA stack discrepancy", gr.Slider, {"minimum": 0.0, "maximum": 1.0, "step": 0.05}),
+    }))
+
+    # --- LoRA ---
+    options_templates.update(options_section(('tokens', "Access Tokens"), {
+        "token_huggingface_sep": OptionInfo("<h2>HuggingFace</h2>", "", gr.HTML),
+        "huggingface_token": OptionInfo('', 'HuggingFace token', gr.Textbox, {"lines": 2}, secret=True, env_var='HF_TOKEN'),
+        "token_civitai_sep": OptionInfo("<h2>CivitAI</h2>", "", gr.HTML),
+        "civitai_token": OptionInfo('', 'CivitAI token', gr.Textbox, {"lines": 2, "visible": False}, secret=True, env_var='CIVITAI_TOKEN'),
+        "token_openai_sep": OptionInfo("<h2>OpenAI client</h2>", "", gr.HTML),
+        "openai_endpoint": OptionInfo('', 'OpenAI endpoint', gr.Textbox, env_var='OPENAI_API_URL'),
+        "openai_api_key": OptionInfo('', 'OpenAI API key', gr.Textbox, {"lines": 2}, secret=True, env_var='OPENAI_API_KEY'),
+        "token_google_sep": OptionInfo("<h2>Google GenAI</h2>", "", gr.HTML),
+        "google_api_key": OptionInfo("", "Google cloud API key", gr.Textbox, {"lines": 2}, secret=True, env_var='GOOGLE_API_KEY'),
+        "google_use_vertexai": OptionInfo(False, "Google cloud use VertexAI endpoints"),
+        "google_project_id": OptionInfo("", "Google Cloud project ID", gr.Textbox, secret=True, env_var='GOOGLE_PROJECT_ID'),
+        "google_location_id": OptionInfo("", "Google Cloud location ID", gr.Textbox, secret=True, env_var='GOOGLE_LOCATION_ID'),
+        "token_xai_sep": OptionInfo("<h2>XAI Grok</h2>", "", gr.HTML),
+        "xai_api_key": OptionInfo("", "XAI Grok API key", gr.Textbox, {"lines": 2}, secret=True, env_var='XAI_API_KEY'),
     }))
 
     # --- Extensions ---
