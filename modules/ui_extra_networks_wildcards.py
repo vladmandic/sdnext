@@ -44,6 +44,7 @@ class ExtraNetworksPageWildcards(ui_extra_networks.ExtraNetworksPage):
         for filename in wildcards_list:
             relname = os.path.relpath(filename, shared.opts.wildcards_dir)
             name = os.path.splitext(relname)[0]
+            token = relname + os.sep if os.sep in relname and os.path.isdir(filename) else name
             size, mtime = modelstats.stat_cached(filename)
             try:
                 record = {
@@ -53,7 +54,7 @@ class ExtraNetworksPageWildcards(ui_extra_networks.ExtraNetworksPage):
                     # "preview": self.find_preview(filename),
                     "preview": None,
                     "local_preview": f"{os.path.splitext(filename)[0]}.{shared.opts.samples_format}",
-                    "prompt": json.dumps(f" __{name}__"),
+                    "prompt": json.dumps(f" __{token}__"),
                     # "prompt": f" __{name}__",
                     "mtime": mtime,
                     "size": size,
