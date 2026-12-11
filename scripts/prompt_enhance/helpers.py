@@ -44,7 +44,10 @@ def is_thinking_model(model_name: str) -> bool:
         'mimo',          # XiaomiMiMo models
         'qwen3.5',       # Qwen3.5 native thinking
         'granite4.2',    # IBM Granite 4.2 models
-        ''
+        'zaya',          # ZAYA hybrid thinking mode
+        'nemotron',      # Nemotron chat-template thinking mode
+        'lfm3vl',        # LFM3-VL reasoning mode
+        'zdtaichu',      # ZDTaichu reasoning mode
     ]
     return any(indicator in model_lower for indicator in thinking_indicators)
 

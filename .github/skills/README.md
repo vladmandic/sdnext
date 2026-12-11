@@ -8,6 +8,10 @@ This folder contains repo-local Copilot skills for recurring SD.Next tasks.
   File: `port-model/SKILL.md`
   Use when adding or porting a model family into SD.Next and Diffusers as a research and engineering task without vendor-license assessment; invokes `port-pipeline` when no upstream implementation exists, and includes `TransformerSpec`/`native_spec` requirements for `generic.load_transformer`, explicit base-model dispatch through `load_diffuser_force`, conditional flow-sampler and VAE-family registry updates, and wiki updates for new base models.
 
+- `port-llm`
+  File: `port-llm/SKILL.md`
+  Use when checking Hugging Face LLM repos for Transformers 5.x and installed-venv compatibility, or assessing a custom PyTorch image tagger for captioning; asks before using custom remote code and updates the latest changelog LLM entry with model modality.
+
 - `port-pipeline`
   File: `port-pipeline/SKILL.md`
   Use when assessing and porting a custom pipeline implementation into a Diffusers pipeline class; requires a scope/complexity summary and user confirmation before implementation, and invokes `port-model` afterward to complete applicable SD.Next model integration.

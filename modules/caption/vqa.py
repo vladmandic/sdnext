@@ -140,14 +140,16 @@ def is_thinking_model(model_name: str) -> bool:
         'mimo',
         'qwen3.5',  # Qwen3.5 native thinking (repo names)
         'qwen 3.5',  # Qwen3.5 native thinking (display names)
+        'lfm3-vl',  # LFM3-VL reasoning model
+        'zdtaichu',  # ZDTaichu reasoning model
     ]
     return any(indicator in model_lower for indicator in thinking_indicators)
 
 
 def uses_qwen_handler(repo: str) -> bool:
-    """Check if the repo is dispatched to the Qwen VL handler."""
+    """Check if the repo uses the Qwen-compatible VL handler."""
     repo_lower = repo.lower()
-    return 'qwen' in repo_lower or 'torii' in repo_lower or 'mimo' in repo_lower
+    return 'qwen' in repo_lower or 'torii' in repo_lower or 'mimo' in repo_lower or repo_lower == 'taichuai/zdtaichu5.0-9b'
 
 
 def check_linear_attention(model):
@@ -249,7 +251,7 @@ def clean(response, question, prefill=None):
     prefill_text = prefill_text.strip()
 
     question = question.replace('<', '').replace('>', '').replace('_', ' ')
-    if question in response:
+    if question and question in response:
         response = response.split(question, 1)[1]
     while any(s in response for s in strip):
         for s in strip:
@@ -396,11 +398,13 @@ class VQA:
         else:
             log.debug('VQA unload: no internal model loaded')
         # external handlers manage their own module-level globals and are not covered by self.model
-        from modules.caption import moondream3, joycaption, joytag, deepseek
+        from modules.caption import moondream3, joycaption, joytag, deepseek, camie, pixai
         moondream3.unload()
         joycaption.unload()
         joytag.unload()
         deepseek.unload()
+        camie.unload()
+        pixai.unload()
 
     def _unload_current(self):
         """Free current model memory before loading a new one."""
@@ -430,6 +434,10 @@ class VQA:
             repo_lower = repo.lower()
             if 'mistral' in repo_lower:
                 self._load_mistral(repo)
+            elif 'lfm3-vl' in repo_lower or 'lfm3-omni' in repo_lower:
+                self._load_lfm3(repo)
+            elif 'lfm2.5-vl' in repo_lower:
+                self._load_lfm2_vl(repo)
             elif uses_qwen_handler(repo):
                 self._load_qwen(repo)
             elif 'gemma' in repo_lower and 'pali' not in repo_lower:
@@ -446,6 +454,11 @@ class VQA:
                 self._load_blip(repo)
             elif 'vilt' in repo_lower:
                 self._load_vilt(repo)
+            elif 'pixai-tagger-v1.0' in repo_lower:
+                from modules.caption import pixai
+                pixai.load()
+                log.info(f'VQA load: model="{model_name}" loaded (external handler)')
+                return
             elif 'pix' in repo_lower:
                 self._load_pix(repo)
             elif 'paligemma' in repo_lower:
@@ -464,6 +477,11 @@ class VQA:
             elif 'joytag' in repo_lower:
                 from modules.caption import joytag
                 joytag.load()
+                log.info(f'VQA load: model="{model_name}" loaded (external handler)')
+                return
+            elif 'camie-tagger-v2' in repo_lower:
+                from modules.caption import camie
+                camie.load()
                 log.info(f'VQA load: model="{model_name}" loaded (external handler)')
                 return
             elif 'joycaption' in repo_lower:
@@ -554,6 +572,10 @@ class VQA:
         """Load Qwen VL model and processor."""
         if self.model is None or self.loaded != repo:
             log.debug(f'LLM load: vlm="{repo}"')
+            is_taichu = repo.lower() == 'taichuai/zdtaichu5.0-9b'
+            if is_taichu:
+                from installer import install
+                install('decord')
             self._unload_current()
             if 'Qwen3.5' in repo and re.search(r'-A\d+B', repo):
                 cls_name = transformers.Qwen3_5MoeForConditionalGeneration
@@ -568,13 +590,19 @@ class VQA:
             else:
                 # Fine-tunes (e.g. ToriiGate) may not have "Qwen" in the repo name.
                 # Detect the correct class from the config's model_type.
-                config = transformers.AutoConfig.from_pretrained(repo, cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode)
+                config = transformers.AutoConfig.from_pretrained(
+                    repo,
+                    trust_remote_code=is_taichu,
+                    cache_dir=shared.opts.hfcache_dir,
+                    local_files_only=shared.opts.offline_mode,
+                )
                 model_type = getattr(config, 'model_type', '')
                 cls_attr = self._QWEN_VL_MODEL_TYPE_MAP.get(model_type)
                 cls_name = getattr(transformers, cls_attr) if cls_attr else transformers.AutoModelForCausalLM
             quant_args = model_quant.create_config(module='LLM')
             self.model = cls_name.from_pretrained(
                 repo,
+                trust_remote_code=is_taichu,
                 torch_dtype=devices.dtype,
                 use_safetensors=True,
                 low_cpu_mem_usage=True,
@@ -583,12 +611,14 @@ class VQA:
                 **quant_args,
             )
             self.model.eval()
-            self.processor = transformers.AutoProcessor.from_pretrained(
-                repo,
-                max_pixels=1024*1024,
-                cache_dir=shared.opts.hfcache_dir,
-                local_files_only=shared.opts.offline_mode
-            )
+            processor_args = {
+                'trust_remote_code': is_taichu,
+                'cache_dir': shared.opts.hfcache_dir,
+                'local_files_only': shared.opts.offline_mode,
+            }
+            if not is_taichu:
+                processor_args['max_pixels'] = 1024*1024
+            self.processor = transformers.AutoProcessor.from_pretrained(repo, **processor_args)
             if 'LLM' in shared.opts.cuda_compile:
                 self.model = sd_models_compile.compile_torch(self.model, apply_to_components=False, op="VQA")
             register_aux('vqa', self.model)
@@ -1141,6 +1171,138 @@ class VQA:
             response[0] = strip_think_xml_tags(response[0], keep=get_keep_thinking())
         return response
 
+    def _load_lfm3(self, repo: str):
+        """Load an approved LFM3 remote-code vision-language model and processor."""
+        if self.model is None or self.loaded != repo:
+            log.debug(f'LLM load: vlm="{repo}"')
+            self._unload_current()
+            quant_args = model_quant.create_config(module='LLM', modules_to_not_convert=['patchifier'])
+            model_cls = transformers.AutoModelForMultimodalLM if 'omni' in repo.lower() else transformers.AutoModelForImageTextToText
+            self.model = model_cls.from_pretrained(
+                repo,
+                trust_remote_code=True,
+                cache_dir=shared.opts.hfcache_dir,
+                torch_dtype=devices.dtype,
+                use_safetensors=True,
+                low_cpu_mem_usage=True,
+                local_files_only=shared.opts.offline_mode,
+                **quant_args,
+            )
+            self.model.eval()
+            self.processor = transformers.AutoProcessor.from_pretrained(
+                repo,
+                trust_remote_code=True,
+                cache_dir=shared.opts.hfcache_dir,
+                local_files_only=shared.opts.offline_mode,
+            )
+            if 'LLM' in shared.opts.cuda_compile:
+                self.model = sd_models_compile.compile_torch(self.model, apply_to_components=False, op="VQA")
+            register_aux('vqa', self.model)
+            set_attention(self.model)
+            self.loaded = repo
+            devices.torch_gc()
+
+    def _lfm3(self, question: str, image: Image.Image, repo: str, system_prompt: str | None = None, model_name: str | None = None, prefill: str | None = None):
+        self._load_lfm3(repo)
+        move_aux_to_gpu('vqa')
+        system_prompt = system_prompt or shared.opts.caption_vlm_system
+        prefill_text = (vlm_prefill if prefill is None else prefill).strip()
+        conversation = [
+            {"role": "system", "content": [{"type": "text", "text": system_prompt}]},
+            {"role": "user", "content": [
+                {"type": "image", "image": image},
+                {"type": "text", "text": question.replace('<', '').replace('>', '').replace('_', ' ')},
+            ]},
+        ]
+        if prefill_text:
+            conversation.append({"role": "assistant", "content": [{"type": "text", "text": prefill_text}]})
+        inputs = self.processor.apply_chat_template(
+            conversation,
+            add_generation_prompt=not bool(prefill_text),
+            continue_final_message=bool(prefill_text),
+            tokenize=True,
+            return_dict=True,
+            return_tensors='pt',
+        ).to(device=devices.device, dtype=devices.dtype)
+        input_len = inputs['input_ids'].shape[-1]
+        gen_kwargs = get_kwargs(self.model)
+        is_omni = 'lfm3-omni' in repo.lower()
+        if is_omni:
+            gen_kwargs['generation_mode'] = 'text'
+            for key in ('num_beams', 'num_return_sequences'):
+                if key in gen_kwargs and gen_kwargs[key] != 1:
+                    log.warning(f'LLM: LFM3-Omni does not support {key}; ignoring it')
+                    gen_kwargs.pop(key)
+        debug(f'LLM: handler=lfm3 model_name="{model_name}" model_class="{self.model.__class__.__name__}" repo="{repo}" image_size={image.size if image else None}')
+        with devices.llm_context():
+            outputs = self.model.generate(**inputs, **gen_kwargs)
+        output_ids = getattr(outputs, 'sequences', outputs)
+        sequence_lengths = getattr(outputs, 'sequence_lengths', None)
+        output_end = int(sequence_lengths[0]) if sequence_lengths is not None else output_ids.shape[-1]
+        generated_ids = output_ids[0][input_len:output_end]
+        response = self.processor.decode(generated_ids, skip_special_tokens=True)
+        return strip_think_xml_tags(response, keep=get_keep_thinking())
+
+    def _load_lfm2_vl(self, repo: str):
+        """Load a native LFM2 vision-language model and processor."""
+        if self.model is None or self.loaded != repo:
+            log.debug(f'LLM load: vlm="{repo}"')
+            self._unload_current()
+            quant_args = model_quant.create_config(module='LLM')
+            self.model = transformers.AutoModelForImageTextToText.from_pretrained(
+                repo,
+                cache_dir=shared.opts.hfcache_dir,
+                torch_dtype=devices.dtype,
+                use_safetensors=True,
+                low_cpu_mem_usage=True,
+                local_files_only=shared.opts.offline_mode,
+                **quant_args,
+            )
+            self.model.eval()
+            self.processor = transformers.AutoProcessor.from_pretrained(
+                repo,
+                max_pixels=1024*1024,
+                cache_dir=shared.opts.hfcache_dir,
+                local_files_only=shared.opts.offline_mode
+            )
+            if 'LLM' in shared.opts.cuda_compile:
+                self.model = sd_models_compile.compile_torch(self.model, apply_to_components=False, op="VQA")
+            register_aux('vqa', self.model)
+            set_attention(self.model)
+            self.loaded = repo
+            devices.torch_gc()
+
+    def _lfm2_vl(self, question: str, image: Image.Image, repo: str, system_prompt: str | None = None, model_name: str | None = None, prefill: str | None = None):
+        self._load_lfm2_vl(repo)
+        move_aux_to_gpu('vqa')
+        system_prompt = system_prompt or shared.opts.caption_vlm_system
+        prefill_text = (vlm_prefill if prefill is None else prefill).strip()
+        conversation = [
+            {"role": "system", "content": [{"type": "text", "text": system_prompt}]},
+            {"role": "user", "content": [
+                {"type": "image", "image": image},
+                {"type": "text", "text": question.replace('<', '').replace('>', '').replace('_', ' ')},
+            ]},
+        ]
+        if prefill_text:
+            conversation.append({"role": "assistant", "content": [{"type": "text", "text": prefill_text}]})
+        inputs = self.processor.apply_chat_template(
+            conversation,
+            add_generation_prompt=not bool(prefill_text),
+            continue_final_message=bool(prefill_text),
+            tokenize=True,
+            return_dict=True,
+            return_tensors='pt',
+        ).to(device=devices.device, dtype=devices.dtype)
+        input_len = inputs['input_ids'].shape[-1]
+        gen_kwargs = get_kwargs(self.model)
+        debug(f'LLM: handler=lfm2_vl model_name="{model_name}" model_class="{self.model.__class__.__name__}" repo="{repo}" image_size={image.size if image else None}')
+        with devices.llm_context():
+            output_ids = self.model.generate(**inputs, **gen_kwargs)
+        generated_ids = output_ids[0][input_len:]
+        response = self.processor.decode(generated_ids, skip_special_tokens=True)
+        return strip_think_xml_tags(response, keep=get_keep_thinking())
+
     def _load_git(self, repo: str):
         """Load Microsoft GIT model and processor."""
         if self.model is None or self.loaded != repo:
@@ -1591,7 +1753,7 @@ class VQA:
             return f'Error: Unknown model "{model_name}".'
         if isinstance(image, str):
             image = Image.open(image)
-        if isinstance(image, Image.Image) and not uses_qwen_handler(vqa_model) and (image.width > 768 or image.height > 768):  # Qwen processors resize to their own max_pixels budget
+        if isinstance(image, Image.Image) and not uses_qwen_handler(vqa_model) and 'pixai-tagger-v1.0' not in vqa_model.lower() and (image.width > 768 or image.height > 768):  # Qwen processors resize to their own max_pixels budget
             image.thumbnail((768, 768), Image.Resampling.LANCZOS)
         if self.model is None or self.loaded != vqa_model:
             from modules import modelloader
@@ -1609,6 +1771,10 @@ class VQA:
             elif 'blip' in vqa_model.lower():
                 handler = 'blip'
                 answer = self._blip(question, image, vqa_model, model_name)
+            elif 'pixai-tagger-v1.0' in vqa_model.lower():
+                handler = 'pixai'
+                from modules.caption import pixai
+                answer = pixai.predict(image)
             elif 'pix' in vqa_model.lower():
                 handler = 'pix'
                 answer = self._pix(question, image, vqa_model, model_name)
@@ -1633,6 +1799,12 @@ class VQA:
             elif 'mistral' in vqa_model.lower():
                 handler = 'mistral'
                 answer = self._mistral(question, image, vqa_model, system_prompt, model_name, prefill, thinking_mode)
+            elif 'lfm3-vl' in vqa_model.lower() or 'lfm3-omni' in vqa_model.lower():
+                handler = 'lfm3'
+                answer = self._lfm3(question, image, vqa_model, system_prompt, model_name, prefill)
+            elif 'lfm2.5-vl' in vqa_model.lower():
+                handler = 'lfm2_vl'
+                answer = self._lfm2_vl(question, image, vqa_model, system_prompt, model_name, prefill)
             elif uses_qwen_handler(vqa_model):
                 handler = 'qwen'
                 answer = self._qwen(question, image, vqa_model, system_prompt, model_name, prefill, thinking_mode)
@@ -1643,6 +1815,10 @@ class VQA:
                 handler = 'joytag'
                 from modules.caption import joytag
                 answer = joytag.predict(image)
+            elif 'camie-tagger-v2' in vqa_model.lower():
+                handler = 'camie'
+                from modules.caption import camie
+                answer = camie.predict(image)
             elif 'joycaption' in vqa_model.lower():
                 handler = 'joycaption'
                 from modules.caption import joycaption

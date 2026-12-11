@@ -30,7 +30,6 @@ class PromptEnhanceScript(scripts_manager.Script):
     processor: transformers.AutoProcessor = None
     tokenizer: transformers.AutoTokenizer = None
     busy: bool = False
-    server = None
     options = Options()
     video_capable = scripts_manager.AlwaysVisible
 
@@ -46,7 +45,7 @@ class PromptEnhanceScript(scripts_manager.Script):
         from modules.sd_models_compile import compile_torch
         self.llm = compile_torch(self.llm, apply_to_components=False, op="LLM")
 
-    def load(self, name:str | None=None, use_openai:bool=False, model_repo:str | None=None, model_gguf:str | None=None, model_type:str | None=None, model_file:str | None=None):
+    def load(self, name:str | None=None, model_repo:str | None=None, model_gguf:str | None=None, model_type:str | None=None, model_file:str | None=None):
         # Strip symbols from display name if present
         name = get_model_repo_from_display(name) if name else self.options.default
         if self.busy:
@@ -68,6 +67,8 @@ class PromptEnhanceScript(scripts_manager.Script):
         model_file = model_file or self.options.models.get(name, {}).get('file', None)
         model_subfolder = self.options.models.get(name, {}).get('subfolder', None)
         model_tokenizer = self.options.models.get(name, {}).get('tokenizer', None)
+        model_options = self.options.models.get(name, {})
+        trust_remote_code = model_options.get('trust_remote_code', False) and model_repo == name
 
         gguf_args = {}
         if model_type is not None and model_file is not None and len(model_type) > 2 and len(model_file) > 2:
@@ -78,7 +79,6 @@ class PromptEnhanceScript(scripts_manager.Script):
                 self.busy = False
                 return model_repo
             ggml.install_gguf()
-            gguf_args['model_type'] = model_type
             gguf_args['gguf_file'] = model_file
 
         quant_args = model_quant.create_config(module='LLM', modules_to_not_convert=['conv1d', 'linear_attn.conv1d']) if not gguf_args else {}
@@ -100,12 +100,19 @@ class PromptEnhanceScript(scripts_manager.Script):
             if shared.opts.offline_mode:
                 load_args['local_files_only'] = True
 
+            if model_repo.lower() == 'taichuai/zdtaichu5.0-9b':
+                from installer import install
+                install('decord')
+
+            model_config_repo = model_repo if gguf_args else load_args['pretrained_model_name_or_path']
             model_config = transformers.AutoConfig.from_pretrained(
-                load_args['pretrained_model_name_or_path'],
-                trust_remote_code=True,
+                model_config_repo,
+                trust_remote_code=trust_remote_code,
                 cache_dir=shared.opts.hfcache_dir,
                 local_files_only=shared.opts.offline_mode,
             )
+            if gguf_args:
+                load_args['config'] = model_config
             model_type = getattr(model_config, 'model_type', '')
             cls_name = transformers.AutoModelForCausalLM
             custom_cls_name = self.options.models_cls.get(model_type, None)
@@ -129,7 +136,7 @@ class PromptEnhanceScript(scripts_manager.Script):
             try:
                 self.llm = cls_name.from_pretrained(
                     **load_args,
-                    trust_remote_code=True,
+                    trust_remote_code=trust_remote_code,
                     torch_dtype=devices.dtype,
                     low_cpu_mem_usage=True,
                     cache_dir=shared.opts.hfcache_dir,
@@ -149,7 +156,9 @@ class PromptEnhanceScript(scripts_manager.Script):
                 tokenizer_args['local_files_only'] = True
             self.tokenizer = transformers.AutoTokenizer.from_pretrained(**tokenizer_args, cache_dir=shared.opts.hfcache_dir)
             if model_repo in self.options.img2img:
-                self.processor = transformers.AutoProcessor.from_pretrained(**tokenizer_args, cache_dir=shared.opts.hfcache_dir)
+                processor_args = tokenizer_args.copy()
+                processor_args['trust_remote_code'] = trust_remote_code
+                self.processor = transformers.AutoProcessor.from_pretrained(**processor_args, cache_dir=shared.opts.hfcache_dir)
 
             if debug_enabled:
                 modules = sd_modules.get_model_stats(self.llm) + sd_modules.get_model_stats(self.tokenizer)
@@ -164,7 +173,6 @@ class PromptEnhanceScript(scripts_manager.Script):
             errors.display(e, 'Prompt enhance')
 
         devices.torch_gc()
-        self.set_openai(enable=use_openai)
         self.busy = False
         return model_repo
 
@@ -175,7 +183,6 @@ class PromptEnhanceScript(scripts_manager.Script):
     def unload(self):
         if self.llm is not None:
             model_name = self.model
-            self.set_openai(enable=False)
             log.debug(f'Prompt enhance: unloading model="{model_name}"')
             deregister_aux('prompt_enhance')
             sd_models.move_model(self.llm, devices.cpu, force=True)
@@ -187,21 +194,6 @@ class PromptEnhanceScript(scripts_manager.Script):
             log.debug(f'Prompt enhance: model="{model_name}" unloaded')
         else:
             log.debug('Prompt enhance: no model loaded')
-
-    def set_openai(self, enable: bool):
-        from modules.openai.serve import OpenAIServer
-        if enable and self.llm is not None and self.tokenizer is not None:
-            self.server = OpenAIServer(
-                model=self.llm,
-                tokenizer=self.tokenizer,
-                host="127.0.0.1",
-                port=8000,
-                server=shared.api.app,
-            )
-            self.server.start()
-        elif self.server is not None:
-            self.server.stop()
-            self.server = None
 
     @staticmethod
     def extract_thinking(response):
@@ -355,7 +347,6 @@ class PromptEnhanceScript(scripts_manager.Script):
                 process_words:str='',
                 semantic_threshold:float=0.0,
                 embedding_similarity:float=0.0,
-                use_openai:bool=False,
                 prompt_style: str = 'Standard',
                 return_thinking: bool = False,
                ):
@@ -389,7 +380,7 @@ class PromptEnhanceScript(scripts_manager.Script):
             time.sleep(0.1)
 
         if not is_cloud_model(model):
-            self.load(model, use_openai=use_openai)
+            self.load(model)
 
         if seed is None or seed == -1:
             random.seed()
@@ -545,6 +536,8 @@ class PromptEnhanceScript(scripts_manager.Script):
         generate_time = 0.0
         offload_time = 0.0
         raw_response = ''
+        generation_ids = None
+        generation_end = 0
         try:
             with devices.llm_context():
                 offload_time += move_aux_to_gpu('prompt_enhance')
@@ -561,6 +554,7 @@ class PromptEnhanceScript(scripts_manager.Script):
                 if top_p > 0:
                     gen_kwargs['top_p'] = float(top_p)
                 gen_kwargs['cache_implementation'] = 'static'
+                model_options = self.options.models.get(self.model, {})
                 """
                 kv_cache = transformers.StaticCache(
                     config=self.llm.config,
@@ -580,6 +574,18 @@ class PromptEnhanceScript(scripts_manager.Script):
                 custom = helpers.get_custom_args(self.llm, custom_args)
                 for k, v in custom.items():
                     gen_kwargs[k] = v
+                if model_options.get('generation_mode'):
+                    gen_kwargs['generation_mode'] = model_options['generation_mode']
+                    if gen_kwargs.pop('min_new_tokens', 0):
+                        log.warning(f'Prompt enhance: model="{model}" does not support min_new_tokens; ignoring this setting')
+                    for key in ('num_beams', 'num_return_sequences'):
+                        if key in gen_kwargs and gen_kwargs[key] != 1:
+                            log.warning(f'Prompt enhance: model="{model}" only supports one continuation; ignoring {key}')
+                            gen_kwargs.pop(key)
+                    if 'cache_implementation' in custom:
+                        log.warning(f'Prompt enhance: model="{model}" does not support cache overrides; ignoring custom cache_implementation')
+                    # LFM3-Omni's custom generate implementation rejects cache overrides.
+                    gen_kwargs.pop('cache_implementation', None)
 
                 debug_log(f'Prompt enhance: model="{model}" tokens={input_len} args={gen_kwargs} custom={custom}')
                 defaults = {k: v for k, v in helpers.get_default_args(self.llm).items() if k not in gen_kwargs}
@@ -589,6 +595,9 @@ class PromptEnhanceScript(scripts_manager.Script):
                     torch.cuda.synchronize(devices.device)
                 generate_t0 = time.perf_counter()
                 outputs = self.llm.generate(**inputs, **gen_kwargs)
+                generation_ids = getattr(outputs, 'sequences', outputs)
+                sequence_lengths = getattr(outputs, 'sequence_lengths', None)
+                generation_end = int(sequence_lengths[0]) if sequence_lengths is not None else generation_ids.shape[-1]
                 if devices.device.type == 'cuda':
                     torch.cuda.synchronize(devices.device)
                 generate_time = time.perf_counter() - generate_t0
@@ -596,7 +605,7 @@ class PromptEnhanceScript(scripts_manager.Script):
                 if logits_processor is not None:
                     log.debug(f'Prompt enhance: process={logits_processor.get_replacements()}')
 
-            outputs_cropped = outputs[:, input_len:]
+            outputs_cropped = generation_ids[:, input_len:generation_end]
             decode_fn = self.processor if self.processor is not None else self.tokenizer
             raw_response = decode_fn.batch_decode(
                 outputs_cropped,
@@ -636,7 +645,7 @@ class PromptEnhanceScript(scripts_manager.Script):
         if not is_censored:
             response = self.clean(response, keep_thinking=keep_thinking, prefill_text=prefill_text, keep_prefill=keep_prefill)
             response = self.post(response, prefix, suffix, networks)
-        generated_tokens = max(0, outputs.shape[-1] - input_len) if isinstance(outputs, torch.Tensor) else 0
+        generated_tokens = max(0, generation_end - input_len) if generation_ids is not None else 0
         tps = generated_tokens / generate_time if generate_time > 0 else 0.0
         prefill = prefill_text[:20] if prefill_text else None
         log.info(f'Prompt enhance: model="{model}" tps={tps:.2f} time={t1-t0:.2f} offload={offload_time:.2f} style={prompt_style} nsfw={nsfw} seed={seed} thinking={thinking} keep={keep_thinking}:{keep_prefill} prefill="{prefill}" inputs={input_len} outputs={generated_tokens} prompt={len(prompt_text)} response={len(response)}')
@@ -648,7 +657,7 @@ class PromptEnhanceScript(scripts_manager.Script):
             return result(prompt) # Return original full prompt on censorship
         return result(response)
 
-    def apply(self, prompt, image, apply_prompt, llm_model, prompt_system, prompt_prefix, prompt_suffix, min_tokens, max_tokens, do_sample, temperature, repetition_penalty, top_k, top_p, thinking_mode, nsfw_mode, use_vision, prefill_text, keep_prefill, keep_thinking, custom_args, process_words, semantic_threshold, embedding_similarity, use_openai, prompt_style):
+    def apply(self, prompt, image, apply_prompt, llm_model, prompt_system, prompt_prefix, prompt_suffix, min_tokens, max_tokens, do_sample, temperature, repetition_penalty, top_k, top_p, thinking_mode, nsfw_mode, use_vision, prefill_text, keep_prefill, keep_thinking, custom_args, process_words, semantic_threshold, embedding_similarity, prompt_style):
         response, thinking_output = self.enhance(
             prompt=prompt,
             image=image,
@@ -673,7 +682,6 @@ class PromptEnhanceScript(scripts_manager.Script):
             process_words=process_words,
             semantic_threshold=semantic_threshold,
             embedding_similarity=embedding_similarity,
-            use_openai=use_openai,
             prompt_style=prompt_style,
             return_thinking=True,
         )
@@ -712,13 +720,12 @@ class PromptEnhanceScript(scripts_manager.Script):
                 # Set initial state based on whether default model supports vision
                 default_is_vl = is_vision_model(Options.default)
                 use_vision = gr.Checkbox(label='Use vision', value=False, interactive=default_is_vl, elem_id='prompt_enhance_use_vision')
-                use_openai = gr.Checkbox(label='OpenAI interface', value=False, elem_id='prompt_enhance_openai')
             with gr.Group():
                 with gr.Row():
                     llm_model = gr.Dropdown(label='LLM model', choices=Options.get_model_choices(), value=Options.get_default_display(), interactive=True, allow_custom_value=True, elem_id='prompt_enhance_model')
                 with gr.Row():
                     load_btn = gr.Button(value='Load model', elem_id='prompt_enhance_load', variant='secondary')
-                    load_btn.click(fn=self.load, inputs=[llm_model, use_openai], outputs=[])
+                    load_btn.click(fn=self.load, inputs=[llm_model], outputs=[])
                     unload_btn = gr.Button(value='Unload model', elem_id='prompt_enhance_unload', variant='secondary')
                     unload_btn.click(fn=self.unload, inputs=[], outputs=[])
                 with gr.Accordion('Custom model', open=False, elem_id='prompt_enhance_custom'):
@@ -732,7 +739,7 @@ class PromptEnhanceScript(scripts_manager.Script):
                         model_file = gr.Textbox(label='Model file', value=None, interactive=True, elem_id='prompt_enhance_model_file', placeholder='Optional GGUF model file inside GGUF model repo')
                     with gr.Row():
                         custom_btn = gr.Button(value='Load custom model', elem_id='prompt_enhance_custom_load', variant='secondary')
-                        custom_btn.click(fn=self.load, inputs=[model_repo, use_openai, model_repo, model_gguf, model_type, model_file], outputs=[llm_model])
+                        custom_btn.click(fn=self.load, inputs=[model_repo, model_repo, model_gguf, model_type, model_file], outputs=[llm_model])
                         llm_model.change(fn=self.get_custom, inputs=[llm_model], outputs=[model_repo, model_gguf, model_type, model_file])
                         gr.HTML('<br>')
                 with gr.Accordion('Options', open=False, elem_id='prompt_enhance_options'):
@@ -786,8 +793,8 @@ class PromptEnhanceScript(scripts_manager.Script):
             # Update vision toggle interactivity when model changes
             llm_model.change(fn=self.update_vision_toggle, inputs=[llm_model], outputs=[use_vision], show_progress=False)
             if self.prompt:
-                apply_btn.click(fn=self.apply, inputs=[self.prompt, self.image, apply_prompt, llm_model, prompt_system, prompt_prefix, prompt_suffix, min_tokens, max_tokens, do_sample, temperature, repetition_penalty, top_k, top_p, thinking_mode, nsfw_mode, use_vision, prefill_text, keep_prefill, keep_thinking, custom_args, process_words, semantic_threshold, embedding_similarity, use_openai, prompt_style], outputs=[prompt_output, self.prompt, self.thinking_output])
-        return [self.prompt, self.image, apply_auto, llm_model, prompt_system, prompt_prefix, prompt_suffix, min_tokens, max_tokens, do_sample, temperature, repetition_penalty, top_k, top_p, thinking_mode, nsfw_mode, use_vision, prefill_text, keep_prefill, keep_thinking, custom_args, process_words, semantic_threshold, embedding_similarity, use_openai, prompt_style]
+                apply_btn.click(fn=self.apply, inputs=[self.prompt, self.image, apply_prompt, llm_model, prompt_system, prompt_prefix, prompt_suffix, min_tokens, max_tokens, do_sample, temperature, repetition_penalty, top_k, top_p, thinking_mode, nsfw_mode, use_vision, prefill_text, keep_prefill, keep_thinking, custom_args, process_words, semantic_threshold, embedding_similarity, prompt_style], outputs=[prompt_output, self.prompt, self.thinking_output])
+        return [self.prompt, self.image, apply_auto, llm_model, prompt_system, prompt_prefix, prompt_suffix, min_tokens, max_tokens, do_sample, temperature, repetition_penalty, top_k, top_p, thinking_mode, nsfw_mode, use_vision, prefill_text, keep_prefill, keep_thinking, custom_args, process_words, semantic_threshold, embedding_similarity, prompt_style]
 
     def after_component(self, component, **_kwargs): # searching for actual ui prompt components
         if getattr(component, 'elem_id', '') in ['txt2img_prompt', 'img2img_prompt', 'control_prompt', 'video_prompt']:
@@ -798,7 +805,7 @@ class PromptEnhanceScript(scripts_manager.Script):
             self.image.use_original = True
 
     def before_process(self, p: processing.StableDiffusionProcessing, *args, **kwargs): # pylint: disable=unused-argument
-        _self_prompt, self_image, apply_auto, llm_model, prompt_system, prompt_prefix, prompt_suffix, min_tokens, max_tokens, do_sample, temperature, repetition_penalty, top_k, top_p, thinking_mode, nsfw_mode, use_vision, prefill_text, keep_prefill, keep_thinking, custom_args, process_words, semantic_threshold, embedding_similarity, use_openai, prompt_style = args
+        _self_prompt, self_image, apply_auto, llm_model, prompt_system, prompt_prefix, prompt_suffix, min_tokens, max_tokens, do_sample, temperature, repetition_penalty, top_k, top_p, thinking_mode, nsfw_mode, use_vision, prefill_text, keep_prefill, keep_thinking, custom_args, process_words, semantic_threshold, embedding_similarity, prompt_style = args
         if not apply_auto and not p.enhance_prompt:
             return
         if shared.state.skipped or shared.state.interrupted:
@@ -838,7 +845,6 @@ class PromptEnhanceScript(scripts_manager.Script):
             process_words=process_words,
             semantic_threshold=semantic_threshold,
             embedding_similarity=embedding_similarity,
-            use_openai=use_openai,
             prompt_style=prompt_style,
         )
         timer.process.record('prompt')

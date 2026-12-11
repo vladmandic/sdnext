@@ -24,6 +24,7 @@ class Options:
         'Qwen/Qwen3-VL-4B-Thinking',
         'Qwen/Qwen3-VL-8B-Instruct',
         'Qwen/Qwen3-VL-8B-Thinking',
+        'TaichuAI/ZDTaichu5.0-9B',
         # Qwen2.5-VL
         'Qwen/Qwen2.5-VL-3B-Instruct',
         # Mistral
@@ -31,10 +32,16 @@ class Options:
         'mistralai/Ministral-3-8B-Instruct-2512-BF16',
         'mistralai/Ministral-3-3B-Reasoning-2512',
         'mistralai/Ministral-3-8B-Reasoning-2512',
+        # Liquid AI
+        'LiquidAI/LFM2.5-VL-450M',
+        'LiquidAI/LFM2.5-VL-3B',
+        'LiquidAI/LFM3-VL-2B',
+        'LiquidAI/LFM3-Omni-2B',
         # Finetunes
         'SD-Next/Qwen-3.5-4B',
         'SD-Next/Qwen-3.5-4B-sdnq-uint8',
         'SD-Next/Qwen-3.5-4B-sdnq-uint4',
+        'prithivMLmods/Gliese-Qwen3.5-9B-Abliterated-Caption',
         'trohrbaugh/gemma-4-E4B-it-heretic-ara',
         'trohrbaugh/Qwen3.5-9B-heretic-v2',
     ]
@@ -67,6 +74,8 @@ class Options:
         # IBM Granite
         'ibm-granite/granite-4.2-3b': {},
         'ibm-granite/granite-4.2-8b': {},
+        # ZAYA
+        'Zyphra/ZAYA1.5-8B-Diffusion': {},
         # Qwen3.5
         'Qwen/Qwen3.5-0.8B': {},
         'Qwen/Qwen3.5-2B': {},
@@ -121,16 +130,35 @@ class Options:
         'mistralai/Ministral-3-8B-Instruct-2512-BF16': {},
         'mistralai/Ministral-3-3B-Reasoning-2512': {},
         'mistralai/Ministral-3-8B-Reasoning-2512': {},
+        # Liquid AI
+        'LiquidAI/LFM2.5-VL-450M': {},
+        'LiquidAI/LFM2.5-VL-3B': {},
+        'LiquidAI/LFM3-VL-2B': {'trust_remote_code': True},
+        'LiquidAI/LFM3-Omni-2B': {'trust_remote_code': True, 'generation_mode': 'text'},
         # Finetunes
         'p-e-w/gemma-4-E2B-it-heretic-ara': {},
         'trohrbaugh/gemma-4-E4B-it-heretic-ara': {},
         'trohrbaugh/Qwen3.5-9B-heretic-v2': {},
+        'prithivMLmods/Gliese-Qwen3.5-9B-Abliterated-Caption': {},
+        'TaichuAI/ZDTaichu5.0-9B': {'trust_remote_code': True},
         # GGUF
         'mradermacher/Llama-3.2-1B-Instruct-Uncensored-i1-GGUF': { # kept primarily as an example how to add gguf model
             'repo': 'meta-llama/Llama-3.2-1B-Instruct', # original repo so we can load missing components
             'type': 'llama', # required so gguf loader knows what to do
             'gguf': 'mradermacher/Llama-3.2-1B-Instruct-Uncensored-i1-GGUF', # gguf repo
             'file': 'Llama-3.2-1B-Instruct-Uncensored.i1-Q4_0.gguf', # gguf file inside repo
+        },
+        'nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB': {
+            'repo': 'nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16',
+            'type': 'gemma4',
+            'gguf': 'nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB',
+            'file': 'Nemotron-3.5-Bolt-E2B-Q4_K_M.gguf',
+        },
+        'nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB': {
+            'repo': 'nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16',
+            'type': 'gemma4',
+            'gguf': 'nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB',
+            'file': 'Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf',
         },
     }
     models_cls = {
@@ -141,6 +169,8 @@ class Options:
         'qwen2_vl': 'Qwen2VLForConditionalGeneration',
         'mistral3': 'Mistral3ForConditionalGeneration',
         'gemma4': 'Gemma4ForConditionalGeneration',
+        'lfm3_vl': 'AutoModelForImageTextToText',
+        'lfm3_omni': 'AutoModelForMultimodalLM',
     }
 
     # default = list(models)[1] # gemma-3-4b-it
