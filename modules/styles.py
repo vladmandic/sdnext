@@ -347,7 +347,7 @@ class StyleDatabase:
             self.path = opts.styles_dir
             try:
                 os.makedirs(opts.styles_dir, exist_ok=True)
-                self.save_styles(opts.styles_dir, verbose=True)
+                self.save_styles(opts.styles_dir, verbose=True, overwrite=False)
                 log.debug(f'Migrated styles: file="{legacy_file}" folder="{opts.styles_dir}"')
                 self.reload()
             except Exception as e:
@@ -539,7 +539,17 @@ class StyleDatabase:
             p.prompt = p.prompt.replace(comment, '')
             p.extra_generation_params['Comment'] = comment.replace('/*', '').replace('*/', '')
 
-    def save_styles(self, path, verbose=False):
+    def save_styles(self, path, verbose=False, *, overwrite=True):
+        def already_migrated(filename, style):
+            if not os.path.isfile(filename):
+                return False
+            try:
+                with open(filename, encoding='utf-8') as f:
+                    return json.load(f) == style
+            except (OSError, ValueError, RecursionError):
+                return False
+
+        mode = 'w' if overwrite else 'x'
         for name in list(self.styles):
             style = {
                 "name": name,
@@ -549,13 +559,25 @@ class StyleDatabase:
                 "preview": "",
             }
             keepcharacters = (' ','.','_')
-            fn = "".join(c for c in name if c.isalnum() or c in keepcharacters).strip()
-            fn = os.path.join(path, fn + ".json")
+            basename = "".join(c for c in name if c.isalnum() or c in keepcharacters).strip()
+            stem = os.path.join(path, basename)
+            fn = stem + ".json"
             try:
-                with open(fn, 'w', encoding='utf-8') as f:
-                    json.dump(style, f, indent=2)
-                    if verbose:
-                        log.debug(f'Saved style: name={name} file="{fn}"')
+                suffix = 0
+                while True:
+                    try:
+                        with open(fn, mode, encoding='utf-8') as f:
+                            json.dump(style, f, indent=2)
+                        if verbose:
+                            log.debug(f'Saved style: name={name} file="{fn}"')
+                        break
+                    except FileExistsError:
+                        if overwrite:
+                            raise
+                        if already_migrated(fn, style):
+                            break
+                        suffix += 1
+                        fn = f"{stem}_{suffix}.json"
             except Exception as e:
                 log.error(f'Failed to save style: name={name} file="{path}" error={e}')
         count = len(list(self.styles))
