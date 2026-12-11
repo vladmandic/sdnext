@@ -367,6 +367,8 @@ def on_step(step):
         entry = state['entries'].get(layer_name)
         if entry is not None:
             apply_selection(layer_name, entry, 1)
+    from modules.intel.torch_tweak import reset_torch_tweak # its backends serve the weights they were built on
+    reset_torch_tweak()
     log.debug(f'Network select: type=LoRA flip step={int(step)} layers={len(layers)} time={time.time() - t0:.2f}')
 
 

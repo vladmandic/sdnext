@@ -202,6 +202,9 @@ def compile_stablefast(sd_model):
 
 
 def compile_torch(sd_model, apply_to_components=True, op="Model"):
+    if shared.opts.cuda_compile_backend == 'torch-tweak':
+        log.warning(f"{op} compile: task=torch-tweak supports pipeline components only")
+        return sd_model
     try:
         global log_once # pylint: disable=global-statement
         t0 = time.perf_counter()
@@ -351,6 +354,10 @@ def compile_diffusers(sd_model, apply_to_components=True, op="Model"):
     elif shared.opts.cuda_compile_backend == 'pruna':
         sd_model = compile_pruna(sd_model)
         log.debug(f"{op} compile: task=pruna time={time.time()-t0:.2f}")
+    elif shared.opts.cuda_compile_backend == 'torch-tweak':
+        from modules.intel.torch_tweak import compile_torch_tweak
+        sd_model = compile_torch_tweak(sd_model, shared.opts.cuda_compile, apply_to_components, shared.opts.diffusers_offload_mode)
+        log.debug(f"{op} compile: task=torch-tweak time={time.time()-t0:.2f}")
     else:
         check_deepcache(False)
         sd_model = compile_torch(sd_model, apply_to_components=apply_to_components, op=op)
