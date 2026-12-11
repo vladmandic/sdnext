@@ -1,11 +1,13 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-10
+## Update for 2026-12-11
 
 - **Models**:
   - [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)  
     text-to-image and image editing with reference-image conditioning  
-    Ideogram 4.6 is a 9.3B flow-matching model for  using single-stream DiT and Qwen3-VL-8B-Instruct text-encoder  
+    Ideogram 4.6 is a 9.3B flow-matching modelusing single-stream DiT and Qwen3-VL-8B-Instruct text-encoder  
+    optional native prompt-enhance can be enabled in *settings -> model options -> ideogram*  
+    *note*: this is a [gated model](https://vladmandic.github.io/sdnext-docs/Gated)  
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
     new version of *6B* text-to-image model for graphic design  
   - [CircleStone Labs Anima](https://civitai.com/models/2458426/anima) new version *1.2*
@@ -29,8 +31,8 @@
   - api: handle uploads asynchronously, thanks @Jackmeson1
   - api: list schedulers, thanks @Jackmeson1
   - api: report failed video encodes, thanks @Jackmeson1
-  - api: return 500 when the selected model fails to load, thanks @Jackmeson1
   - api: return 404 for missing extra network details, thanks @Jackmeson1
+  - api: return 500 when the selected model fails to load, thanks @Jackmeson1
   - caption: correct order of caption sources
   - chat: accept advertised detailer model lists, thanks @Jackmeson1
   - chat: cancel ongoing operations correctly
@@ -47,16 +49,19 @@
   - image: add exr loader
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - image: save respect filesystem component limits, thanks @Jackmeson1
-  - image: metadata separate style text in template, thanks @Jackmeson1
   - img2img: batch processing called after twice
   - launch: fallback when uv is missing on Windows, thanks @whoashish115
+  - metadata: metadata separate style text in template, thanks @Jackmeson1
+  - metadata: restore clip skip from metadata, thanks @Jackmeson1
   - model: load model from local diffusers-folder without online repo
   - network: civitai metadata scan/refresh
-  - prompt: preserve separators around escaped brackets, thanks @Jackmeson1
+  - prompt: parser preserve prompts containing parameter keywords, thanks @Jackmeson1
+  - prompt: parser preserve separators around escaped brackets, thanks @Jackmeson1
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - styles: handle boolean values correctly, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
   - upscale: dcc correct size, thanks @Jackmeson1
+  - upscale: return exact target dimensions, thanks @Jackmeson1
   - video: correct colour shifts in vp8 and three avi presets, thanks @Jackmeson1
   - video: preserve stream display rotation in converted previews, thanks @Jackmeson1
   - watermark: return a client error for unreadable video input, thanks @Jackmeson1

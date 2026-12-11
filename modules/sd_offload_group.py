@@ -4,6 +4,7 @@ import functools
 import itertools
 import torch
 import accelerate.hooks
+import accelerate.utils
 import accelerate.utils.modeling
 from modules.logger import log
 from modules import shared, devices, sd_models
@@ -305,6 +306,8 @@ class OnDemandHook(accelerate.hooks.ModelHook):
             t1 = time.time()
             process_timer.add('onload', t1 - t0)
             s.debug_move(f'Offload: type=ondemand op=onload module={module.__class__.__name__} nonblocking={shared.opts.diffusers_offload_nonblocking} time={t1 - t0:.3f}') # working so no need to log
+        args = accelerate.utils.send_to_device(args, devices.device, non_blocking=shared.opts.diffusers_offload_nonblocking)
+        kwargs = accelerate.utils.send_to_device(kwargs, devices.device, non_blocking=shared.opts.diffusers_offload_nonblocking)
         return args, kwargs
 
 
