@@ -131,6 +131,26 @@ def apply_curly_braces_to_prompt(prompt, seed=-1):
     return prompt
 
 
+def select_file_wildcard_choice(choice: str, seed=-1) -> str:
+    # A pipe outside curly braces separates whole lines. Pipes inside braces
+    # are inline choices and must be handled by apply_curly_braces_to_prompt.
+    alternatives = []
+    start = 0
+    depth = 0
+    for index, char in enumerate(choice):
+        if char == '{':
+            depth += 1
+        elif char == '}' and depth > 0:
+            depth -= 1
+        elif char == '|' and depth == 0:
+            alternatives.append(choice[start:index])
+            start = index + 1
+    if alternatives:
+        alternatives.append(choice[start:])
+        choice = random.choice(alternatives).strip()
+    return apply_curly_braces_to_prompt(choice, seed)
+
+
 def apply_file_wildcards(prompt, replaced = None, not_found = None, recursion=0, seed=-1, p: StableDiffusionProcessing | None = None):
     if not_found is None:
         not_found = []
@@ -153,8 +173,7 @@ def apply_file_wildcards(prompt, replaced = None, not_found = None, recursion=0,
                         lines = [line for line in lines if len(line) > 0]
                         if len(lines) > 0:
                             choice = random.choice(lines)
-                            if '|' in choice:
-                                choice = random.choice(choice.split('|')).strip(' []{}\n')
+                            choice = select_file_wildcard_choice(choice, seed)
                             prompt = prompt.replace(f"__{wildcard}__", choice, 1)
                             if debug_enabled:
                                 log.debug(f'Apply wildcard: select="{wildcard}" choice="{choice}" file="{file}" choices={len(lines)}')
