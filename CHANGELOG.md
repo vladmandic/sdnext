@@ -17,7 +17,11 @@
     also available as pre-quantized *sdnq-uint4*  
   - [Google Nano Banana 3](https://cloud.google.com/blog/products/ai-machine-learning/announcing-nano-banana-3)
 - **LLM**: *Caption, Prompt-Enhance, Story-Mode*  
-  two new *tagger* models, two large optimized *VLMs*, three text-only *LLMs* and nice small & fast `LFM` *VLMs* 
+  two new *tagger* models, two large optimized *VLMs*, three text-only *LLMs* and nice small & fast `LFM` *VLMs*  
+  plus capability to use OpenAI client for any openai-compatible endpoint  
+  - add OpenAI client
+    set in *settings -> access tokens -> OpenAI client*  
+    allows usage of any openai-compatible endpoint, including self-hosted LLM  
   - add [LFM2.5-VL-450M](https://huggingface.co/LiquidAI/LFM2.5-VL-450M) (text & vision)
   - add [LFM2.5-VL-3B](https://huggingface.co/LiquidAI/LFM2.5-VL-3B) (text & vision)
   - add [LFM3-VL-2B](https://huggingface.co/LiquidAI/LFM3-VL-2B) (text & vision)

@@ -783,6 +783,7 @@ def create_settings(cmd_opts):
         "token_openai_sep": OptionInfo("<h2>OpenAI client</h2>", "", gr.HTML),
         "openai_endpoint": OptionInfo('', 'OpenAI endpoint', gr.Textbox, env_var='OPENAI_API_URL'),
         "openai_api_key": OptionInfo('', 'OpenAI API key', gr.Textbox, {"lines": 2}, secret=True, env_var='OPENAI_API_KEY'),
+        "openai_model": OptionInfo('', 'OpenAI model', gr.Textbox, env_var='OPENAI_MODEL'),
         "token_google_sep": OptionInfo("<h2>Google GenAI</h2>", "", gr.HTML),
         "google_api_key": OptionInfo("", "Google cloud API key", gr.Textbox, {"lines": 2}, secret=True, env_var='GOOGLE_API_KEY'),
         "google_use_vertexai": OptionInfo(False, "Google cloud use VertexAI endpoints"),
