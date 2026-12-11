@@ -3,10 +3,11 @@
 ## Update for 2026-12-11
 
 - **Models**:
-  - [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)  
+  - [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
     text-to-image and image editing with reference-image conditioning  
     Ideogram 4.6 is a 9.3B flow-matching modelusing single-stream DiT and Qwen3-VL-8B-Instruct text-encoder  
     optional native prompt-enhance can be enabled in *settings -> model options -> ideogram*  
+    available as original `bf16` and pre-quantized `sdnq-uint4`  
     *note*: this is a [gated model](https://vladmandic.github.io/sdnext-docs/Gated)  
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
     new version of *6B* text-to-image model for graphic design  

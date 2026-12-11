@@ -398,5 +398,13 @@
     "extras": "sampler: Default, cfg_scale: 3.0, steps: 50",
     "size": 27.22,
     "date": "2026 October"
+  },
+  "Ideogram 4.6 dev sdnq-uint4": {
+    "path": "OzzyGT/ideogram_4_6_dev_sdnq_dynamic_4bit",
+    "preview": "ideogram-ai--Ideogram-4.6-dev.jpg",
+    "desc": "Based on Ideogram 4.6 dev: pre-quantized using SDNQ dynamic uint4.",
+    "extras": "sampler: Default, steps: 12, width: 2048, height: 1152",
+    "size": 10.5,
+    "date": "2026 December"
   }
 }
