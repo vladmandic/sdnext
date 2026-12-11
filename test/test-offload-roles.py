@@ -497,6 +497,26 @@ def test_ondemand_offload_hands_back_the_loaded_tensors():
     return True
 
 
+def test_ondemand_moves_inputs_to_execution_device():
+    device = accelerator()
+    if device is None:
+        return True
+    module = PlainModule()
+    pipe = FakePipe({'vae': module})
+    orig_device = sd_offload_group.devices.device
+    sd_offload_group.devices.device = device
+    try:
+        sd_offload_group.apply_group_offload_ondemand(module)
+        output = module(torch.ones(1, 4))
+        assert sd_offload_group.devices.same_device(output.device, device), f'input/output remained on {output.device}'
+        sd_offload_group.offload_ondemand(pipe, force=True)
+        assert next(module.parameters()).device.type == 'cpu', 'the component should return to cpu after its seam'
+    finally:
+        sd_offload_group.offload_ondemand(pipe, force=True)
+        sd_offload_group.devices.device = orig_device
+    return True
+
+
 def test_hook_removal_hands_an_onloaded_module_back():
     device = accelerator()
     if device is None:
@@ -691,6 +711,143 @@ def test_module_names_reads_specs_on_modular_pipelines():
     names = sd_offload_utils.get_module_names(pipe)
     assert names == ['transformer', 'transformer_2', 'vae'], f'got {names}'
     assert 'canvas_short_edge' not in names, 'config scalars must not be enumerated'
+
+
+def test_prompt_enhancer_components_are_discovered_for_offload():
+    import pipelines.model_ideogram46 as ideogram
+    from unittest.mock import patch
+
+    class FakeComponent(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.config = types.SimpleNamespace(block_out_channels=[1, 1])
+
+    class FakeEncoder(FakeComponent):
+        def __init__(self):
+            super().__init__()
+            self.adapters_enabled = False
+
+        def enable_adapters(self):
+            self.adapters_enabled = True
+
+        def disable_adapters(self):
+            self.adapters_enabled = False
+
+    class FakeUpsampler:
+        def __init__(self, text_encoder):
+            self.text_encoder = text_encoder
+            self.components = {'text_encoder': self.text_encoder, 'tokenizer': FakeComponent()}
+
+        def __call__(self, *, prompt, output):
+            assert self.text_encoder.adapters_enabled
+            assert output == 'prompt'
+            return f'{prompt} enhanced'
+
+    text_encoder = FakeEncoder()
+    upsampler = FakeUpsampler(text_encoder)
+    component = ideogram.PromptEnhancerModule(upsampler, shared_text_encoder=text_encoder)
+    pipe = ideogram.Ideogram46Pipeline(
+        scheduler=FakeComponent(),
+        vae=FakeComponent(),
+        text_encoder=text_encoder,
+        tokenizer=FakeComponent(),
+        transformer=FakeEncoder(),
+        upsampler=component,
+    )
+    names = sd_offload_utils.get_module_names(pipe)
+    assert 'upsampler' in names, f'got {names}'
+    assert pipe.components['upsampler'] is component
+    assert component.text_encoder is pipe.text_encoder
+    assert all(module is not component.text_encoder for module in component.modules()), 'shared encoder must not be registered twice'
+    assert sd_offload_group.group_offload_role('upsampler', component) == 'ondemand'
+    with patch.object(ideogram, 'shared', types.SimpleNamespace(sd_model=pipe)):
+        assert ideogram.prompt_enhance('hello') == 'hello enhanced'
+    assert not upsampler.text_encoder.adapters_enabled
+
+
+def test_prompt_enhancer_routes_quantization_to_text_encoder():
+    import pipelines.model_ideogram46 as ideogram
+    from unittest.mock import patch
+
+    class FakeComponent(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.config = types.SimpleNamespace(block_out_channels=[1, 1])
+
+    class FakeEncoder(FakeComponent):
+        quantization_method = 'SDNQ'
+
+        def __init__(self):
+            super().__init__()
+            self.adapter_calls = []
+
+        def load_adapter(self, *args, **kwargs):
+            self.adapter_calls.append(kwargs)
+
+    class FakeUpsampler:
+        def __init__(self):
+            self.text_encoder = None
+            self.components = {'text_encoder': None, 'tokenizer': FakeComponent()}
+            self.load_calls = []
+
+        def load_components(self, **kwargs):
+            self.load_calls.append(kwargs)
+
+        def update_components(self, **components):
+            self.components.update(components)
+            for name, component in components.items():
+                setattr(self, name, component)
+
+    quantization_config = object()
+    load_args = {'torch_dtype': torch.float32, 'revision': 'test-revision', 'device_map': 'cpu'}
+    upsampler = FakeUpsampler()
+    text_encoder = FakeEncoder()
+    pipe = ideogram.Ideogram46Pipeline(
+        scheduler=FakeComponent(),
+        vae=FakeComponent(),
+        text_encoder=text_encoder,
+        tokenizer=FakeComponent(),
+        transformer=FakeEncoder(),
+    )
+
+    with (
+        patch.object(ideogram.model_quant, 'get_dit_args', return_value=(load_args, {'quantization_config': quantization_config})) as get_dit_args,
+        patch.object(ideogram.diffusers.ModularPipeline, 'from_pretrained', return_value=upsampler) as from_pretrained,
+        patch('peft.tuners.tuners_utils.cast_adapter_dtype'),
+    ):
+        ideogram.load_prompt_enhancer(pipe)
+
+    get_dit_args.assert_called_once_with({}, module='TE', device_map=True, allow_quant=False)
+    assert 'quantization_config' not in from_pretrained.call_args.kwargs, 'quantization must not be sent to pipeline config loading'
+    assert upsampler.text_encoder is pipe.text_encoder, 'enhancer should reuse the main pipeline text encoder'
+    assert len(upsampler.load_calls) == 1, f'got {len(upsampler.load_calls)} component-loading calls'
+    component_args = upsampler.load_calls[0]
+    assert 'quantization_config' not in component_args, 'shared text encoder must not be quantized or loaded a second time'
+    assert component_args['dtype'] == ideogram.devices.dtype, f'got dtype={component_args.get("dtype")}'
+    assert sd_offload_group.group_offload_role('text_encoder', text_encoder) == 'ondemand', 'autoregressive encoder should load once per prompt, not once per token'
+    assert sd_offload_group.group_offload_role('upsampler', pipe.upsampler) == 'ondemand', 'enhancer head should load once per prompt, not once per token'
+    assert pipe.after_prompt_encode is ideogram.offload_prompt_enhancer, 'the prompt encode seam should release the on-demand components'
+    assert len(text_encoder.adapter_calls) == 2, f'got {len(text_encoder.adapter_calls)} adapter loads'
+    assert all(call.get('adapter_kwargs', {}).get('cache_dir') == ideogram.shared.opts.hfcache_dir for call in text_encoder.adapter_calls), 'adapter loads must use the Hugging Face cache'
+    assert all('cache_dir' not in call for call in text_encoder.adapter_calls), 'cache_dir must be passed through adapter_kwargs'
+    assert text_encoder.adapter_calls[1].get('hotswap') is True, 'the second adapter load should retain hotswap behavior'
+    assert pipe.text_encoder.quantization_method == 'SDNQ', 'shared text encoder should retain its quantization marker'
+
+
+def test_prompt_enhancer_offloads_after_text_encoding():
+    import pipelines.model_ideogram46 as ideogram
+    from unittest.mock import patch
+
+    pipe = object()
+    embeddings = object()
+    with (
+        patch.object(ideogram, 'shared', types.SimpleNamespace(sd_model=pipe)),
+        patch.object(ideogram.sd_models, 'offload_ondemand') as offload,
+    ):
+        result = ideogram.offload_prompt_enhancer(embeddings)
+
+    assert result is embeddings, 'the callback must preserve encoded embeddings'
+    offload.assert_called_once_with(pipe, include=['text_encoder', 'upsampler'], reason='text encode')
 
 
 def test_module_names_ignores_the_component_registry_on_classic_pipelines():
@@ -922,6 +1079,7 @@ def run_all():
         test_ondemand_apply_leaves_weights_on_cpu,
         test_resident_placement_clears_the_ondemand_stamp,
         test_ondemand_offload_hands_back_the_loaded_tensors,
+        test_ondemand_moves_inputs_to_execution_device,
         test_hook_removal_hands_an_onloaded_module_back,
         test_group_offload_hands_back_the_loaded_tensors,
         test_no_split_units_are_the_outermost_declared_layers,
@@ -935,6 +1093,9 @@ def run_all():
     cat = category('enumeration')
     for fn in [
         test_module_names_reads_specs_on_modular_pipelines,
+        test_prompt_enhancer_components_are_discovered_for_offload,
+        test_prompt_enhancer_routes_quantization_to_text_encoder,
+        test_prompt_enhancer_offloads_after_text_encoding,
         test_module_names_ignores_the_component_registry_on_classic_pipelines,
     ]:
         run_test(cat, fn)
