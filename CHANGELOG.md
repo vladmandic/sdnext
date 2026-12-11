@@ -33,7 +33,12 @@
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
     *note*: enable in *settings -> model loading -> load convrot models ...* and set offload mode to *group*  
+- **Changes**
+  - all access tokens are unified in *settings -> access tokens*
 - [SDNQ](https://github.com/Disty0/sdnq) updates
+- **Coding**  
+  expand AI/ML instructions and skills: try using your favorite AI assistant to contribute to SD.Next development!  
+  see [instructions](https://github.com/vladmandic/sdnext/blob/dev/AGENTS.md) and [skills](https://github.com/vladmandic/sdnext/blob/dev/.github/skills/README.md) for details  
 - **Internal**:
   - improve `python==3.14` experimental support  
     *note*: some packages do not exist as pre-built wheels, so building from source may be required  
