@@ -61,7 +61,7 @@ def prompt_enhance(prompt: str) -> str: # triggered by hijack_encode_prompt
     finally:
         upsampler.text_encoder.disable_adapters()
     t1 = time.time()
-    log.debug(f'Encode: enhance time={t1 - t0:.2f}')
+    log.debug(f'Encode: enhance original="{prompt}" time={t1 - t0:.2f}')
     return upsampled_prompt
 
 
