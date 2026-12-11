@@ -1400,7 +1400,6 @@
     {"id": "", "label": "ONNX Execution Provider", "localized": "", "hint": "Hardware acceleration provider backend for ONNX Runtime (e.g. <b>CUDA</b>, <b>DirectML</b>, <b>CPU</b>)", "ui": "settings_backends"},
     {"id": "", "label": "ONNX Model File", "localized": "", "hint": "File path to Open Neural Network Exchange (<code>.onnx</code>) model file", "ui": "chainner"},
     {"id": "", "label": "ONNX unload base model when processing refiner", "localized": "", "hint": "Unload base model when the refiner is being converted/optimized/processed", "ui": "settings_backends"},
-    {"id": "", "label": "OpenAI interface", "localized": "", "hint": "Connect to OpenAI compatible API endpoint for prompt enhancement"},
     {"id": "", "label": "OpenBody", "localized": "", "hint": "Human full-body keypoint and skeleton detection preprocessor", "ui": "control"},
     {"id": "", "label": "OpenCLiP", "localized": "", "hint": "Analyze image using CLiP model via OpenCLiP", "ui": "caption"},
     {"id": "", "label": "OpenCLiP: chunk size", "localized": "", "hint": "Batch chunk size for CLIP embedding feature comparisons"},

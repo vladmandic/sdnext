@@ -253,8 +253,7 @@ class APIProcess:
             custom_args=req.custom_args,
             process_words=req.process_words,
             semantic_threshold=req.semantic_threshold,
-            embedding_similarity=req.embedding_similarity,
-            use_openai=req.use_openai
+            embedding_similarity=req.embedding_similarity
         )
         res = models.ResPromptEnhance(prompt=prompt, seed=seed)
         return res

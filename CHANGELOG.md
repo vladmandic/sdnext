@@ -16,6 +16,19 @@
     in *Base, Aesthetic and Turbo* variants   
     also available as pre-quantized *sdnq-uint4*  
   - [Google Nano Banana 3](https://cloud.google.com/blog/products/ai-machine-learning/announcing-nano-banana-3)
+- **LLM**: *Caption, Prompt-Enhance, Story-Mode*  
+  two new *tagger* models, two large optimized *VLMs*, three text-only *LLMs* and nice small & fast `LFM` *VLMs* 
+  - add [LFM2.5-VL-450M](https://huggingface.co/LiquidAI/LFM2.5-VL-450M) (text & vision)
+  - add [LFM2.5-VL-3B](https://huggingface.co/LiquidAI/LFM2.5-VL-3B) (text & vision)
+  - add [LFM3-VL-2B](https://huggingface.co/LiquidAI/LFM3-VL-2B) (text & vision)
+  - add [LFM3-Omni-2B](https://huggingface.co/LiquidAI/LFM3-Omni-2B) (text & vision)
+  - add [Gliese-Qwen3.5-9B-Abliterated-Caption](https://huggingface.co/prithivMLmods/Gliese-Qwen3.5-9B-Abliterated-Caption) (text & vision)
+  - add [ZDTaichu5.0-9B](https://huggingface.co/TaichuAI/ZDTaichu5.0-9B) (text & vision)
+  - add [Camie Tagger v2](https://huggingface.co/Camais03/camie-tagger-v2) (vision-only)
+  - add [PixAI Tagger v1.0](https://huggingface.co/pixai-labs/pixai-tagger-v1.0) (vision-only)
+  - add [ZAYA1.5-8B-Diffusion](https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion) (text-only)
+  - add [NVIDIA-Nemotron-3.5-Bolt-E2B-2GB](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB) (text-only)
+  - add [NVIDIA-Nemotron-3.5-Bolt-E4B-4GB](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB) (text-only)
 - **Features**
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
@@ -28,6 +41,7 @@
     *note*: `onnxruntime` does not exist for `python==3.15`  
   - restructure job tracking  
     impacts logging/report/tracing/previews  
+  - remove internal openai server
 - **Fixes**:
   - api: handle uploads asynchronously, thanks @Jackmeson1
   - api: list schedulers, thanks @Jackmeson1
