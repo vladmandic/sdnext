@@ -152,6 +152,8 @@ def api_progress(req: ProgressRequest):
         res = InternalProgressResponse(
             job='Starting',
             textinfo=textinfo,
+            queued=queued,
+            completed=completed,
         )
     else:
         res = InternalProgressResponse(

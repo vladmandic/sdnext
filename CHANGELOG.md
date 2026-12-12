@@ -1,6 +1,6 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-11
+## Update for 2026-12-12
 
 - **Models**:
   - [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
@@ -88,6 +88,7 @@
   - upscale: return exact target dimensions, thanks @Jackmeson1
   - video: correct colour shifts in vp8 and three avi presets, thanks @Jackmeson1
   - video: preserve stream display rotation in converted previews, thanks @Jackmeson1
+  - video: fix minimax preview using stale shape
   - watermark: return a client error for unreadable video input, thanks @Jackmeson1
 
 ### Highlights for 2026-12-02

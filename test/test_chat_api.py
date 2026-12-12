@@ -907,6 +907,33 @@ class TestChatApiRegistration(unittest.TestCase):
         self.assertEqual(models.name, 'model')
         self.assertEqual(models.choices, ['Base Model'])
 
+    def test_queued_progress_reports_queued_state_before_task_starts(self):
+        task_id = 'task(progress-test)'
+        state = SimpleNamespace(
+            sampling_step=0,
+            sampling_steps=1,
+            batch_no=0,
+            batch_count=0,
+            time_start=None,
+            textinfo='',
+            job='',
+            current_image_sampling_step=0,
+            preview_job='',
+            id_live_preview=-1,
+        )
+        with patch.object(progress, 'current_task', None), \
+                patch.dict(progress.pending_tasks, {task_id: 0}), \
+                patch.object(progress, 'finished_tasks', []), \
+                patch.object(shared, 'state', state):
+            response = progress.api_progress(
+                progress.ProgressRequest(id_task=task_id, id_live_preview=-1),
+            )
+
+        self.assertFalse(response.active)
+        self.assertTrue(response.queued)
+        self.assertFalse(response.completed)
+        self.assertEqual(response.textinfo, 'Queued')
+
     def test_chat_progress_ends_when_chat_operation_finishes_with_stale_shared_job(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             db_path = os.path.join(temp_dir, 'chat.db')

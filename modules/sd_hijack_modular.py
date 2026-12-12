@@ -31,8 +31,11 @@ def modular_step(components: diffusers.modular_pipelines.ModularPipeline, state:
             log.trace(f'Modular step: step={shared.state.sampling_step} latent={list(state.latents.shape)}')
         if shared.opts.live_preview_force and not shared.state.api:
             from modules.sd_samplers_common import samples_decode
-            image = samples_decode(shared.state.current_latent)
-            shared.state.assign_current_image(image)
+            if shared.state.current_latent.ndim in (3, 4, 5):
+                image = samples_decode(shared.state.current_latent)
+                shared.state.assign_current_image(image)
+            elif shared.state.sampling_step == 1:
+                log.warning(f'Modular preview: unsupported latent shape={list(shared.state.current_latent.shape)}; skipping')
     if shared.state.interrupted or shared.state.skipped:
         raise AssertionError('Interrupted...')
     if shared.state.paused:
@@ -50,6 +53,12 @@ def modular_intercept(self, components, state: diffusers.modular_pipelines.modul
     block = type(self).__name__
     # run code before block call
     result = self.__orig_call__(components, state, *args, **kwargs)
+    if getattr(components, 'custom_unpack_latents', None) is not None and isinstance(result, tuple) and len(result) > 1:
+        values = getattr(result[1], 'values', None)
+        if isinstance(values, dict):
+            geometry = tuple(values.get(name) for name in ('num_latent_frames', 'latent_height', 'latent_width'))
+            if all(value is not None for value in geometry):
+                components.sdnext_video_latent_geometry = geometry
     t1 = time.time()
     timer.blocks.add(block, t1 - t0)
     # run code after block call
