@@ -57,6 +57,8 @@
   - api: report failed video encodes, thanks @Jackmeson1
   - api: return 404 for missing extra network details, thanks @Jackmeson1
   - api: return 500 when the selected model fails to load, thanks @Jackmeson1
+  - api: secure upload endpoint
+  - api: reject post requests with cross-site origin, thanks @musicurgy
   - caption: correct order of caption sources
   - chat: accept advertised detailer model lists, thanks @Jackmeson1
   - chat: cancel ongoing operations correctly
@@ -70,6 +72,7 @@
   - chat: stop scripts at session transitions, thanks @Jackmeson1
   - cloud: invalidate api keys on change
   - framepack: fix layernorm imports
+  - git: parse full git version, thanks @samwancd
   - image: add exr loader
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - image: save respect filesystem component limits, thanks @Jackmeson1
@@ -81,14 +84,15 @@
   - network: civitai metadata scan/refresh
   - prompt: parser preserve prompts containing parameter keywords, thanks @Jackmeson1
   - prompt: parser preserve separators around escaped brackets, thanks @Jackmeson1
+  - requirements: guard against incompatible numexpr, thanks @samwancd
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - styles: handle boolean values correctly, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
   - upscale: dcc correct size, thanks @Jackmeson1
   - upscale: return exact target dimensions, thanks @Jackmeson1
   - video: correct colour shifts in vp8 and three avi presets, thanks @Jackmeson1
-  - video: preserve stream display rotation in converted previews, thanks @Jackmeson1
   - video: fix minimax preview using stale shape
+  - video: preserve stream display rotation in converted previews, thanks @Jackmeson1
   - watermark: return a client error for unreadable video input, thanks @Jackmeson1
 
 ### Highlights for 2026-12-02

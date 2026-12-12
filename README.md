@@ -182,7 +182,7 @@ Plus **Docker** container recipes for: [CUDA, ROCm, Intel IPEX and OpenVINO](htt
 
 ## Getting started
 
-Follow the [installation guide](https://vladmandic.github.io/sdnext-docs/Installation/) for prerequisites and platform-specific setup. For advanced options, see [advanced installation](https://vladmandic.github.io/sdnext-docs/Advanced-Install/) and [command-line arguments](https://vladmandic.github.io/sdnext-docs/CLI-Arguments/). There is also an [installation walkthrough](https://www.youtube.com/watch?v=nWTnTyFTuAs).
+Follow the [installation guide](https://vladmandic.github.io/sdnext-docs/Installation/) for prerequisites and platform-specific setup. Once installed, follow the [Getting Started guide](https://vladmandic.github.io/sdnext-docs/Getting-Started/) to generate your first image. For advanced options, see [advanced installation](https://vladmandic.github.io/sdnext-docs/Advanced-Install/) and [command-line arguments](https://vladmandic.github.io/sdnext-docs/CLI-Arguments/). There is also an [installation walkthrough](https://www.youtube.com/watch?v=nWTnTyFTuAs).
 
 > [!TIP]
 > For platform-specific instructions, see:  
@@ -229,15 +229,15 @@ Assumes Git and Python are installed. Select a supported Python version; see the
 
 Download the latest `exe` from [SD.Next Launcher Releases](https://github.com/vladmandic/sdnext-launcher/releases) - And run it!  
 > [!TIP]
-> The All-in-One UI includes all necessary tools, so you don't need to install anything separately.
+> The All-in-One UI includes all necessary tools, so you don't need to install anything separately. See the [Launcher guide](https://vladmandic.github.io/sdnext-docs/Launcher/) for installation steps and system requirements.
 
 ## Community and Support
 
-Start with the [documentation](https://vladmandic.github.io/sdnext-docs/). For feature history and release notes, see the [changelog](https://vladmandic.github.io/sdnext-docs/CHANGELOG/). Ask questions on [Discord](https://discord.gg/VjvR2tabEX) or [GitHub Discussions](https://github.com/vladmandic/sdnext/discussions); report bugs through [GitHub Issues](https://github.com/vladmandic/sdnext/issues).
+Start with the [documentation](https://vladmandic.github.io/sdnext-docs/). For feature history and release notes, see the [changelog](https://vladmandic.github.io/sdnext-docs/CHANGELOG/). For a side-by-side overview of image-generation apps, see the [app comparison](https://vladmandic.github.io/sdnext-docs/Compare/). Ask questions on [Discord](https://discord.gg/VjvR2tabEX) or [GitHub Discussions](https://github.com/vladmandic/sdnext/discussions); report bugs through [GitHub Issues](https://github.com/vladmandic/sdnext/issues).
 
 ### Credits
 
-SD.Next builds on the original codebase from [AUTOMATIC1111's Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui).
+SD.Next builds on the original codebase from [AUTOMATIC1111 Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) and [HuggingFace Diffusers](https://github.com/huggingface/diffusers).
 
 ### Development and Contributing
 

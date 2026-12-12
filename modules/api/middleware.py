@@ -2,7 +2,9 @@ import ssl
 import time
 import logging
 import asyncio
+import re
 from asyncio.exceptions import CancelledError
+from urllib.parse import urlparse
 import anyio
 import starlette
 import uvicorn
@@ -71,6 +73,19 @@ def setup_logging(debug: bool = False):
             asyncio_logger.addHandler(handler)
 
 
+def is_cross_origin(req: Request, origins: list[str], cors_regex: str | None) -> bool:
+    if req.method in ('GET', 'HEAD', 'OPTIONS'):
+        return False
+    origin = req.headers.get('origin')
+    if origin and ('*' in origins or origin in origins or (cors_regex and re.fullmatch(cors_regex, origin))):
+        return False
+    cross = req.headers.get('sec-fetch-site', '').lower() == 'cross-site'
+    host = req.headers.get('host')
+    if origin:
+        cross = cross or not host or urlparse(origin).netloc.casefold() != host.casefold()
+    return cross
+
+
 def setup_middleware(app: FastAPI, cmd_opts):
     ssl._create_default_https_context = ssl._create_unverified_context # pylint: disable=protected-access
     from fastapi.middleware.cors import CORSMiddleware
@@ -91,6 +106,8 @@ def setup_middleware(app: FastAPI, cmd_opts):
     @app.middleware("http")
     async def api_preprocess(req: Request, call_next):
         try:
+            if is_cross_origin(req, origins, cmd_opts.cors_regex):
+                return JSONResponse(status_code=403, content={'error': 'cross-origin request rejected'})
             ts = time.time()
             res: Response = await call_next(req)
             duration = str(round(time.time() - ts, 4))
