@@ -254,6 +254,88 @@ def test_ltx_keyframe_tokens_left_out():
     return True
 
 
+def test_minimax_video_latents_use_pipeline_geometry():
+    from modules import sd_hijack_modular
+    from diffusers.modular_pipelines.minimax_h3.before_denoise import patchify_video_latents
+    from pipelines.minimax.minimax_latents import unpack_latents
+
+    video = torch.randn(1, 24, 37, 36, 64, generator=torch.Generator().manual_seed(42))
+    patch_size = (1, 2, 2)
+    packed = patchify_video_latents(video, patch_size)
+    condition_rows = torch.randn(36 * 64 // 4, 24 * 4, generator=torch.Generator().manual_seed(43))
+    latents = torch.cat((condition_rows, packed))
+    state = SimpleNamespace(
+        latents=latents,
+        num_condition_video_rows=len(condition_rows),
+    )
+    components = SimpleNamespace(
+        custom_unpack_latents=unpack_latents,
+        patch_size=patch_size,
+        vae_latent_channels=24,
+    )
+    layout_state = SimpleNamespace(values={
+        'num_latent_frames': video.shape[2],
+        'latent_height': video.shape[3],
+        'latent_width': video.shape[4],
+    })
+
+    class LayoutBlock:
+        def __init__(self):
+            self.__orig_call__ = lambda pipeline, block_state: (pipeline, block_state)
+
+    sd_hijack_modular.modular_intercept(LayoutBlock(), components, layout_state)
+    unpacked = unpack_latents(latents, components, state)
+    assert unpacked.shape == video.shape, f'unpacked {tuple(unpacked.shape)}'
+    assert torch.equal(unpacked, video), 'unpacked latents do not match pipeline geometry'
+    return True
+
+
+def test_video_preview_preserves_batch_for_approximate_decoders():
+    samples = torch.randn(1, 24, 7, 8, 8, generator=torch.Generator().manual_seed(42))
+    sentinel = object()
+    saved_decode = sd_samplers_common.single_sample_to_image
+    expected = {
+        'Micro': (1, 24, 7, 8, 8),
+        'Tiny': (1, 24, 7, 8, 8),
+        'Full': (24, 7, 8, 8),
+    }
+    try:
+        for approximation, shape in expected.items():
+            seen = []
+            sd_samplers_common.single_sample_to_image = lambda sample, method=None, result=seen: result.append(tuple(sample.shape)) or sentinel
+            decoded = sd_samplers_common.samples_decode(samples, approximation)
+            assert decoded is sentinel and seen == [shape], f'method={approximation} decoded={decoded} seen={seen}'
+    finally:
+        sd_samplers_common.single_sample_to_image = saved_decode
+    return True
+
+
+def test_modular_preview_skips_packed_latents():
+    from modules import sd_hijack_modular
+
+    state = SimpleNamespace(latents=torch.randn(4, 96, generator=torch.Generator().manual_seed(42)))
+    components = SimpleNamespace(custom_unpack_latents=lambda latents, *_args: latents)
+    saved_decode = sd_samplers_common.samples_decode
+    saved_sync = sd_hijack_modular.torch_sync
+    saved_force = shared.opts.data.get('live_preview_force', None)
+    saved_api = shared.state.api
+    decoded = []
+    try:
+        sd_samplers_common.samples_decode = lambda *args, **kwargs: decoded.append(args)
+        sd_hijack_modular.torch_sync = lambda: None
+        shared.opts.data['live_preview_force'] = True
+        shared.state.begin('Inference')
+        sd_hijack_modular.modular_step(components, state)
+    finally:
+        shared.state.end()
+        shared.state.api = saved_api
+        shared.opts.data['live_preview_force'] = saved_force
+        sd_samplers_common.samples_decode = saved_decode
+        sd_hijack_modular.torch_sync = saved_sync
+    assert not decoded, f'packed latent was sent to preview decoder: {decoded}'
+    return True
+
+
 def test_preview_reads_published_values_once():
     """Red before the fix: the preview read the latent twice and the model output four times, each read a point where the callback can swap it."""
     reads = {'current_latent': 0, 'current_noise_pred': 0}
@@ -311,6 +393,9 @@ def run_all():
         test_preview_reads_published_values_once,
         test_ltx_packed_latent_published_as_middle_frame,
         test_ltx_keyframe_tokens_left_out,
+        test_minimax_video_latents_use_pipeline_geometry,
+        test_video_preview_preserves_batch_for_approximate_decoders,
+        test_modular_preview_skips_packed_latents,
     ]:
         run_test(cat, fn)
 

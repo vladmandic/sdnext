@@ -117,7 +117,9 @@ def samples_decode(samples, approximation=None):
     if samples is None:
         return get_missing_img('no latents')
     elif samples.ndim == 5:
-        return single_sample_to_image(samples, approximation) # video latent
+        method = approximation or shared.opts.show_progress_type
+        video = samples[:1] if method in ('Micro', 'Tiny') else samples[0]
+        return single_sample_to_image(video, approximation) # video latent
     elif samples.ndim == 4: # batch of images
         return samples_to_image_grid(samples, approximation) # handle batch
     elif samples.ndim == 3: # single image
