@@ -690,16 +690,17 @@ def check_git():
             sys.exit(1)
     else:
         git_version = git('--version', folder=None, ignore=False)
-        git_version = git_version.split()[-1].strip()
-        match = re.match(r'^(\d+)\.(\d+)', git_version)
+        match = re.match(r'^\D*(\d+(?:\.\d+)+)', git_version.strip())
         if match is None:
             log.error(f'Git: unable to parse version="{git_version}" minimum required=2.25')
             if not args.ignore:
                 sys.exit(1)
-        elif tuple(map(int, match.groups())) < (2, 25):
-            log.error(f'Git: version={git_version} minimum required=2.25')
-            if not args.ignore:
-                sys.exit(1)
+        else:
+            git_version = match.group(1)
+            if tuple(map(int, git_version.split('.'))) < (2, 25):
+                log.error(f'Git: version={git_version} minimum required=2.25')
+                if not args.ignore:
+                    sys.exit(1)
         # log.debug(f'Git: version={git_version}')
     ts('git', t_start)
     return git_version
