@@ -91,17 +91,18 @@ vlm_models = {
     "AIDC Ovis2 1B": "AIDC-AI/Ovis2-1B",
 
     # cloud
+    f"Google Gemini 4 Carbon {ui_symbols.reasoning} {ui_symbols.cloud}": "gemini-4-carbon",
+    f"Google Gemini 4 Neon {ui_symbols.reasoning} {ui_symbols.cloud}": "gemini-4-neon",
+    f"Google Gemini 4 Hydrogen {ui_symbols.reasoning} {ui_symbols.cloud}": "gemini-4-hydrogen",
     f"Google Gemini 3.8 Flash {ui_symbols.cloud}": "gemini-3.8-flash",
-    f"Google Gemini 3.7 Flash {ui_symbols.cloud}": "gemini-3.7-flash",
     f"Google Gemini 3.6 Flash {ui_symbols.cloud}": "gemini-3.6-flash",
-    f"Google Gemini 3.5 Flash {ui_symbols.cloud}": "gemini-3.5-flash",
     f"Google Gemini 3.5 Flash Lite {ui_symbols.cloud}": "gemini-3.5-flash-lite",
     f"Google Gemini 3.1 Flash Lite {ui_symbols.cloud}": "gemini-3.1-flash-lite",
     f"Google Gemini 3.1 Pro {ui_symbols.cloud}": "gemini-3.1-pro-preview",
-    f"X.AI Grok 3 {ui_symbols.cloud}": "grok-3-latest",
-    f"X.AI Grok 3 Fast {ui_symbols.cloud}": "grok-3-fast-latest",
-    f"X.AI Grok 3 Mini {ui_symbols.cloud}": "grok-3-mini-latest",
-    f"X.AI Grok 3 Mini Fast {ui_symbols.cloud}": "grok-3-mini-fast-latest",
+    f"X.AI Grok 4.7 {ui_symbols.reasoning} {ui_symbols.cloud}": "grok-4.7",
+    f"X.AI Grok 4.6 {ui_symbols.reasoning} {ui_symbols.cloud}": "grok-4.6",
+    f"X.AI Grok 4.5 {ui_symbols.reasoning} {ui_symbols.cloud}": "grok-4.5",
+    f"X.AI Grok 4.3 {ui_symbols.reasoning} {ui_symbols.cloud}": "grok-4.3",
     f"OpenAI client {ui_symbols.cloud}": "openai",
 }
 

@@ -34,6 +34,8 @@
   - add [ZAYA1.5-8B-Diffusion](https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion) (text-only)
   - add [NVIDIA-Nemotron-3.5-Bolt-E2B-2GB](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB) (text-only)
   - add [NVIDIA-Nemotron-3.5-Bolt-E4B-4GB](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB) (text-only)
+  - add [Google Gemini](https://aistudio.google.com/docs/models) supported model list: *4-Carbon, 4-Neon, 4-Hydrogen*
+  - add [X.AI Grok](https://docs.grok.com/developers/models) supported model list: *4.3, 4.5, 4.6, 4.7*
 - **Features**
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
