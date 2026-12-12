@@ -6,7 +6,7 @@ argument-hint: "Optional: request audit-only mode or name categories to refresh;
 
 # Update Homepage Model Categories
 
-Maintain the model-family sections in `ui/home/index.html` and their presentation in `ui/home/style.css`. The homepage is a static GitHub Pages site; keep all category content in the HTML and do not add runtime API dependencies.
+Maintain the model-family sections in `docs/index.html` and their presentation in `docs/style.css`. GitHub Pages publishes the repository's `docs/` directory as the site root; keep the homepage and its relative assets together there. Keep all category content in the HTML and do not add runtime API dependencies.
 
 ## When To Use
 
@@ -51,7 +51,7 @@ Maintain the model-family sections in `ui/home/index.html` and their presentatio
 1. Inspect worktree status and preserve unrelated changes.
 2. Read the homepage model section and its CSS, this skill, relevant catalog records, `wiki/Model-Support.md`, and video family definitions.
 3. Build the six selections using the category rules. Group variants before counting families. For popularity categories, perform current web research and save source URLs, dates, and the actual signal/time window used.
-4. Update only the relevant model markup in `ui/home/index.html` and category styles in `ui/home/style.css`.
+4. Update only the relevant model markup in `docs/index.html` and category styles in `docs/style.css`.
 5. Synchronize the related factual sections in `README.md`, keeping all six category selections and their links aligned while preserving README-only content and Markdown structure.
 6. Validate category counts, family grouping, release months, external links, and preservation of the full supported-model/specifications links. Compare the README category names, examples, and other changed facts against the homepage.
 7. Run `test/check-docs README.md` and targeted HTML/CSS lint if available; check JavaScript syntax if page scripts are touched. Render or inspect narrow, tablet, and desktop widths; verify there is no horizontal overflow or browser console error.

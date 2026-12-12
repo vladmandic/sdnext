@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#090c12"/>
+  <rect x="600" width="600" height="630" fill="#101a22"/>
+  <path d="M0 520C210 440 350 630 585 530s421-30 615-138v238H0Z" fill="#10232a"/>
+  <circle cx="990" cy="290" r="220" fill="#1b5b54" opacity=".22"/>
+  <g fill="none" stroke="#8be7d2" stroke-opacity=".09">
+    <path d="M650 0v630M750 0v630M850 0v630M950 0v630M1050 0v630"/>
+    <path d="M600 100h600M600 200h600M600 300h600M600 400h600M600 500h600"/>
+  </g>
+  <g font-family="DejaVu Sans" font-style="normal">
+    <text x="88" y="221" fill="#f3f7fa" font-size="82" font-weight="700">SD</text>
+    <text x="198" y="221" fill="#55e7c2" font-size="82" font-weight="700">.</text>
+    <text x="225" y="221" fill="#f3f7fa" font-size="82" font-weight="700">Next</text>
+    <rect x="91" y="266" width="82" height="4" rx="2" fill="#55e7c2"/>
+    <text x="91" y="324" fill="#c6d3dc" font-size="23">A state-of-the-art open-source web interface</text>
+    <text x="91" y="362" fill="#c6d3dc" font-size="23">for generating and editing images and video</text>
+    <text x="91" y="400" fill="#c6d3dc" font-size="23">with a wide range of diffusion models.</text>
+  </g>
+  <rect x="685" y="112" width="430" height="330" rx="19" fill="#111922" stroke="#bcebe0" stroke-opacity=".42" stroke-width="2"/>
+  <rect x="701" y="128" width="398" height="28" rx="9" fill="#0b1017"/>
+  <circle cx="719" cy="142" r="4" fill="#55e7c2"/>
+  <circle cx="735" cy="142" r="4" fill="#69b7f4"/>
+  <circle cx="751" cy="142" r="4" fill="#c1d5de" fill-opacity=".52"/>
+  <rect x="701" y="168" width="398" height="250" rx="9" fill="#174147"/>
+  <circle cx="924" cy="275" r="96" fill="#55e7c2" fill-opacity=".2"/>
+  <path d="M796 365c43-109 73-135 123-83 42-71 92-65 145 83" fill="none" stroke="#b1f5e5" stroke-opacity=".72" stroke-width="3"/>
+  <path d="M742 381h319" stroke="#b1f5e5" stroke-opacity=".22" stroke-width="2"/>
+  <rect x="730" y="184" width="87" height="7" rx="3.5" fill="#d2eee9" fill-opacity=".6"/>
+  <rect x="730" y="199" width="52" height="5" rx="2.5" fill="#d2eee9" fill-opacity=".3"/>
+  <rect x="1008" y="350" width="123" height="132" rx="13" fill="#15222c" stroke="#bcebe0" stroke-opacity=".55" stroke-width="2"/>
+  <rect x="1020" y="362" width="99" height="107" rx="7" fill="#1e5553"/>
+  <circle cx="1069" cy="409" r="28" fill="#55e7c2" fill-opacity=".44"/>
+  <path d="M1032 452c22-38 39-41 67 0" fill="none" stroke="#d4fff2" stroke-opacity=".8" stroke-width="3"/>
+</svg>
