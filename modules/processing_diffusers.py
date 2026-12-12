@@ -8,7 +8,7 @@ import diffusers
 from PIL import Image
 from modules import shared, processing, sd_models, errors, sd_hijack_hypertile, processing_vae, sd_models_compile, timer, modelstats, extra_networks, attention, modular
 from modules.logger import log
-from modules.processing_helpers import resize_hires, calculate_base_steps, calculate_hires_steps, calculate_refiner_steps, save_intermediate, update_sampler, is_txt2img, is_refiner_enabled, get_job_name, is_modular
+from modules.processing_helpers import resize_hires, calculate_base_steps, calculate_hires_steps, calculate_refiner_steps, save_intermediate, update_sampler, is_txt2img, is_refiner_enabled, get_refiner_start, get_job_name, is_modular
 from modules.processing_args import set_pipeline_args
 from modules.onnx_impl import preprocess_pipeline as preprocess_onnx_pipeline, check_parameters_changed as olive_check_parameters_changed
 from modules.lora import lora_common
@@ -451,6 +451,7 @@ def process_refine(p: processing.StableDiffusionProcessing, output):
     if (output is None) or not hasattr(output, 'images') or (output.images is None):
         return output
     if is_refiner_enabled(p):
+        refiner_start = get_refiner_start(p, hires=True)
         if shared.opts.samples_save and not p.do_not_save_samples and shared.opts.save_images_before_refiner and hasattr(shared.sd_model, 'vae'):
             save_intermediate(p, latents=output.images, suffix="-before-refiner")
         if shared.state.interrupted or shared.state.skipped:
@@ -479,14 +480,14 @@ def process_refine(p: processing.StableDiffusionProcessing, output):
                 model=shared.sd_refiner,
                 prompts=[p.refiner_prompt] if len(p.refiner_prompt) > 0 else p.prompts[i],
                 negative_prompts=[p.refiner_negative] if len(p.refiner_negative) > 0 else p.negative_prompts[i],
-                num_inference_steps=calculate_refiner_steps(p),
+                num_inference_steps=calculate_refiner_steps(p, refiner_start=refiner_start),
                 eta=sched_eta,
                 noise_level=noise_level, # StableDiffusionUpscalePipeline only
                 guidance_scale=p.cfg_image if p.cfg_image is not None and p.cfg_image > -1 else p.cfg_scale,
                 guidance_rescale=p.cfg_rescale if p.cfg_rescale is not None and p.cfg_rescale > -1 else None,
                 true_cfg_scale=p.cfg_true if p.cfg_true is not None and p.cfg_true > -1 else None,
-                denoising_start=p.refiner_start if p.refiner_start > 0 and p.refiner_start < 1 else None,
-                denoising_end=1 if p.refiner_start > 0 and p.refiner_start < 1 else None,
+                denoising_start=refiner_start if refiner_start > 0 and refiner_start < 1 else None,
+                denoising_end=1 if refiner_start > 0 and refiner_start < 1 else None,
                 image=image,
                 output_type=refiner_output_type,
                 clip_skip=p.clip_skip,

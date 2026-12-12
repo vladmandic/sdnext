@@ -33,6 +33,8 @@ def get_model_type(pipe):
         model_type = 'sd' # animatediff is compatible with sd
     elif "Kandinsky5" in name and '2I' in name:
         model_type = 'kandinsky5'
+    elif "Kandinsky5" in name and '2V' in name:
+        model_type = 'kandinsky5video'
     elif "Kandinsky3" in name:
         model_type = 'kandinsky3'
     elif "Kandinsky" in name:
@@ -121,8 +123,6 @@ def get_model_type(pipe):
         model_type = 'ernieimage'
     elif 'NucleusMoEImage' in name or 'Nucleus-Image' in name:
         model_type = 'nucleusimage'
-    elif 'NextStep' in name:
-        model_type = 'nextstep'
     elif 'XOmni' in name or 'X-Omni' in name:
         model_type = 'x-omni'
     elif 'PRXPixel' in name:
@@ -160,8 +160,6 @@ def get_model_type(pipe):
     elif 'ObjectClear' in name:
         model_type = 'sdxl'
     # video models
-    elif "Kandinsky5" in name and '2V' in name:
-        model_type = 'kandinsky5video'
     elif "CogVideo" in name:
         model_type = 'cogvideo'
     elif 'HunyuanVideo15' in name:
