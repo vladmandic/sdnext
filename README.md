@@ -48,6 +48,8 @@ SD.Next is a state-of-the-art open-source web interface for generating and editi
 - **Tune for your hardware:** Use [SDNQ quantization and attention](https://github.com/Disty0/sdnq) and CPU/GPU offloading to manage memory
 - **Make it yours:** Choose from multiple [themes](https://vladmandic.github.io/sdnext-docs/Themes/) and interface [languages](https://vladmandic.github.io/sdnext-docs/Dev-Locale), on **desktop** or **mobile**
 - **Stay current:** The built-in installer manages dependencies and updates
+- **Chat and sessions:** Use conversational commands, persistent sessions, and snapshots for image generation and post-processing in [Chat](https://vladmandic.github.io/sdnext-docs/Chat/)
+- **Automate and integrate:** Connect through the [REST API](https://vladmandic.github.io/sdnext-docs/API/) and automate tasks with [Python and JavaScript CLI examples](https://vladmandic.github.io/sdnext-docs/CLI-Tools/)
 
 See [supported workflows](#supported-workflows) and [platform guides](https://vladmandic.github.io/sdnext-docs/Platforms/) for more details.
 
@@ -68,13 +70,102 @@ See [supported workflows](#supported-workflows) and [platform guides](https://vl
 - **Generate:** Text-to-image, image-to-image, text-to-video, and image-to-video.
 - **Edit:** Image editing, inpainting, outpainting, detailer, and hires/refine.
 - **Guide:** LoRA, ControlNet, IP-Adapters, and prompt enhancement.
-- **Process:** Captioning, tagging, upscaling, interpolation, colorization, and filters.
+- **Caption:** Captioning and tagging.
+- **Process:** Upscaling, interpolation, colorization, and filters.
 - **Queue:** Schedule tasks or add them to the queue.
 - Extend workflows with custom scripts and extensions.
 
 ## Supported AI Models
 
-SD.Next supports a broad and regularly updated range of models. See the [supported models](https://vladmandic.github.io/sdnext-docs/Model-Support/) and [model specifications](https://vladmandic.github.io/sdnext-docs/Models/).
+SD.Next supports a broad and regularly updated range of models. The examples below are grouped by family and are not an exhaustive list. See the [supported models](https://vladmandic.github.io/sdnext-docs/Model-Support/) and [model specifications](https://vladmandic.github.io/sdnext-docs/Models/).
+
+### Latest
+
+The newest image-model families in SD.Next's reference catalog, grouped by family and release month.
+
+- [Ideogram 4.6 Dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev) — Dec 2026
+- [vivo BluePixel Turbo](https://huggingface.co/openvivo/BluePixel-Turbo) — Nov 2026
+- [Ming-Image 0.2 Design](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers) — Nov 2026
+- [MiniMax H3 Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image) — Nov 2026
+- [OpenMOSS MOSS-Image (Base / SFT)](https://huggingface.co/SD-Next/MOSS-Image-Base) — Oct 2026
+- [FLUX.3 Image Klein Base](https://huggingface.co/SD-Next/flux-3-image-klein-base) — Oct 2026
+- [BRIA FIBO 2.0 Dev](https://huggingface.co/briaai/Fibo-2.0-dev) — Oct 2026
+- [BRIA FIBO-Edit 1.5](https://huggingface.co/briaai/Fibo-Edit-1.5-base) — Sep 2026
+- [Qwen-Image 2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) — Sep 2026
+- [LLaDA-Image](https://huggingface.co/inclusionAI/LLaDA-Image) — Sep 2026
+
+### Popular
+
+Snapshot of current open-weight families selected from community activity and model downloads.
+
+- [Illustrious XL](https://civitai.com/models?query=Illustrious)
+- [Pony Diffusion](https://civitai.com/models?query=Pony%20Diffusion)
+- [Qwen-Image](https://huggingface.co/Qwen/Qwen-Image-2.1)
+- [MiniMax H3 Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image)
+- [Krea 2](https://huggingface.co/CalamitousFelicitousness/Krea-2-Base-Diffusers)
+- [Anima](https://huggingface.co/CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers)
+- [Stable Diffusion XL](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0)
+- [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo)
+- [FLUX](https://huggingface.co/black-forest-labs/FLUX.1-dev)
+- [Ideogram 4.6](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
+
+### Classic
+
+Established Stable Diffusion and FLUX families, including their supported core variants.
+
+- **Stable Diffusion:** [1.x (all variants), 2.1 Base and V, XL, 3.0 Medium, 3.5 Medium / Large / Large Turbo, and Stable Cascade Full / Lite](https://vladmandic.github.io/sdnext-docs/Model-Support/).
+- **FLUX:** [FLUX.1 Dev, Schnell, Fill, Depth, Kontext-Dev and Krea; FLUX.2 Dev, Klein (4B / 9B) and Klein Base (4B / 9B); FLUX.3 Klein Base](https://vladmandic.github.io/sdnext-docs/Model-Support/).
+- **Community:** [Illustrious](https://civitai.com/models?query=Illustrious) and [Pony](https://civitai.com/models?query=Pony%20Diffusion).
+
+### Editing
+
+Selected image-editing families from the reference catalog, including instruction-guided and multi-reference workflows.
+
+- [FLUX.2 Klein](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B) / [FLUX.3 Klein](https://huggingface.co/SD-Next/flux-3-image-klein-base)
+- [Ideogram 4.6](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
+- [Qwen-Image-Edit](https://huggingface.co/Qwen/Qwen-Image-Edit-2511)
+- [FLUX.1 Kontext](https://huggingface.co/black-forest-labs/FLUX.1-Kontext-dev)
+- [MiniMax H3 Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image)
+- [BRIA FIBO-Edit / FIBO 2.0](https://huggingface.co/briaai/Fibo-Edit-1.5-base)
+- [vivo BluePixel Turbo](https://huggingface.co/openvivo/BluePixel-Turbo)
+- [JoyAI Image Edit](https://huggingface.co/jdopensource/JoyAI-Image-Edit-Plus-Diffusers)
+- [HiDream-O1 Image](https://huggingface.co/HiDream-ai/HiDream-O1-Image)
+- [VIBE Image Edit](https://huggingface.co/vladmandic/VIBE-Image-Edit)
+
+### Video
+
+Popular open-weight, self-hosted video families in SD.Next's video registry.
+
+- [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3)
+- [WAN Video](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers)
+- [LTX Video](https://huggingface.co/Lightricks/LTX-2.5)
+- [nVidia Cosmos](https://huggingface.co/nvidia/Cosmos-Predict2-2B-Video2World)
+- [Hunyuan Video](https://huggingface.co/tencent/HunyuanVideo-1.5)
+
+### Other
+
+More supported model families; this selection is not exhaustive.
+
+- [AuraFlow](https://huggingface.co/fal/AuraFlow-v0.3)
+- [Chroma](https://huggingface.co/lodestones/Chroma1-HD)
+- [CogView](https://huggingface.co/zai-org/CogView4-6B)
+- [DeepFloyd IF](https://huggingface.co/DeepFloyd/IF-I-M-v1.0)
+- [Hunyuan Image](https://huggingface.co/tencent/HunyuanImage-2.1)
+- [Kandinsky](https://huggingface.co/kandinsky-community/kandinsky-3)
+- [Lumina](https://huggingface.co/Alpha-VLLM/Lumina-Image-2.0)
+- [PixArt](https://huggingface.co/PixArt-alpha/PixArt-Sigma-XL-2-1024-MS)
+- [Sana](https://huggingface.co/Efficient-Large-Model/SANA1.5_1.6B_1024px)
+- [OmniGen](https://huggingface.co/OmniGen2/OmniGen2)
+- [F-Lite](https://huggingface.co/Freepik/F-Lite)
+- [Playground AI](https://huggingface.co/playgroundai/playground-v2-256px-base)
+- [HunyuanDiT](https://github.com/Tencent/HunyuanDiT)
+- [Kolors](https://huggingface.co/Kwai-Kolors/Kolors)
+- [Meissonic](https://github.com/viiika/Meissonic)
+- [Microsoft Lens](https://huggingface.co/microsoft/Lens)
+- [Photoroom PRX](https://huggingface.co/Photoroom/prx-1024-t2i-beta)
+- [GLM-Image](https://huggingface.co/zai-org/GLM-Image)
+- [ERNIE-Image](https://huggingface.co/baidu/ERNIE-Image)
+- [LongCat Image](https://huggingface.co/meituan-longcat/LongCat-Image)
 
 ## Supported Platforms and Hardware
 
@@ -82,10 +173,10 @@ SD.Next supports a range of hardware, with GPU acceleration and CPU-only executi
 
 - *nVidia* GPUs using **CUDA** libraries on both *Windows and Linux*  
 - *AMD* GPUs using **ROCm** libraries on both *Linux and Windows*
-- *AMD* GPUs on Windows using **ZLUDA** libraries 
+- *AMD* GPUs on Windows using **ZLUDA** libraries
 - *Intel Arc* GPUs using **OneAPI** with *IPEX XPU* libraries on both *Windows and Linux*  
 - Any *CPU/GPU* or device compatible with **OpenVINO** libraries on both *Windows and Linux*  
-- *Apple M1/M2* on *OSX* using built-in support in Torch with **MPS** optimizations  
+- *Apple Silicon* using built-in support in Torch with **MPS** optimizations
 
 Plus **Docker** container recipes for: [CUDA, ROCm, Intel IPEX and OpenVINO](https://vladmandic.github.io/sdnext-docs/Docker/)
 
@@ -103,7 +194,17 @@ Follow the [installation guide](https://vladmandic.github.io/sdnext-docs/Install
 > First launch may take time while dependencies are installed  
 > If you run into issues, see [troubleshooting](https://vladmandic.github.io/sdnext-docs/Troubleshooting/) and [debugging](https://vladmandic.github.io/sdnext-docs/Debug/).
 
-**Linux or macOS**
+**Windows**
+
+```bat
+git clone https://github.com/vladmandic/sdnext
+cd sdnext
+webui.bat
+```
+
+In PowerShell, run `.\webui.ps1` instead of `webui.bat`. These instructions assume Git and Python are installed. If you prefer not to manage them yourself, use the [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher/releases).
+
+**Linux**
 
 ```bash
 git clone https://github.com/vladmandic/sdnext
@@ -111,16 +212,20 @@ cd sdnext
 ./webui.sh
 ```
 
-**Windows Command Prompt**
+Assumes Git and Python are installed.
 
-```bat
+**macOS**
+
+```bash
 git clone https://github.com/vladmandic/sdnext
 cd sdnext
-webui.bat (for Windows Command Prompt)
-webui.ps1 (for Windows PowerShell)
+export PYTHON=$(which python3.12)
+./webui.sh
 ```
 
-**Windows All-in-One UI**
+Assumes Git and Python are installed. Select a supported Python version; see the [macOS Python guide](https://vladmandic.github.io/sdnext-docs/MacOS-Python/).
+
+**Launcher**
 
 Download the latest `exe` from [SD.Next Launcher Releases](https://github.com/vladmandic/sdnext-launcher/releases) - And run it!  
 > [!TIP]

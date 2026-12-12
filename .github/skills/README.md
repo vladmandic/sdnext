@@ -76,6 +76,14 @@ This folder contains repo-local Copilot skills for recurring SD.Next tasks.
   File: `reference-catalog/SKILL.md`
   Use when maintaining and validating model reference catalogs in `data/reference*.json`, including duplicate checks, thumbnail alignment, and checking every `reference-base` entry against `wiki/Model-Support.md` and `wiki/Models.md`.
 
+- `update-models`
+  File: `update-models/SKILL.md`
+  Use when reconciling every `data/reference*.json` catalog with model-family coverage in `wiki/Model-Support.md` and model rows in `wiki/Models.md`, applying minimal wiki updates where needed.
+
+- `update-home`
+  File: `update-home/SKILL.md`
+  Use when refreshing the GitHub Pages homepage's curated Latest, Popular, Classic, Editing, Video and Other model-family sections using reference catalogs, the video registry and current popularity research, then syncing related factual content to `README.md`.
+
 - `fix-lint`
   File: `fix-lint/SKILL.md`
   Use when running the full lint workflow in strict order and fixing issues as needed (`pre-commit`, `eslint`, `ruff`, `pylint`), while ignoring findings explicitly marked with `TODO`.
@@ -90,7 +98,7 @@ This folder contains repo-local Copilot skills for recurring SD.Next tasks.
 
 - `update-hints`
   File: `update-hints/SKILL.md`
-  Use when scanning `modules/ui*.py`, `scripts/*.py`, and `ui/locale/locale_en.json` to create missing hints, detect duplicates, flag incorrect hints without auto-updating them, and generate a categorized audit report.
+  Use when scanning `modules/ui*.py`, `scripts/*.py`, built-in extensions, and `ui/locale/locale_en.json` to create missing hints, detect duplicates, flag incorrect hints without auto-updating them, and generate a categorized audit report; uses the reusable read-only scanner `test/scan_hints_audit.py`.
 
 ## Notes
 
