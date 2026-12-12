@@ -875,6 +875,26 @@ def check_numpy():
     ts('numpy', t_start)
 
 
+# check numexpr version
+def check_numexpr():
+    t_start = time.time()
+    if args.skip_all or args.skip_requirements:
+        return
+    if not installed('numexpr', quiet=True):
+        return
+    numexpr_version = package_version('numexpr') or ''
+    from packaging.version import InvalidVersion, Version
+    try:
+        update_numexpr = Version(numexpr_version) < Version('2.10')
+    except InvalidVersion:
+        update_numexpr = False
+    if update_numexpr:
+        log.warning(f'NUMEXPR: numexpr={numexpr_version} upgrade required')
+        uninstall('numexpr', quiet=True)
+        install('numexpr', 'numexpr', ignore=True)
+    ts('numexpr', t_start)
+
+
 def install_cuda():
     t_start = time.time()
     log.info('CUDA: nVidia toolkit detected')
