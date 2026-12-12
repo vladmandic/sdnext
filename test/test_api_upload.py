@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import httpx
 from fastapi import FastAPI
+from fastapi.exceptions import HTTPException
 
 from modules.api import upload
 
@@ -42,6 +43,33 @@ class TestAPIUploadPut(unittest.IsolatedAsyncioTestCase):
 
         await self.assert_put_stores_body(content())
         self.assertEqual(read_loops, [request_loop] * len(self.chunks), 'upload body read outside the request loop')
+
+
+class TestCheckFile(unittest.TestCase):
+    def test_rejects_executable_folders(self):
+        protected_folders = ('extensions', 'extensions-builtin', 'scripts', 'modules', 'pipelines')
+        with tempfile.TemporaryDirectory() as root:
+            with patch.object(upload.paths, 'script_path', root), patch.object(upload.paths, 'data_path', root):
+                with patch.object(upload.os.path, 'isdir', return_value=True):
+                    for folder in protected_folders:
+                        with self.subTest(folder=folder), self.assertRaises(HTTPException) as exc:
+                            upload.check_file('upload.bin', folder, '')
+                        self.assertEqual(exc.exception.status_code, 400)
+                        self.assertEqual(exc.exception.detail, 'Uploads to executable folders are not allowed')
+
+    def test_rejects_case_variants_of_executable_folders(self):
+        with tempfile.TemporaryDirectory() as root:
+            with patch.object(upload.paths, 'script_path', root), patch.object(upload.paths, 'data_path', root):
+                with patch.object(upload.os.path, 'isdir', return_value=True):
+                    with self.assertRaises(HTTPException):
+                        upload.check_file('upload.bin', 'Scripts', '')
+
+    def test_allows_other_folders(self):
+        with tempfile.TemporaryDirectory() as root:
+            target = str(Path(root) / 'uploads' / 'upload.bin')
+            with patch.object(upload.paths, 'script_path', root), patch.object(upload.paths, 'data_path', root):
+                with patch.object(upload.os.path, 'isdir', return_value=True), patch('modules.api.helpers.validate_path', return_value=target):
+                    self.assertEqual(upload.check_file('upload.bin', 'uploads', ''), target)
 
 
 if __name__ == '__main__':
