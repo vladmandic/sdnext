@@ -21,6 +21,7 @@
   --font-body: 'DM Sans', 'Segoe UI', sans-serif;
   --font-display: 'Manrope', 'Segoe UI', sans-serif;
   --font-mono: 'DM Mono', 'SFMono-Regular', Consolas, monospace;
+  --block-size: 92px;
 }
 
 @media (prefers-color-scheme: light) {
@@ -118,6 +119,71 @@ body::before {
   content: '';
   mask-image: linear-gradient(to bottom, rgb(0 0 0 / 18%), transparent 42rem);
   pointer-events: none;
+}
+
+.ambient-blocks {
+  position: fixed;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: max(0px, calc(50% - 610px));
+  padding-inline: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, var(--block-size));
+  grid-auto-rows: var(--block-size);
+  justify-content: space-between;
+  align-content: space-between;
+  gap: 12px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
+  pointer-events: none;
+}
+
+.ambient-blocks span {
+  display: none;
+  width: var(--block-size);
+  height: var(--block-size);
+  background: var(--accent);
+  opacity: 0;
+  animation: background-block-float 14s ease-in-out infinite;
+}
+
+.ambient-blocks .tone-blue {
+  background: var(--accent-blue);
+}
+
+.ambient-blocks .tone-purple {
+  background: var(--accent-purple);
+}
+
+.ambient-blocks span:nth-child(12n + 2) { animation-delay: -1.5s; }
+.ambient-blocks span:nth-child(12n + 3) { animation-delay: -3s; }
+.ambient-blocks span:nth-child(12n + 4) { animation-delay: -4.5s; }
+.ambient-blocks span:nth-child(12n + 5) { animation-delay: -6s; }
+.ambient-blocks span:nth-child(12n + 6) { animation-delay: -7.5s; }
+.ambient-blocks span:nth-child(12n + 7) { animation-delay: -9s; }
+.ambient-blocks span:nth-child(12n + 8) { animation-delay: -10.5s; }
+.ambient-blocks span:nth-child(12n + 9) { animation-delay: -12s; }
+.ambient-blocks span:nth-child(12n + 10) { animation-delay: -13.5s; }
+.ambient-blocks span:nth-child(12n + 11) { animation-delay: -15s; }
+.ambient-blocks span:nth-child(12n + 12) { animation-delay: -16.5s; }
+
+@keyframes background-block-float {
+  0%,
+  100% {
+    opacity: 0.01;
+    transform: translateY(0);
+  }
+
+  50% {
+    opacity: 0.06;
+    transform: translateY(-12px);
+  }
+}
+
+@media (max-width: 1443px) {
+  .ambient-blocks {
+    display: none;
+  }
 }
 
 a {
@@ -2141,5 +2207,10 @@ h2 {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+
+  .ambient-blocks span {
+    animation: none;
+    opacity: 0.06;
   }
 }
