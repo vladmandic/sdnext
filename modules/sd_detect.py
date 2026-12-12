@@ -137,8 +137,6 @@ def guess_by_name(fn, current_guess):
         new_guess = 'Qwen21'
     elif 'qwen' in fn.lower() or 'firered' in fn.lower() or 'unipic3' in fn.lower():
         new_guess = 'Qwen'
-    elif 'nextstep' in fn.lower():
-        new_guess = 'NextStep'
     elif 'kandinsky-2-1' in fn.lower():
         new_guess = 'Kandinsky21'
     elif 'kandinsky-2-2' in fn.lower():

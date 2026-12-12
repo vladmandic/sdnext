@@ -108,6 +108,7 @@ class FLitePipeline(DiffusionPipeline):
         """Encodes the prompt and negative prompt."""
         if isinstance(prompt, str):
             prompt = [prompt]
+        prompt_batch_size = len(prompt)
         device = self._execution_device
         # Text encoder forward pass
         text_inputs = self.tokenizer(
@@ -132,7 +133,13 @@ class FLitePipeline(DiffusionPipeline):
             negative_embeds = torch.zeros_like(prompt_embeds_tensor)
         else:
             if isinstance(negative_prompt, str):
-                negative_prompt = [negative_prompt]
+                negative_prompt = [negative_prompt] * prompt_batch_size
+            elif len(negative_prompt) != prompt_batch_size:
+                raise ValueError(
+                    f"`negative_prompt` has batch size {len(negative_prompt)}, but `prompt` has batch size "
+                    f"{prompt_batch_size}. Please make sure that passed `negative_prompt` matches the batch size "
+                    "of `prompt`."
+                )
             negative_result = self.encode_prompt(
                 prompt=negative_prompt, device=device, dtype=dtype, return_index=return_index
             )

@@ -197,11 +197,11 @@ class MeissonicPipeline(DiffusionPipeline):
             prompt = [prompt]
 
         if prompt is not None:
-            batch_size = len(prompt)
+            prompt_batch_size = len(prompt)
         else:
-            batch_size = prompt_embeds.shape[0]
+            prompt_batch_size = prompt_embeds.shape[0]
 
-        batch_size = batch_size * num_images_per_prompt
+        batch_size = prompt_batch_size * num_images_per_prompt
 
         if height is None:
             height = self.transformer.config.sample_size * self.vae_scale_factor
@@ -232,16 +232,22 @@ class MeissonicPipeline(DiffusionPipeline):
             encoder_hidden_states = outputs.hidden_states[-2]
             # encoder_hidden_states = outputs_t5.encoder_hidden_states[-2]
 
-        prompt_embeds = prompt_embeds.repeat(num_images_per_prompt, 1)
-        encoder_hidden_states = encoder_hidden_states.repeat(num_images_per_prompt, 1, 1)
+        prompt_embeds = prompt_embeds.repeat_interleave(num_images_per_prompt, dim=0)
+        encoder_hidden_states = encoder_hidden_states.repeat_interleave(num_images_per_prompt, dim=0)
 
         if guidance_scale > 1.0:
             if negative_prompt_embeds is None:
                 if negative_prompt is None:
-                    negative_prompt = [""] * len(prompt)
+                    negative_prompt = [""] * prompt_batch_size
 
                 if isinstance(negative_prompt, str):
-                    negative_prompt = [negative_prompt]
+                    negative_prompt = [negative_prompt] * prompt_batch_size
+                elif len(negative_prompt) != prompt_batch_size:
+                    raise ValueError(
+                        f"`negative_prompt` has batch size {len(negative_prompt)}, but `prompt` has batch size "
+                        f"{prompt_batch_size}. Please make sure that passed `negative_prompt` matches the batch size "
+                        "of `prompt`."
+                    )
 
                 input_ids = self.tokenizer(
                     negative_prompt,
@@ -266,8 +272,8 @@ class MeissonicPipeline(DiffusionPipeline):
 
 
 
-            negative_prompt_embeds = negative_prompt_embeds.repeat(num_images_per_prompt, 1)
-            negative_encoder_hidden_states = negative_encoder_hidden_states.repeat(num_images_per_prompt, 1, 1)
+            negative_prompt_embeds = negative_prompt_embeds.repeat_interleave(num_images_per_prompt, dim=0)
+            negative_encoder_hidden_states = negative_encoder_hidden_states.repeat_interleave(num_images_per_prompt, dim=0)
 
             prompt_embeds = torch.concat([negative_prompt_embeds, prompt_embeds])
             encoder_hidden_states = torch.concat([negative_encoder_hidden_states, encoder_hidden_states])
