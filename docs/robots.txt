@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vladmandic.github.io/sdnext/sitemap.xml

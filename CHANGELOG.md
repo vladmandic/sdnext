@@ -2,6 +2,7 @@
 
 ## Update for 2026-12-12
 
+- **Home**: New [SD.Next Home](https://vladmandic.github.io/sdnext/)
 - **Models**:
   - [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
     text-to-image and image editing with reference-image conditioning  
