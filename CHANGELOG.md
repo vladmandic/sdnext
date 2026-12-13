@@ -4,6 +4,7 @@
 
 - **Home**: New [SD.Next Home](https://vladmandic.github.io/sdnext/)
 - **Models**:
+  - [Kandinsky ImageSR 2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0): add native x1, x2 and x4 image enhancement and super-resolution
   - [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
     text-to-image and image editing with reference-image conditioning  
     Ideogram 4.6 is a 9.3B flow-matching modelusing single-stream DiT and Qwen3-VL-8B-Instruct text-encoder  
