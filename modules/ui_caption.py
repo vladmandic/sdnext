@@ -1,5 +1,5 @@
 import gradio as gr
-from modules import shared, ui_common, generation_parameters_copypaste
+from modules import shared, ui_common, generation_parameters_copypaste, progress
 from modules.logger import log
 from modules.caption import openclip
 
@@ -33,11 +33,36 @@ def caption_wrapper(tab, image,
         return caption, gr.update(visible=False)
     elif tab == 3:
         log.debug('Caption: mode="Tagger"')
-        tags = tagger_tag_wrapper(image, wd_model, wd_general_threshold, wd_character_threshold, wd_include_rating, wd_exclude_tags, wd_max_tags, wd_sort_alpha, wd_use_spaces, wd_escape)
+        tags = _tagger_tag_wrapper(image, wd_model, wd_general_threshold, wd_character_threshold, wd_include_rating, wd_exclude_tags, wd_max_tags, wd_sort_alpha, wd_use_spaces, wd_escape)
         return tags, gr.update(visible=False)
     else:
         log.error(f'Caption: mode={tab} unknown')
         return 'Unknown caption mode', gr.update(visible=False)
+
+
+def _run_caption_task(task_id, func, *args, **kwargs):
+    return progress.run_tracked_task(task_id, 'Caption', func, *args, **kwargs)
+
+
+def caption_task_wrapper(task_id, *args):
+    return _run_caption_task(task_id, caption_wrapper, *args)
+
+
+def caption_batch_wrapper(task_id, *args):
+    from modules.caption import vqa
+    return _run_caption_task(task_id, vqa.batch, *args)
+
+
+def clip_caption_wrapper(task_id, *args):
+    return _run_caption_task(task_id, openclip.caption_image, *args)
+
+
+def clip_analyze_wrapper(task_id, *args):
+    return _run_caption_task(task_id, openclip.analyze_image, *args)
+
+
+def clip_batch_wrapper(task_id, _dummy, *args):
+    return _run_caption_task(task_id, openclip.caption_batch, *args)
 
 
 def update_vlm_prompts_for_model(model_name):
@@ -70,7 +95,7 @@ def update_vlm_params(*args):
     shared.opts.save()
 
 
-def tagger_tag_wrapper(image, model_name, general_threshold, character_threshold, include_rating, exclude_tags, max_tags, sort_alpha, use_spaces, escape_brackets):
+def _tagger_tag_wrapper(image, model_name, general_threshold, character_threshold, include_rating, exclude_tags, max_tags, sort_alpha, use_spaces, escape_brackets):
     """Wrapper for tagger.tag that maps UI inputs to function parameters."""
     from modules.caption import tagger
     return tagger.tag(
@@ -87,10 +112,15 @@ def tagger_tag_wrapper(image, model_name, general_threshold, character_threshold
     )
 
 
-def tagger_batch_wrapper(model_name, batch_files, batch_folder, batch_str, save_output, save_append, recursive, general_threshold, character_threshold, include_rating, exclude_tags, max_tags, sort_alpha, use_spaces, escape_brackets):
+def tagger_tag_wrapper(task_id, *args):
+    return _run_caption_task(task_id, _tagger_tag_wrapper, *args)
+
+
+def tagger_batch_wrapper(task_id, model_name, batch_files, batch_folder, batch_str, save_output, save_append, recursive, general_threshold, character_threshold, include_rating, exclude_tags, max_tags, sort_alpha, use_spaces, escape_brackets):
     """Wrapper for tagger.batch that maps UI inputs to function parameters."""
     from modules.caption import tagger
-    return tagger.batch(
+    return _run_caption_task(
+        task_id, tagger.batch,
         model_name=model_name,
         batch_files=batch_files,
         batch_folder=batch_folder,
@@ -374,11 +404,12 @@ def create_ui():
             with gr.Row(elem_id='copy_buttons_caption'):
                 copy_caption_buttons = generation_parameters_copypaste.create_buttons(["txt2img", "img2img", "control", "extras"])
 
+    task_id = gr.Textbox(value='none', visible=False)
     dummy = gr.Label(value='-1', visible=False)
     btn_vlm_caption.click(
         _js="getCaptionActiveTab", # js to insert current tab name as first argument
-        fn=caption_wrapper,
-        inputs=[dummy, image,
+        fn=caption_task_wrapper,
+        inputs=[task_id, dummy, image,
                 vlm_question, vlm_system, vlm_prompt, vlm_model, vlm_prefill, vlm_thinking_mode, vlm_custom_args,
                 analyze_question, analyze_system, analyze_prompt, analyze_model,
                 clip_model, blip_model, clip_mode,
@@ -388,15 +419,16 @@ def create_ui():
     )
     vlm_batch = gr.State('caption')
     btn_vlm_caption_batch.click(
-        fn=vqa.batch,
-        inputs=[vlm_model, vlm_system, vlm_batch_files, vlm_batch_folder, vlm_batch_str, vlm_question, vlm_prompt, vlm_save_txt, vlm_save_append, vlm_save_json, vlm_folder_recursive, vlm_prefill, vlm_thinking_mode, vlm_batch],
+        _js="submit_caption",
+        fn=caption_batch_wrapper,
+        inputs=[task_id, vlm_model, vlm_system, vlm_batch_files, vlm_batch_folder, vlm_batch_str, vlm_question, vlm_prompt, vlm_save_txt, vlm_save_append, vlm_save_json, vlm_folder_recursive, vlm_prefill, vlm_thinking_mode, vlm_batch],
         outputs=[prompt]
     ).then(fn=lambda: gr.update(visible=False), inputs=[], outputs=[output_image])
 
     btn_analyze_caption.click(
         _js="getCaptionActiveTab", # js to insert current tab name as first argument
-        fn=caption_wrapper,
-        inputs=[dummy, image,
+        fn=caption_task_wrapper,
+        inputs=[task_id, dummy, image,
                 vlm_question, vlm_system, vlm_prompt, vlm_model, vlm_prefill, vlm_thinking_mode, vlm_custom_args,
                 analyze_question, analyze_system, analyze_prompt, analyze_model,
                 clip_model, blip_model, clip_mode,
@@ -406,35 +438,41 @@ def create_ui():
     )
     analyze_batch = gr.State('analyze')
     btn_analyze_caption_batch.click(
-        fn=vqa.batch,
-        inputs=[analyze_model, analyze_system, analyze_batch_files, analyze_batch_folder, analyze_batch_str, analyze_question, analyze_prompt, analyze_save_txt, analyze_save_append, analyze_save_json,analyze_folder_recursive, vlm_prefill, vlm_thinking_mode, analyze_batch],
+        _js="submit_caption",
+        fn=caption_batch_wrapper,
+        inputs=[task_id, analyze_model, analyze_system, analyze_batch_files, analyze_batch_folder, analyze_batch_str, analyze_question, analyze_prompt, analyze_save_txt, analyze_save_append, analyze_save_json,analyze_folder_recursive, vlm_prefill, vlm_thinking_mode, analyze_batch],
         outputs=[prompt]
     ).then(fn=lambda: gr.update(visible=False), inputs=[], outputs=[output_image])
 
     btn_clip_caption_img.click(
-        fn=openclip.caption_image,
-        inputs=[image, clip_model, blip_model, clip_mode],
+        _js="submit_caption",
+        fn=clip_caption_wrapper,
+        inputs=[task_id, image, clip_model, blip_model, clip_mode],
         outputs=[prompt]
     ).then(fn=lambda: gr.update(visible=False), inputs=[], outputs=[output_image])
     btn_clip_analyze_img.click(
-        fn=openclip.analyze_image,
-        inputs=[image, clip_model, blip_model],
+        _js="submit_caption",
+        fn=clip_analyze_wrapper,
+        inputs=[task_id, image, clip_model, blip_model],
         outputs=[medium, artist, movement, trending, flavor, clip_labels_text]
     ).then(fn=lambda: gr.update(visible=False), inputs=[], outputs=[output_image])
 
     btn_wd_tag.click(
+        _js="submit_caption",
         fn=tagger_tag_wrapper,
-        inputs=[image, wd_model, wd_general_threshold, wd_character_threshold, wd_include_rating, wd_exclude_tags, wd_max_tags, wd_sort_alpha, wd_use_spaces, wd_escape],
+        inputs=[task_id, image, wd_model, wd_general_threshold, wd_character_threshold, wd_include_rating, wd_exclude_tags, wd_max_tags, wd_sort_alpha, wd_use_spaces, wd_escape],
         outputs=[prompt]
     ).then(fn=lambda: gr.update(visible=False), inputs=[], outputs=[output_image])
     btn_wd_tag_batch.click(
+        _js="submit_caption",
         fn=tagger_batch_wrapper,
-        inputs=[wd_model, wd_batch_files, wd_batch_folder, wd_batch_str, wd_save_output, wd_save_append, wd_folder_recursive, wd_general_threshold, wd_character_threshold, wd_include_rating, wd_exclude_tags, wd_max_tags, wd_sort_alpha, wd_use_spaces, wd_escape],
+        inputs=[task_id, wd_model, wd_batch_files, wd_batch_folder, wd_batch_str, wd_save_output, wd_save_append, wd_folder_recursive, wd_general_threshold, wd_character_threshold, wd_include_rating, wd_exclude_tags, wd_max_tags, wd_sort_alpha, wd_use_spaces, wd_escape],
         outputs=[prompt]
     ).then(fn=lambda: gr.update(visible=False), inputs=[], outputs=[output_image])
     btn_clip_caption_batch.click(
-        fn=openclip.caption_batch,
-        inputs=[dummy, clip_batch_files, clip_batch_folder, clip_batch_str, clip_model, blip_model, clip_mode, clip_save_output, clip_save_append, clip_folder_recursive],
+        _js="submit_caption",
+        fn=clip_batch_wrapper,
+        inputs=[task_id, dummy, clip_batch_files, clip_batch_folder, clip_batch_str, clip_model, blip_model, clip_mode, clip_save_output, clip_save_append, clip_folder_recursive],
         outputs=[prompt]
     ).then(fn=lambda: gr.update(visible=False), inputs=[], outputs=[output_image])
 

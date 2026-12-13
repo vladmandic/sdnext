@@ -1,6 +1,6 @@
 import os
 import gradio as gr
-from modules import scripts_manager, shared, progress, ui_common, postprocessing, call_queue, generation_parameters_copypaste
+from modules import scripts_manager, shared, ui_common, postprocessing, call_queue, generation_parameters_copypaste
 from modules.logger import log
 
 
@@ -30,11 +30,9 @@ def submit_video(video):
     return html, '', text
 
 
-def submit_process(job_id, tab_index, extras_image, image_batch, extras_batch_input_dir, extras_batch_output_dir, extras_video, show_extras_results, save_output, *script_inputs):
-    progress.start_task(job_id, job_name='Process')
+def submit_process(job_id, tab_index, extras_image, image_batch, extras_batch_input_dir, extras_batch_output_dir, extras_video, show_extras_results, save_output, *script_inputs): # pylint: disable=unused-argument
     from modules.ui_common import infotext_to_html
     result_images, result_video, geninfo, _js_info = postprocessing.run_postprocessing(tab_index, extras_image, image_batch, extras_batch_input_dir, extras_batch_output_dir, extras_video, show_extras_results, *script_inputs, save_output=save_output)
-    progress.finish_task(job_id)
 
     gr_result_image = gr.update(value=result_images, visible=tab_index != 3)
     gr_result_video = gr.update(value=result_video, visible=tab_index == 3)

@@ -9,7 +9,7 @@ import modules.sd_offload_state as s
 from modules.sd_offload_utils import get_module_names, get_module_size, get_module_memory, offload_list, offload_matches, offload_model_types, dtype_byte_size, get_pipe_variants, set_accelerate # pylint: disable=unused-import
 from modules.sd_offload_balanced import apply_balanced_offload
 from modules.sd_offload_balanced_pin import clear_cpu_master
-from modules.sd_offload_group import apply_group_offload, remove_group_offload, offload_ondemand # pylint: disable=unused-import
+from modules.sd_offload_group import apply_group_offload, remove_group_offload, offload_ondemand, offload_all_groups, offload_idle_components # pylint: disable=unused-import
 
 
 def disable_offload(sd_model):
@@ -133,3 +133,44 @@ def set_diffuser_offload(sd_model, op:str='model', quiet:bool=False, force:bool=
         sd_model = apply_balanced_offload(sd_model, force=force)
 
     process_timer.add('offload', time.time() - t0)
+
+
+def offload_all(sd_model, reason=''):
+    """Move every model component off the accelerator after its idle timeout."""
+    if sd_model is None:
+        return
+
+    mode = shared.opts.diffusers_offload_mode
+    if mode == 'balanced' and sd_model.__class__.__name__ not in s.balanced_offload_exclude:
+        apply_balanced_offload(sd_model, force=True, silent=True)
+    elif mode == 'group' or (
+        sd_models.get_diffusers_task(sd_model) == sd_models.DiffusersTaskType.MODULAR and mode in {'model', 'sequential'}
+    ):
+        offload_all_groups(sd_model)
+        offload_idle_components(sd_model)
+        offload_ondemand(sd_model, reason=reason, force=True)
+    elif mode in {'model', 'sequential'} and getattr(sd_model, 'has_accelerate', False):
+        for pipe in get_pipe_variants(sd_model):
+            if mode == 'model':
+                maybe_free_model_hooks = getattr(pipe, 'maybe_free_model_hooks', None)
+                if callable(maybe_free_model_hooks):
+                    maybe_free_model_hooks()
+                else:
+                    for module_name in get_module_names(pipe):
+                        module = getattr(pipe, module_name, None)
+                        if isinstance(module, torch.nn.Module):
+                            module.to(devices.cpu)
+                    continue
+            for module_name in getattr(pipe, '_exclude_from_cpu_offload', []):
+                module = getattr(pipe, module_name, None)
+                if isinstance(module, torch.nn.Module):
+                    module.to(devices.cpu)
+    else:
+        moved = set()
+        for pipe in get_pipe_variants(sd_model):
+            for module_name in get_module_names(pipe):
+                module = getattr(pipe, module_name, None)
+                if isinstance(module, torch.nn.Module) and id(module) not in moved:
+                    module.to(devices.cpu)
+                    moved.add(id(module))
+    devices.torch_gc(reason=reason, force=True)

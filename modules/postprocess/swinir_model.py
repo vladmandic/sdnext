@@ -66,16 +66,20 @@ class UpscalerSwinIR(Upscaler):
                     log.error(f'Upscaler invalid parameters: type="{self.name}" model="{info.local_data_path}" error="{e}"')
         return model
 
+    def unload_model(self, path):
+        info = self.find_model(path, download=False)
+        if info is not None:
+            model = self.models.pop(info.local_data_path, None)
+            if model is not None:
+                model.to(devices.cpu)
+                devices.torch_gc(force=True)
+
     def do_upscale(self, img, selected_model): # pylint: disable=arguments-differ
         model = self.load_model(selected_model)
         if model is None:
             return img
         model = model.to(devices.device, dtype=devices.dtype)
         img = upscale(img, model)
-        if shared.opts.upscaler_unload and selected_model in self.models:
-            del self.models[selected_model]
-            log.debug(f"Upscaler unloaded: type={self.name} model={selected_model}")
-            devices.torch_gc(force=True)
         return img
 
 

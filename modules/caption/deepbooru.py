@@ -4,7 +4,7 @@ import threading
 import torch
 import numpy as np
 from PIL import Image
-from modules import modelloader, devices, shared, paths
+from modules import modelloader, devices, shared, paths, sd_offload_aux
 from modules.logger import log, console
 
 re_special = re.compile(r'([\\()])')
@@ -33,6 +33,14 @@ class DeepDanbooru:
             self.model.load_state_dict(torch.load(files[0], map_location="cpu"))
             self.model.eval()  # required: loaded via torch.load + load_state_dict
             self.model.to(devices.cpu, devices.dtype)
+            sd_offload_aux.register_aux('deepbooru', self.model, unload_callback=self.unload)
+
+    def unload(self):
+        sd_offload_aux.deregister_aux('deepbooru')
+        if self.model is not None:
+            self.model.to(devices.cpu)
+            self.model = None
+            devices.torch_gc(force=True, reason='aux:unload')
 
     def start(self):
         self.load()
@@ -146,11 +154,7 @@ def load_model(model_name: str | None = None) -> bool: # pylint: disable=unused-
 
 def unload_model():
     """Unload the DeepBooru model and free memory."""
-    if model.model is not None:
-        log.debug('DeepBooru unload')
-        model.model.to(devices.cpu)
-        model.model = None
-        devices.torch_gc(force=True)
+    model.unload()
 
 
 def tag(image, **kwargs) -> str:

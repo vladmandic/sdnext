@@ -389,6 +389,7 @@ class VQA:
         if self.model is not None:
             model_name = self.loaded
             log.debug(f'VQA unload: unloading model="{model_name}"')
+            deregister_aux('vqa')
             sd_models.move_model(self.model, devices.cpu, force=True)
             self.model = None
             self.processor = None
@@ -525,7 +526,7 @@ class VQA:
                 **quant_args,
             )
             self.model.eval()
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -621,7 +622,7 @@ class VQA:
             self.processor = transformers.AutoProcessor.from_pretrained(repo, **processor_args)
             if 'LLM' in shared.opts.cuda_compile:
                 self.model = sd_models_compile.compile_torch(self.model, apply_to_components=False, op="VQA")
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             check_linear_attention(self.model)
             self.loaded = repo
@@ -776,7 +777,7 @@ class VQA:
                 cache_dir=shared.opts.hfcache_dir,
                 local_files_only=shared.opts.offline_mode
             )
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -902,7 +903,7 @@ class VQA:
                 cache_dir=shared.opts.hfcache_dir,
                 local_files_only=shared.opts.offline_mode
             )
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             set_attention(self.model)
             self.loaded = repo
@@ -980,7 +981,7 @@ class VQA:
                 local_files_only=shared.opts.offline_mode,
             )
             self.model.eval()
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -1024,7 +1025,7 @@ class VQA:
             finally:
                 transformers.AutoConfig.register = _orig
             self.model.eval()
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -1086,7 +1087,7 @@ class VQA:
             )
             if 'LLM' in shared.opts.cuda_compile:
                 self.model = sd_models_compile.compile_torch(self.model, apply_to_components=False, op="VQA")
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -1197,7 +1198,7 @@ class VQA:
             )
             if 'LLM' in shared.opts.cuda_compile:
                 self.model = sd_models_compile.compile_torch(self.model, apply_to_components=False, op="VQA")
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -1267,7 +1268,7 @@ class VQA:
             )
             if 'LLM' in shared.opts.cuda_compile:
                 self.model = sd_models_compile.compile_torch(self.model, apply_to_components=False, op="VQA")
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -1322,7 +1323,7 @@ class VQA:
                 cache_dir=shared.opts.hfcache_dir,
                 local_files_only=shared.opts.offline_mode
             )
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -1362,7 +1363,7 @@ class VQA:
                 cache_dir=shared.opts.hfcache_dir,
                 local_files_only=shared.opts.offline_mode
             )
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -1396,7 +1397,7 @@ class VQA:
                 cache_dir=shared.opts.hfcache_dir,
                 local_files_only=shared.opts.offline_mode
             )
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -1432,7 +1433,7 @@ class VQA:
                 cache_dir=shared.opts.hfcache_dir,
                 local_files_only=shared.opts.offline_mode
             )
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()
@@ -1472,7 +1473,7 @@ class VQA:
             )
             self.loaded = repo
             self.model.eval()  # required: trust_remote_code model
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             devices.torch_gc()
 
@@ -1583,7 +1584,7 @@ class VQA:
                 local_files_only=shared.opts.offline_mode
             )
             transformers.dynamic_module_utils.get_imports = _get_imports
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = cache_key
             devices.torch_gc()
@@ -1645,7 +1646,7 @@ class VQA:
                 cache_dir=shared.opts.hfcache_dir,
                 local_files_only=shared.opts.offline_mode,
             )
-            register_aux('vqa', self.model)
+            register_aux('vqa', self.model, unload_callback=self.unload)
             set_attention(self.model)
             self.loaded = repo
             devices.torch_gc()

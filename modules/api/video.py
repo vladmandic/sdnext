@@ -2,7 +2,7 @@ from types import SimpleNamespace
 from threading import Lock
 from pydantic import BaseModel, Field # pylint: disable=no-name-in-module
 from fastapi.exceptions import HTTPException
-from modules import errors, shared, scripts_manager, ui
+from modules import errors, shared, scripts_manager, ui, progress
 from modules.api import script, helpers
 from modules.paths import resolve_output_path
 from modules.video_models import models_def, video_load, video_run
@@ -175,6 +175,7 @@ class APIVideo:
         with self.queue_lock:
             jobid = shared.state.begin('API-Video', api=True)
             try:
+                progress.start_task(jobid, job_name='API-Video')
                 res = video_run.run(
                     selected,
                     prompt=req.prompt,
@@ -218,6 +219,7 @@ class APIVideo:
             except video_run.VideoError as e:
                 raise HTTPException(status_code=e.code, detail=str(e)) from e
             finally:
+                progress.finish_task(jobid)
                 shared.state.end(jobid, api=False)
 
         send_frames = req.send_frames or res.still # a still request has no other product to return

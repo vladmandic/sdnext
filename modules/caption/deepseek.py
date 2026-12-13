@@ -59,7 +59,7 @@ def load(repo: str):
         )
         vl_gpt.to(dtype=devices.dtype)
         vl_gpt.eval()  # required: trust_remote_code model
-        register_aux('deepseek', vl_gpt)
+        register_aux('deepseek', vl_gpt, unload_callback=unload)
         loaded_repo = repo
         devices.torch_gc()
         log.info(f'Caption: type=vlm model="DeepSeek VL2" repo="{repo}"')

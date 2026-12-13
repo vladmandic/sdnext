@@ -1,6 +1,6 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-12
+## Update for 2026-12-13
 
 - **Home**: New [SD.Next Home](https://vladmandic.github.io/sdnext/)
 - **Models**:
@@ -36,6 +36,12 @@
   - add [NVIDIA-Nemotron-3.5-Bolt-E4B-4GB](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB) (text-only)
   - add [Google Gemini](https://aistudio.google.com/docs/models) supported model list: *4-Carbon, 4-Neon, 4-Hydrogen*
   - add [X.AI Grok](https://docs.grok.com/developers/models) supported model list: *4.3, 4.5, 4.6, 4.7*
+- **Offloading**
+  - improve SD.Next interoperability with other apps using GPU  
+    *settings -> model offload -> model offload timeout*: offload model from gpu to cpu after the specified timeout  
+    *settings -> model offload -> model unload timeout*: unload model after the specified timeout  
+    set to 0 for no timeout or any positive value for the specified timeout in seconds  
+    *note*: if model is unloaded, it will be automatically reloaded when needed  
 - **Features**
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
@@ -53,7 +59,10 @@
     *note*: `onnxruntime` does not exist for `python==3.15`  
   - restructure job tracking  
     impacts logging/report/tracing/previews  
+  - refactor **upscaler** load/unload/offload logic
+  - refactor **caption** load/unload/offload logic
   - remove internal openai server
+  - remove nvvfx upscaler
 - **Fixes**:
   - api: handle uploads asynchronously, thanks @Jackmeson1
   - api: list schedulers, thanks @Jackmeson1

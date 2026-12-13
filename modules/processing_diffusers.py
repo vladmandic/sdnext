@@ -242,7 +242,11 @@ def process_base(p: processing.StableDiffusionProcessing):
                 result = shared.sd_model.tgate(**base_args) # pylint: disable=not-callable
             else:
                 taskid = shared.state.begin('Inference')
-                result = shared.sd_model(**base_args)
+                try:
+                    result = shared.sd_model(**base_args)
+                except Exception:
+                    shared.state.end(taskid)
+                    raise
                 shared.state.end(taskid)
             outputs.append(result)
         output = outputs[0] if len(outputs) == 1 else join_outputs(outputs)
@@ -327,6 +331,7 @@ def process_hires(p: processing.StableDiffusionProcessing, output):
             shared.sd_model.restore_pipeline()
         if (getattr(shared.sd_model, 'controlnet', None) is not None) and (((isinstance(shared.sd_model.controlnet, list) and len(shared.sd_model.controlnet) > 1)) or ('Multi' in type(shared.sd_model.controlnet).__name__)):
             log.warning(f'Process: control={type(shared.sd_model.controlnet)} not supported in hires')
+            shared.state.end(jobid)
             return output
 
         # upscale
@@ -415,7 +420,11 @@ def process_hires(p: processing.StableDiffusionProcessing, output):
                             log.warning(f'Hires: model="{shared.sd_model.__class__.__name__}" strength=ignored')
                             p.hires_strength_warned = True
                     taskid = shared.state.begin('Inference')
-                    result = shared.sd_model(**hires_args) # pylint: disable=not-callable
+                    try:
+                        result = shared.sd_model(**hires_args) # pylint: disable=not-callable
+                    except Exception:
+                        shared.state.end(taskid)
+                        raise
                     shared.state.end(taskid)
                     if isinstance(result, dict):
                         result = SimpleNamespace(**result)

@@ -298,40 +298,45 @@ class APIControl:
         with self.queue_lock:
             shared.mem_mon.reset()
             jobid = shared.state.begin('API-Control', api=True)
-            progress.start_task(jobid, job_name='API')
-            started = time.perf_counter()
-            output_images = []
-            output_processed = []
-            output_info = ''
-            extra_p_args = {
-                'do_not_save_grid': not req.save_images,
-                'do_not_save_samples': not req.save_images,
-                'per_script_args': per_script_args,
-                **self.prepare_ip_adapter(req),
-            }
-            # Forward inpainting fields
-            for field in ('mask_blur', 'inpaint_full_res', 'inpaint_full_res_padding', 'inpainting_mask_invert'):
-                val = getattr(req, field, None)
-                if val is not None:
-                    extra_p_args[field] = val
-            run.control_set(extra_p_args)
-            # run
-            res = run.control_run(**args)
-            for item in res:
-                if len(item) > 0 and (isinstance(item[0], list) or item[0] is None): # output_images
-                    output_images += item[0] if item[0] is not None else []
-                    output_processed += [item[1]] if item[1] is not None else []
-                    output_info += item[2] if len(item) > 2 and item[2] is not None else ''
-                elif isinstance(item, str):
-                    output_info += item
+            try:
+                progress.start_task(jobid, job_name='API-Image')
+                started = time.perf_counter()
+                output_images = []
+                output_processed = []
+                output_info = ''
+                extra_p_args = {
+                    'do_not_save_grid': not req.save_images,
+                    'do_not_save_samples': not req.save_images,
+                    'per_script_args': per_script_args,
+                    **self.prepare_ip_adapter(req),
+                }
+                # Forward inpainting fields
+                for field in ('mask_blur', 'inpaint_full_res', 'inpaint_full_res_padding', 'inpainting_mask_invert'):
+                    val = getattr(req, field, None)
+                    if val is not None:
+                        extra_p_args[field] = val
+                run.control_set(extra_p_args)
+                # run
+                res = run.control_run(**args)
+                for item in res:
+                    if len(item) > 0 and (isinstance(item[0], list) or item[0] is None): # output_images
+                        output_images += item[0] if item[0] is not None else []
+                        output_processed += [item[1]] if item[1] is not None else []
+                        output_info += item[2] if len(item) > 2 and item[2] is not None else ''
+                    elif isinstance(item, str):
+                        output_info += item
+                    else:
+                        pass
+                if shared.state.interrupted:
+                    error = 'interrupted'
+                elif shared.state.skipped:
+                    error = 'skipped'
                 else:
-                    pass
-            if shared.state.interrupted:
-                error = 'interrupted'
-            elif shared.state.skipped:
-                error = 'skipped'
-            else:
-                error = shared.state.error # read under the lock: the next job's begin clears it
+                    error = shared.state.error # read under the lock: the next job's begin clears it
+            except Exception:
+                progress.finish_task(jobid)
+                shared.state.end(jobid, api=False)
+                raise
             shared.state.end(jobid, api=False)
             progress.finish_task(jobid)
             from modules.ui_control import return_stats

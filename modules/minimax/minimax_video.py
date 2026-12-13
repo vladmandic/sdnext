@@ -99,7 +99,6 @@ def generate(task_id, _ui_state,
 
     with call_queue.get_lock():
         t0 = time.time()
-        progress.start_task(task_id, job_name='Minimax')
         memstats.reset_stats()
         timer.process.reset()
         timer.video.reset()
@@ -113,13 +112,13 @@ def generate(task_id, _ui_state,
         aac_sample_rate = 32000
 
         try:
+            progress.start_task(task_id, job_name='MiniMax')
             # resolved off the registry row so a bad reference is rejected before the load, the same as on the api path
             selected = models_def.find(engine, model)
             workflow = getattr(selected, 'workflow', None)
             task_args = prepare_inputs(workflow, init_image, last_image, reference_media, width=width, height=height)
             workflow = load_model(model) # override workflow based on loaded model
             if not workflow:
-                progress.finish_task(task_id)
                 log.error('Video: model not loaded')
                 return None, 'Model not loaded'
             init_images = [] # only so they are available for inspection by rest of the processing

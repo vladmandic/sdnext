@@ -124,4 +124,8 @@ class ScriptSeedVR(scripts_postprocessing.ScriptPostprocessing):
                 pp.image = upscaled
             pp.info["SeedVR"] = f"Scale={seedvr_scale} Seed={seedvr_seed} CFG Scale={seedvr_cfg_scale} CFG Rescale={seedvr_cfg_rescale}"
         finally:
-            shared.state.end(jobid)
+            try:
+                if shared.opts.upscaler_unload:
+                    scaler.unload_model(seedvr_selected)
+            finally:
+                shared.state.end(jobid)

@@ -7,7 +7,7 @@ import time
 import threading
 import numpy as np
 from PIL import Image
-from modules import shared, devices, errors
+from modules import shared, devices, errors, sd_offload_aux
 from modules.logger import log, console
 
 
@@ -96,6 +96,12 @@ class WaifuDiffusionTagger:
 
                 self.session = ort.InferenceSession(model_file, providers=devices.onnx)
                 self.model_name = model_name
+                sd_offload_aux.register_aux(
+                    'waifudiffusion',
+                    None,
+                    unload_callback=self.unload,
+                    offload_callback=self.unload,
+                )
 
                 # Get actual providers used
                 actual_providers = self.session.get_providers()
@@ -141,6 +147,7 @@ class WaifuDiffusionTagger:
 
     def unload(self):
         """Unload the model and free resources."""
+        sd_offload_aux.deregister_aux('waifudiffusion')
         if self.session is not None:
             log.debug(f'WaifuDiffusion unload: model="{self.model_name}"')
             self.session = None

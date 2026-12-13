@@ -148,7 +148,7 @@ class PromptEnhanceScript(scripts_manager.Script):
                 sd_models.set_huggingface_options(quiet=True)
 
             self.llm.eval()
-            register_aux('prompt_enhance', self.llm)
+            register_aux('prompt_enhance', self.llm, unload_callback=self.unload)
             tokenizer_args = { 'pretrained_model_name_or_path': model_repo }
             if model_tokenizer:
                 tokenizer_args['subfolder'] = model_tokenizer

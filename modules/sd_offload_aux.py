@@ -1,6 +1,7 @@
 import os
 import time
 import dataclasses
+from collections.abc import Callable
 import torch
 from modules.logger import log
 from modules import shared, devices
@@ -14,19 +15,26 @@ debug_move = log.trace if debug else lambda *args, **kwargs: None
 
 @dataclasses.dataclass
 class AuxModel:
-    model: torch.nn.Module
+    model: torch.nn.Module | None
     name: str
     size: float  # GB
+    offload_callback: Callable[[], None] | None = None
+    unload_callback: Callable[[], None] | None = None
 
 
 aux_models: dict[str, AuxModel] = {}
 
 
-def register_aux(name: str, model: torch.nn.Module) -> None:
-    if model is None:
+def register_aux(
+    name: str,
+    model: torch.nn.Module | None,
+    unload_callback: Callable[[], None] | None = None,
+    offload_callback: Callable[[], None] | None = None,
+) -> None:
+    if model is None and unload_callback is None and offload_callback is None:
         return
-    size = sum(p.numel() * p.element_size() for p in model.parameters()) / 1024**3
-    aux_models[name] = AuxModel(model=model, name=name, size=size)
+    size = sum(p.numel() * p.element_size() for p in model.parameters()) / 1024**3 if model is not None else 0
+    aux_models[name] = AuxModel(model=model, name=name, size=size, offload_callback=offload_callback, unload_callback=unload_callback)
     debug_move(f'Offload: type=aux op=register name={name} size={size:.3f}')
 
 
@@ -36,11 +44,17 @@ def deregister_aux(name: str) -> None:
         debug_move(f'Offload: type=aux op=deregister name={name}')
 
 
+def _is_on_device(model: torch.nn.Module, device: torch.device) -> bool:
+    return all(devices.same_device(tensor.device, device) for tensor in model.parameters()) and all(
+        devices.same_device(tensor.device, device) for tensor in model.buffers()
+    )
+
+
 def evict_aux(exclude: str | None = None, reason: str = 'evict') -> None:
     for name, entry in aux_models.items():
         if name == exclude:
             continue
-        if entry.model is not None and hasattr(entry.model, 'device') and not devices.same_device(entry.model.device, devices.cpu):
+        if entry.model is not None and not _is_on_device(entry.model, devices.cpu):
             _do_move_to_cpu(entry.model, f'aux:{reason}:{name}', entry.size)
 
 
@@ -63,7 +77,7 @@ def move_aux_to_gpu(name: str) -> float:
     entry = aux_models.get(name)
     if entry is None or entry.model is None:
         return 0.0
-    if hasattr(entry.model, 'device') and devices.same_device(entry.model.device, devices.device):
+    if _is_on_device(entry.model, devices.device):
         return 0.0
     # 1. Evict other auxiliary models first
     evict_aux(exclude=name, reason='pre')
@@ -86,18 +100,57 @@ def move_aux_to_gpu(name: str) -> float:
     return t1 - t0
 
 
-def offload_aux(name: str) -> float:
+def offload_aux(name: str, force: bool = False) -> float:
     t0 = time.perf_counter()
-    if not shared.opts.caption_offload:
+    if not shared.opts.caption_offload and not force:
         return 0.0
     entry = aux_models.get(name)
-    if entry is None or entry.model is None:
+    if entry is None:
         return 0.0
-    if hasattr(entry.model, 'device') and devices.same_device(entry.model.device, devices.cpu):
+    if entry.offload_callback is not None:
+        entry.offload_callback()
+        t1 = time.perf_counter()
+        return t1 - t0
+    if entry.model is None:
+        return 0.0
+    if _is_on_device(entry.model, devices.cpu):
         return 0.0
     _do_move_to_cpu(entry.model, f'post:{name}', entry.size)
     t1 = time.perf_counter()
     return t1 - t0
+
+
+def offload_aux_all() -> float:
+    total_time = 0.0
+    for name in list(aux_models.keys()):
+        total_time += offload_aux(name, force=True)
+    return total_time
+
+
+def unload_aux(name: str) -> float:
+    t0 = time.perf_counter()
+    entry = aux_models.get(name)
+    if entry is None:
+        return 0.0
+    model = entry.model
+    if entry.unload_callback is not None:
+        entry.unload_callback()
+    elif model is not None:
+        _do_move_to_cpu(model, f'aux:unload:{name}', entry.size)
+    entry.model = None
+    deregister_aux(name)
+    if model is not None:
+        del model
+        devices.torch_gc(force=True, reason=f'aux-unload:{name}')
+    t1 = time.perf_counter()
+    return t1 - t0
+
+
+def unload_aux_all() -> float:
+    total_time = 0.0
+    for name in list(aux_models.keys()):
+        total_time += unload_aux(name)
+    return total_time
 
 
 def get_aux_model(name: str) -> torch.nn.Module | None:

@@ -42,6 +42,15 @@ taesd_map = {
 }
 
 
+def unload():
+    global loaded_cls, loaded_vae, loaded_type # pylint: disable=global-statement
+    if loaded_vae is not None:
+        loaded_cls = None
+        loaded_vae = None
+        loaded_type = None
+        devices.torch_gc(force=True, reason='taesd:unload')
+
+
 def load_model():
     global loaded_cls, loaded_vae, loaded_type # pylint: disable=global-statement
     if not shared.sd_loaded:

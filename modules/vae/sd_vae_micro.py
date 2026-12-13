@@ -35,6 +35,15 @@ def get_timestep() -> torch.Tensor:
     return torch.tensor([[t_val]], device=devices.device, dtype=devices.dtype)
 
 
+def unload():
+    global decoder, decoder_cls, warned  # pylint: disable=global-statement
+    if decoder is not None:
+        decoder = None
+        decoder_cls = None
+        warned = None
+        devices.torch_gc(force=True, reason='micro:unload')
+
+
 def decode(latents: torch.Tensor) -> torch.Tensor:
     global decoder, decoder_cls, warned  # pylint: disable=global-statement
 

@@ -13,6 +13,12 @@ class UpscalerDCC(Upscaler):
             UpscalerData("DCC Interpolation", None, self),
         ]
 
+    def load_model(self, _):
+        pass
+
+    def unload_model(self, _):
+        pass
+
     def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=unused-argument,arguments-differ
         import math
         import numpy as np
@@ -44,6 +50,12 @@ class UpscalerVIPS(Upscaler):
             UpscalerData("VIPS MagicKernelSharp 2013", None, self),
             UpscalerData("VIPS MagicKernelSharp 2021", None, self),
         ]
+
+    def load_model(self, _):
+        pass
+
+    def unload_model(self, _):
+        pass
 
     def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=unused-argument,arguments-differ
         if selected_model is None:
@@ -89,6 +101,12 @@ class UpscalerHQX(Upscaler):
             UpscalerData("HQX Interpolation", None, self),
         ]
 
+    def load_model(self, _):
+        pass
+
+    def unload_model(self, _):
+        pass
+
     def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=unused-argument,arguments-differ
         import numpy as np
         from modules.postprocess.hqx import hqx
@@ -109,6 +127,12 @@ class UpscalerICBI(Upscaler):
         self.scalers = [
             UpscalerData("ICB Interpolation", None, self),
         ]
+
+    def load_model(self, _):
+        pass
+
+    def unload_model(self, _):
+        pass
 
     def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=unused-argument,arguments-differ
         import numpy as np

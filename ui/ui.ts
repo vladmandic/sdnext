@@ -240,12 +240,6 @@ export function get_tab_index(tabId) {
   return res;
 }
 
-function create_tab_index_args(tabId, args) {
-  const res = Array.from<any>(args);
-  res[0] = get_tab_index(tabId);
-  return res;
-}
-
 function get_img2img_tab_index(...args) {
   const res = Array.from<any>(arguments);
   res.splice(-2);
@@ -256,11 +250,6 @@ function get_img2img_tab_index(...args) {
 export function create_submit_args(args) {
   const res = Array.from<any>(args);
   if (Array.isArray(res[res.length - 3])) res[res.length - 3] = null;
-  return res;
-}
-
-function getCaptionActiveTab(...args) {
-  const res = create_tab_index_args('mode_caption', args);
   return res;
 }
 
@@ -276,6 +265,22 @@ function setHeader(text: string) {
       setTimeout(() => { header.textContent = ''; }, 1000);
     }, 1000);
   });
+}
+
+function submit_caption(...args) {
+  const id = randomId();
+  log('submitCaption', id);
+  setHeader(`Caption: ${id}`);
+  requestProgress(id, null, null);
+  const res = Array.from<any>(args);
+  res[0] = id;
+  return res;
+}
+
+function getCaptionActiveTab(...args) {
+  const res = submit_caption(...args);
+  res[1] = get_tab_index('mode_caption');
+  return res;
 }
 
 function showSubmitButtons(tabname, show) {}
@@ -893,6 +898,7 @@ window.selected_gallery_files = selected_gallery_files;
 window.send_to_kanvas = send_to_kanvas;
 window.submit_control = submit_control;
 window.submit_scheduler = submit_scheduler;
+window.submit_caption = submit_caption;
 window.submit_framepack = submit_framepack;
 window.submit_img2img = submit_img2img;
 window.submit_ltx = submit_ltx;

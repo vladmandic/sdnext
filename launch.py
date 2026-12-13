@@ -318,6 +318,8 @@ def main():
     t_server = time.time()
     t_monitor = time.time()
 
+    status_rate = float(args.status) if args.status >= 0 else installer.opts.get('server_status', 120)
+    monitor_rate = float(args.monitor) if args.monitor >= 0 else installer.opts.get('server_monitor', 0)
     while True:
         try:
             alive = uv.thread.is_alive()
@@ -326,8 +328,6 @@ def main():
             alive = False
             requests = 0
         t_current = time.time()
-        status_rate = float(args.status) if args.status >= 0 else installer.opts.get('server_status', 120)
-        monitor_rate = float(args.monitor) if args.monitor >= 0 else installer.opts.get('server_monitor', 0)
         if float(status_rate) > 0 and (t_current - t_server) > float(status_rate):
             s = instance.state.status()
             if (s.timestamp is None) or (s.step == 0): # dont spam during active job
