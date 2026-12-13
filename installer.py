@@ -872,27 +872,9 @@ def check_numpy():
     else:
         install('numpy==2.4.6', 'numpy', ignore=True)
         install('scipy', 'scipy', ignore=True) # cannot version-lock scipy as different versions are available for different python versions
+    if installed('numexpr', quiet=True):
+        install('numexpr==2.14.2', ignore=True)
     ts('numpy', t_start)
-
-
-# check numexpr version
-def check_numexpr():
-    t_start = time.time()
-    if args.skip_all or args.skip_requirements:
-        return
-    if not installed('numexpr', quiet=True):
-        return
-    numexpr_version = package_version('numexpr') or ''
-    from packaging.version import InvalidVersion, Version
-    try:
-        update_numexpr = Version(numexpr_version) < Version('2.10')
-    except InvalidVersion:
-        update_numexpr = False
-    if update_numexpr:
-        log.warning(f'NUMEXPR: numexpr={numexpr_version} upgrade required')
-        uninstall('numexpr', quiet=True)
-        install('numexpr', 'numexpr', ignore=True)
-    ts('numexpr', t_start)
 
 
 def install_cuda():
