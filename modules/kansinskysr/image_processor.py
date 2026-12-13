@@ -24,13 +24,16 @@ def _apply_icc(image: Image.Image, profile_bytes: bytes) -> Image.Image:
         image = image.convert("L")
     elif image.mode not in ("RGB", "CMYK"):
         image = image.convert("RGB")
-    return ImageCms.profileToProfile(
+    converted = ImageCms.profileToProfile(
         image,
         source,
         ImageCms.createProfile("sRGB"),
         renderingIntent=ICC_RENDERING_INTENT,
         outputMode="RGB",
     )
+    if converted is None:
+        raise ImageCms.PyCMSError("ICC profile conversion returned no image")
+    return converted
 
 
 def to_srgb(image: Image.Image) -> Image.Image:
