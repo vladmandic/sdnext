@@ -873,6 +873,8 @@ def check_numpy():
     else:
         install('numpy==2.4.6', 'numpy', ignore=True)
         install('scipy', 'scipy', ignore=True) # cannot version-lock scipy as different versions are available for different python versions
+    if installed('numexpr', quiet=True):
+        install('numexpr==2.14.2', ignore=True)
     ts('numpy', t_start)
 
 
