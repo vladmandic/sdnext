@@ -84,6 +84,7 @@
   - chat: stop scripts at session transitions, thanks @Jackmeson1
   - cloud: invalidate api keys on change
   - framepack: fix layernorm imports
+  - gallery: image metadata fetch/display/search
   - git: parse full git version, thanks @samwancd
   - image: add exr loader
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1

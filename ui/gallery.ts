@@ -127,6 +127,53 @@ function resetGallerySelection() {
   currentTitle = '';
 }
 
+function escapeHtml(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function setGalleryInfo(exif) {
+  const tgt = document.getElementById('html_info_formatted_gallery');
+  if (!tgt) return;
+  if (!exif || typeof exif !== 'string') {
+    tgt.innerHTML = '';
+    return;
+  }
+  const lines = exif.split('\n');
+  let paramsIndex = lines.findLastIndex((line) => /^Steps:/.test(line));
+  if (paramsIndex < 0) paramsIndex = lines.length;
+  const sections = { prompt: [], negative: [], template: [], negativeTemplate: [] };
+  const headers = [['negative', /^Negative prompt:\s*/i], ['negativeTemplate', /^Negative template:\s*/i], ['template', /^Template:\s*/i]];
+  let current = 'prompt';
+  for (const line of lines.slice(0, paramsIndex)) {
+    const header = headers.find(([, re]) => re.test(line));
+    if (header) {
+      current = header[0];
+      sections[current].push(line.replace(header[1], ''));
+    } else {
+      sections[current].push(line);
+    }
+  }
+  const runtimeKeys = ['App', 'Version', 'Pipeline', 'Operations'];
+  const params = [];
+  const runtime = [];
+  if (paramsIndex < lines.length) {
+    const re = /\s*([\w][\w \-/]*):\s*("(?:\\.|[^\\"])*"|[^,]*)(?:,|$)/g;
+    for (const m of lines.slice(paramsIndex).join(' ').matchAll(re)) {
+      (runtimeKeys.includes(m[1]) ? runtime : params).push(`<b>${escapeHtml(m[1])}:</b> ${escapeHtml(m[2])}`);
+    }
+  }
+  const row = (label, text) => (text ? `<div><b>${label}:</b> ${escapeHtml(text)}</div>` : '');
+  const text = (key) => sections[key].join('\n').trim();
+  tgt.innerHTML = [
+    row('Prompt', text('prompt')),
+    row('Negative', text('negative')),
+    row('Template', text('template')),
+    row('Negative Template', text('negativeTemplate')),
+    runtime.length ? `<div>${runtime.join(' | ')}</div>` : '',
+    params.length ? `<div>${params.join(' | ')}</div>` : '',
+  ].join('');
+}
+
 function applyGallerySelection(index, { send = true } = {}) {
   if (!gallerySelection.files.length) refreshGallerySelection();
   const { files } = gallerySelection;
@@ -141,6 +188,7 @@ function applyGallerySelection(index, { send = true } = {}) {
   currentName = files[index].name;
   currentTitle = files[index].title;
   updateGallerySelectionClasses(files, index);
+  setGalleryInfo(files[index].exif); // replaces any manually fetched btnInfo metadata
   if (send && el.btnSend) el.btnSend.click();
 }
 
@@ -503,7 +551,7 @@ async function delayFetchThumb(fn, signal) {
   try {
     outstanding++;
     const ts = t0.toString();
-    const res = await authFetch(`${window.api}/browser/thumb?file=${encodeURI(fn)}&ts=${ts}&exif=false`, { priority: 'low' });
+    const res = await authFetch(`${window.api}/browser/thumb?file=${encodeURI(fn)}&ts=${ts}&exif=true`, { priority: 'low' });
     if (!res?.ok) {
       error(`fetchThumb: ${res.statusText}`);
       return undefined;
@@ -1214,7 +1262,7 @@ async function fetchFilesHT(evt, controller) {
   }
   const jsonData = await res.json();
   for (const line of jsonData) {
-    const data = decodeURI(line).split('##F##');
+    const data = line.split('##F##').map((s) => decodeURIComponent(s));
     const fileName = data[1];
     const ext = fileName.split('.').pop().toLowerCase();
     if (SUPPORTED_EXTENSIONS.includes(ext)) {
@@ -1267,7 +1315,7 @@ async function fetchFilesWS(evt) { // fetch file-by-file list over websockets
 
   ws.onmessage = (event) => {
     t1 = performance.now();
-    const data = decodeURI(event.data).split('##F##');
+    const data = event.data.split('##F##').map((s) => decodeURIComponent(s));
     if (data[0] === '#END#') {
       ws.close();
     } else {
@@ -1422,9 +1470,9 @@ async function overlayInfo(evt) {
   delete params['Negative prompt'];
   const paramsFormatted = Object.entries(params).map(([key, value]) => `<b>${key}:</b> ${value}`).join(' | ');
   tgt.innerHTML = `
-    <div><b>File:</b> ${currentImage}</div>
-    <div><b>Prompt:</b> ${prompt}</div>
-    <div><b>Negative:</b> ${negative}</div>
+    <div><b>File:</b>&nbsp ${currentImage}</div>
+    <div><b>Prompt:</b>&nbsp ${prompt}</div>
+    <div><b>Negative:</b>&nbsp ${negative}</div>
     <div>${paramsFormatted}</div>
     <div><b>Raw:</b><pre style="white-space: pre-wrap; margin: 0.5em">${raw}</pre></div>
   `;
