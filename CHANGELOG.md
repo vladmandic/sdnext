@@ -1,10 +1,9 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-13
+## Update for 2026-12-14
 
 - **Home**: New [SD.Next Home](https://vladmandic.github.io/sdnext/)
 - **Models**:
-  - [Kandinsky ImageSR 2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0): add native x1, x2 and x4 image enhancement and super-resolution
   - [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
     text-to-image and image editing with reference-image conditioning  
     Ideogram 4.6 is a 9.3B flow-matching modelusing single-stream DiT and Qwen3-VL-8B-Instruct text-encoder  
@@ -17,11 +16,15 @@
     updated versions *1.0, 1.1, 1.2, 1.2b*  
     in *Base, Aesthetic and Turbo* variants   
     also available as pre-quantized *sdnq-uint4*  
+  - [Kandinsky ImageSR 2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)  
+    KandinskySR is a single-step flow-matching DiT 4B upscaling model with Flux.1 VAE  
+    supported as general *upscaling* task or as processing script that exposes extra options for fine-grained control  
+    to enable quantization, set *settings -> model quantization -> quantization enabled* and include *Aux*  
   - [Google Nano Banana 3](https://cloud.google.com/blog/products/ai-machine-learning/announcing-nano-banana-3)
 - **LLM**: *Caption, Prompt-Enhance, Story-Mode*  
   two new *tagger* models, two large optimized *VLMs*, three text-only *LLMs* and nice small & fast `LFM` *VLMs*  
   plus capability to use OpenAI client for any openai-compatible endpoint  
-  - add OpenAI client
+  - add **OpenAI client**
     set in *settings -> access tokens -> OpenAI client*  
     allows usage of any openai-compatible endpoint, including self-hosted LLM  
   - add [LFM2.5-VL-450M](https://huggingface.co/LiquidAI/LFM2.5-VL-450M) (text & vision)
