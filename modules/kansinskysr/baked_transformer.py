@@ -1,6 +1,6 @@
 """Text-free Diffusers model for the pre-baked Kandinsky ImageSR transformer."""
 
-from typing import Any, ClassVar
+from typing import Any
 
 import torch
 import torch.nn as nn
@@ -77,8 +77,8 @@ class KandinskyImageSRBakedTransformer3DModel(ModelMixin, ConfigMixin):
     """Kandinsky 5 ImageSR DiT with zero-text conditioning baked for fixed timesteps."""
 
     _supports_gradient_checkpointing = False
-    _repeated_blocks: ClassVar[tuple[str, ...]] = ("KandinskyImageSRBakedBlock",)
-    _keep_in_fp32_modules: ClassVar[list[str]] = [
+    _repeated_blocks = ["KandinskyImageSRBakedBlock"]
+    _keep_in_fp32_modules = [
         "modulation",
         "visual_modulation",
         "time_embed_table",
