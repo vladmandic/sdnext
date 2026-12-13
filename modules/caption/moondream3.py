@@ -71,7 +71,7 @@ def load_model(repo: str):
         if hasattr(moondream3_model, 'model') and hasattr(moondream3_model.model, 'use_flex_decoding'):
             moondream3_model.model.use_flex_decoding = False
 
-        register_aux('moondream3', moondream3_model)
+        register_aux('moondream3', moondream3_model, unload_callback=unload)
         loaded = repo
         devices.torch_gc()
 

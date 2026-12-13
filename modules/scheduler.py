@@ -371,9 +371,18 @@ def _run_task(task, lock):
 
 def _execute_task(task):
     if task.get('mode', 'control') == 'video':
-        _execute_video_task(task)
+        video_request = task['parameters']['video']
+        if video_request['surface'] == 'video':
+            from modules import progress
+            task_id = f'task(scheduler-{task["id"]})'
+            progress.run_tracked_task(task_id, 'Scheduled Video', _execute_video_task, task)
+        else:
+            _execute_video_task(task)
         return
-    _execute_control_task(task)
+    from modules import progress
+    task_id = f'task(scheduler-{task["id"]})'
+    job_name = f'Scheduled {task.get("mode", "control").title()}'
+    progress.run_tracked_task(task_id, job_name, _execute_control_task, task)
 
 
 def _execute_control_task(task):

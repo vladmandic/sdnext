@@ -144,20 +144,22 @@ def remove_group_offload_component(module) -> bool:
 def remove_group_offload(sd_model):
     offload_ondemand(sd_model, reason='remove') # a call that raised after its entry hook leaves the module onloaded; its record holds the old parameters through a meta move
     removed = []
-    for module_name in get_module_names(sd_model):
-        module = getattr(sd_model, module_name, None)
-        if isinstance(module, torch.nn.Module) and remove_group_offload_component(module):
-            removed.append(module_name)
-    for module_name in getattr(sd_model, 'sdnext_ondemand_modules', None) or []:
-        module = getattr(sd_model, module_name, None)
-        if module is not None:
-            module.sdnext_ondemand = False
-            module.sdnext_loaded = None
-            if hasattr(module, '_hf_hook'):
-                module = accelerate.hooks.remove_hook_from_module(module, recurse=True)
-            removed.append(f'{module_name}:ondemand')
-    if getattr(sd_model, 'sdnext_ondemand_modules', None):
-        sd_model.sdnext_ondemand_modules = []
+    for pipe in get_pipe_variants(sd_model):
+        for module_name in get_module_names(pipe):
+            module = getattr(pipe, module_name, None)
+            if not isinstance(module, torch.nn.Module):
+                continue
+            module.sdnext_idle_offload = None
+            if remove_group_offload_component(module):
+                removed.append(module_name)
+            if getattr(module, 'sdnext_ondemand', False):
+                module.sdnext_ondemand = False
+                module.sdnext_loaded = None
+                if hasattr(module, '_hf_hook'):
+                    accelerate.hooks.remove_hook_from_module(module, recurse=True)
+                removed.append(f'{module_name}:ondemand')
+        if getattr(pipe, 'sdnext_ondemand_modules', None):
+            pipe.sdnext_ondemand_modules = []
     if removed:
         log.debug(f'Offload: type=group op=remove modules={removed}')
 
@@ -262,6 +264,11 @@ def set_group_resident(module) -> bool:
 
 def group_offload_role(module_name: str, module) -> str:
     """Placement role for one component: resident to stay put, ondemand for whole-module onload, main for per-step denoisers, aux for the rest."""
+    idle_offload = getattr(module, 'sdnext_idle_offload', None)
+    if idle_offload == 'ondemand':
+        return 'ondemand'
+    if idle_offload == 'group':
+        return 'main' if module_name in s.group_offload_main else 'aux'
     if offload_excluded(module_name, module):
         return 'resident'
     if has_entry_bridge(module):
@@ -291,6 +298,23 @@ def has_entry_bridge(module) -> bool:
         if fn is not None and getattr(fn, '__code__', None) is entry_bridge_code():
             return True
     return False
+
+
+def bridge_entry_points(module) -> bool:
+    """Make encode/decode entry points trigger the component's offload hook."""
+    from diffusers.utils.accelerate_utils import apply_forward_hook
+    bridges = []
+    for name in ('encode', 'decode', 'orig_encode', 'orig_decode'):
+        method = getattr(module, name, None)
+        if not callable(method) or getattr(method, '__code__', None) is entry_bridge_code():
+            continue
+        function = getattr(method, '__func__', None)
+        if function is None:
+            return False
+        bridges.append((name, function))
+    for name, function in bridges:
+        setattr(module, name, types.MethodType(apply_forward_hook(function), module))
+    return True
 
 
 class OnDemandHook(accelerate.hooks.ModelHook):
@@ -323,6 +347,47 @@ def apply_group_offload_ondemand(module) -> bool:
     module.sdnext_ondemand = True
     module.to(devices.cpu)
     return True
+
+
+def offload_idle_components(sd_model):
+    """Place resident group-mode components behind a hook so later forwards can onload them."""
+    if sd_model is None:
+        return
+    for pipe in get_pipe_variants(sd_model):
+        ondemand = list(getattr(pipe, 'sdnext_ondemand_modules', None) or [])
+        for module_name in get_module_names(pipe):
+            module = getattr(pipe, module_name, None)
+            if not isinstance(module, torch.nn.Module):
+                continue
+            signature = getattr(module, 'sdnext_group_offload_sig', None)
+            if signature and signature != 'partial':
+                continue
+            if getattr(module, 'sdnext_ondemand', False):
+                module.sdnext_idle_offload = 'ondemand'
+                if module_name not in ondemand:
+                    ondemand.append(module_name)
+                continue
+            needs_ondemand = (
+                not getattr(module, '_supports_group_offloading', True)
+                or callable(getattr(module, 'encode', None))
+                or callable(getattr(module, 'decode', None))
+            )
+            if needs_ondemand:
+                if not bridge_entry_points(module):
+                    log.warning(f'Offload: type=group op=idle module={module_name} skipped=missing entry bridge')
+                    continue
+                apply_group_offload_ondemand(module)
+                module.sdnext_idle_offload = 'ondemand'
+                ondemand.append(module_name)
+                continue
+
+            module.sdnext_idle_offload = 'group'
+            apply_group_offload_component(module, module_name, main=module_name in s.group_offload_main)
+            if getattr(module, 'sdnext_group_offload_sig', None) == 'partial':
+                module.sdnext_idle_offload = 'ondemand'
+                apply_group_offload_ondemand(module)
+                ondemand.append(module_name)
+        pipe.sdnext_ondemand_modules = ondemand
 
 
 def offload_ondemand(sd_model, include=[], exclude=[], reason='', force=False):
@@ -359,6 +424,29 @@ def offload_ondemand(sd_model, include=[], exclude=[], reason='', force=False):
                 log.warning(f'Offload: type=ondemand op=offload module={module_name} {e}')
     if moved:
         devices.torch_gc(reason='ondemand')
+
+
+def offload_all_groups(sd_model):
+    """Offload every active group, including groups left onloaded by an interrupted call."""
+    if sd_model is None:
+        return
+    from diffusers.hooks.group_offloading import _GROUP_OFFLOADING
+    groups = {}
+    for pipe in get_pipe_variants(sd_model):
+        for module_name in get_module_names(pipe):
+            module = getattr(pipe, module_name, None)
+            if not isinstance(module, torch.nn.Module):
+                continue
+            for submodule in module.modules():
+                registry = getattr(submodule, '_diffusers_hook', None)
+                hook = registry.get_hook(_GROUP_OFFLOADING) if registry is not None else None
+                group = getattr(hook, 'group', None)
+                if group is not None:
+                    groups[id(group)] = group
+    for group in groups.values():
+        group.offload_()
+    if groups:
+        devices.torch_gc(reason='group-idle')
 
 
 def report_group_stats(sd_model, module_names):

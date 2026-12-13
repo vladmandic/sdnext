@@ -121,6 +121,7 @@ def load_transformer(
                 repo_id = transformers_map.get(cls_name.__name__, repo_id)
                 log.warning(f'Load model: transformer="{repo_id}" repo="{repo_id}" attempting to load...')
             else:
+                shared.state.end(jobid)
                 return None
             fallback = False
 
@@ -221,6 +222,7 @@ def load_transformer(
 
     except Exception as e:
         log.error(f'Load model: transformer="{repo_id}" cls={cls_name.__name__} {e}')
+        shared.state.end(jobid)
         errors.display(e, 'Load')
         raise
 

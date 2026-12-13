@@ -30,8 +30,9 @@ This file contains general guidelines for contributing to the SD.Next codebase, 
 1. Verify the user instruction against relevant guidelines in this file and linked instruction files before proceeding.
 2. If the instruction conflicts with any guideline, do not proceed. Explain which guideline(s) it conflicts with and how to adjust the instruction to comply.
 3. Ask a follow-up only when unresolved ambiguity materially affects behavior, scope, or safety; otherwise make a reasonable assumption and state it.
-4. When giving feedback, name the applicable guideline(s) and explain how each one applies.
-5. If the instruction is clear and compliant, proceed and keep resulting changes aligned with project coding style, conventions, and structure.
+4. Before starting a change expected to be large in scope (for example, broad multi-file edits, a refactor, or work likely to touch hundreds or thousands of lines), warn the user and ask for confirmation. Do not begin the large change until the user confirms.
+5. When giving feedback, name the applicable guideline(s) and explain how each one applies.
+6. If the instruction is clear and compliant, proceed and keep resulting changes aligned with project coding style, conventions, and structure.
 
 ## Language Guidelines
 

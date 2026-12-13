@@ -4,7 +4,6 @@ import numpy as np
 import torch
 from modules import shared, devices, errors, sd_models, sd_models_utils, sd_vae
 from modules.logger import log
-from modules.vae import sd_vae_taesd
 
 
 debug = os.environ.get('SD_VAE_DEBUG', None) is not None
@@ -201,6 +200,7 @@ def full_vae_encode(image, model=None):
 
 
 def taesd_vae_decode(latents):
+    from modules.vae import sd_vae_taesd
     t0 = time.time()
     if len(latents) == 0:
         return []
@@ -375,6 +375,7 @@ def vae_encode(image, model):
     jobid = shared.state.begin('VAE Encode')
     from modules.image import convert
     if shared.state.interrupted or shared.state.skipped:
+        shared.state.end(jobid)
         return []
     if model is None:
         model = shared.sd_model
@@ -382,6 +383,7 @@ def vae_encode(image, model):
         model = model.pipe
     if not hasattr(model, 'vae'):
         log.error('VAE not found in model')
+        shared.state.end(jobid)
         return []
     tensor = convert.to_tensor(image.convert("RGB")).unsqueeze(0).to(devices.device, devices.dtype_vae)
     tensor = tensor * 2 - 1
@@ -417,3 +419,10 @@ def reprocess(gallery):
             outputs.append(i0)
         outputs.append(i1)
     return outputs
+
+
+def vae_preview_unload():
+    from modules.vae import sd_vae_taesd
+    from modules.vae import sd_vae_micro
+    sd_vae_taesd.unload()
+    sd_vae_micro.unload()

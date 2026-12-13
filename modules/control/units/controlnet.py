@@ -309,6 +309,7 @@ class ControlNet():
 
     def load(self, model_id: str | None = None, force: bool = False) -> str:
         with load_lock:
+            jobid = None
             try:
                 t0 = time.time()
                 model_id = model_id or self.model_id
@@ -361,6 +362,8 @@ class ControlNet():
                         if debug:
                             errors.display(e, 'Control')
                 if self.model is None:
+                    state.end(jobid)
+                    jobid = None
                     return ''
                 if not cmd_opts.lowvram: # lowvram will cause unet<->controlnet to ping-pong but saves more memory
                     self.model.offload_never = True
@@ -392,8 +395,11 @@ class ControlNet():
                 self.model_id = model_id
                 log.info(f'Control {what} model loaded: id="{self.model_id}" path="{model_path}" cls={cls.__name__} time={t1-t0:.2f}')
                 state.end(jobid)
+                jobid = None
                 return f'{what} loaded model: {self.model_id}'
             except Exception as e:
+                if jobid is not None:
+                    state.end(jobid)
                 log.error(f'Control {what} model load: id="{model_id}" {e}')
                 errors.display(e, f'Control {what} load')
                 return f'{what} failed to load model: {model_id}'

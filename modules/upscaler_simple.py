@@ -12,6 +12,9 @@ class UpscalerNone(Upscaler):
     def load_model(self, path):
         pass
 
+    def unload_model(self, path): # pylint: disable=unused-argument
+        pass
+
     def do_upscale(self, img, selected_model=None): # pylint: disable=unused-argument,arguments-differ
         return img
 
@@ -59,6 +62,9 @@ class UpscalerResize(Upscaler):
     def load_model(self, _):
         pass
 
+    def unload_model(self, _):
+        pass
+
 
 class UpscalerLatent(Upscaler):
     def __init__(self, dirname=None): # pylint: disable=unused-argument
@@ -73,6 +79,12 @@ class UpscalerLatent(Upscaler):
             UpscalerData("Latent Bilinear antialias", None, self),
             UpscalerData("Latent Bicubic antialias", None, self),
         ]
+
+    def load_model(self, _):
+        pass
+
+    def unload_model(self, _):
+        pass
 
     def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=arguments-differ
         import torch

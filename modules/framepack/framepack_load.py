@@ -63,7 +63,6 @@ def reset_model():
 
 
 def load_model(variant: str | None = None, pipeline: str | None = None, text_encoder: str | None = None, text_encoder_2: str | None = None, feature_extractor: str | None = None, image_encoder: str | None = None, transformer: str | None = None):
-    shared.state.begin('Load FramePack')
     if variant is not None:
         if variant not in models.keys():
             raise ValueError(f'FramePack: variant="{variant}" invalid')
@@ -82,6 +81,7 @@ def load_model(variant: str | None = None, pipeline: str | None = None, text_enc
         model['transformer'] = split_url(transformer)
     # log.trace(f'FramePack load: {model}')
 
+    shared.state.begin('Load FramePack')
     try:
         import diffusers
         from diffusers import HunyuanVideoImageToVideoPipeline, AutoencoderKLHunyuanVideo

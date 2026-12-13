@@ -76,7 +76,7 @@ def load(repo: str | None = None):
             local_files_only=shared.opts.offline_mode,
             **quant_args,
         )
-        register_aux('joycaption', llava_model)
+        register_aux('joycaption', llava_model, unload_callback=unload)
     move_aux_to_gpu('joycaption')
 
 

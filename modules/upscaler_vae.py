@@ -15,23 +15,37 @@ class UpscalerAsymmetricVAE(Upscaler):
             UpscalerData("Asymmetric VAE 2x v2", None, self),
         ]
 
-    def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=arguments-differ
-        if selected_model is None:
-            return img
+    def load_model(self, path: str):
+        if path is None:
+            return None
+        if self.vae is not None and path != self.selected:
+            self.unload_model(path)
         import diffusers
         from modules import shared, devices
-        from modules.image import sharpfin, convert
-        if self.vae is None or (selected_model != self.selected):
-            if 'v1' in selected_model:
-                repo_id = 'Heasterian/AsymmetricAutoencoderKLUpscaler'
-            else:
-                repo_id = 'Heasterian/AsymmetricAutoencoderKLUpscaler_v2'
+        if self.vae is None:
+            repo_id = 'Heasterian/AsymmetricAutoencoderKLUpscaler' if 'v1' in path else 'Heasterian/AsymmetricAutoencoderKLUpscaler_v2'
             self.vae = diffusers.AsymmetricAutoencoderKL.from_pretrained(repo_id, cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode)
             self.vae.requires_grad_(False)
             self.vae = self.vae.to(device=devices.device, dtype=devices.dtype)
             self.vae.eval()
-            self.selected = selected_model
+            self.selected = path
             log.debug(f'Upscaler load: selected="{self.selected}" vae="{repo_id}"')
+        return self.vae
+
+    def unload_model(self, _: str):
+        from modules import devices
+        if self.vae is not None:
+            self.vae.to(device=devices.cpu)
+            self.vae = None
+            self.selected = None
+            devices.torch_gc(force=True)
+
+    def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=arguments-differ
+        if selected_model is None:
+            return img
+        self.load_model(selected_model)
+        from modules import devices
+        from modules.image import sharpfin, convert
         t0 = time.time()
         img = sharpfin.resize(img, (8 * (img.width // 8), 8 * (img.height // 8))).convert('RGB')
         tensor = convert.to_tensor(img).unsqueeze(0).to(device=devices.device, dtype=devices.dtype)
@@ -55,28 +69,50 @@ class UpscalerWanUpscale(Upscaler):
             UpscalerData("WAN Asymmetric Upscale 2x", None, self),
         ]
 
+    def load_model(self, path: str):
+        if path is None:
+            return None
+        if self.vae_encode is not None and self.vae_decode is not None and path == self.selected:
+            return self.vae_encode, self.vae_decode
+        if self.vae_encode is not None or self.vae_decode is not None:
+            self.unload_model(path)
+        from diffusers import AutoencoderKLWan
+        from modules import shared, devices
+        repo_encode = 'Qwen/Qwen-Image-Edit-2509'
+        repo_decode = 'spacepxl/Wan2.1-VAE-upscale2x'
+        self.vae_encode = AutoencoderKLWan.from_pretrained(repo_encode, subfolder='vae', cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode)
+        self.vae_encode.requires_grad_(False)
+        self.vae_encode = self.vae_encode.to(device=devices.device, dtype=devices.dtype)
+        self.vae_encode.eval()
+        self.vae_decode = AutoencoderKLWan.from_pretrained(repo_decode, subfolder="diffusers/Wan2.1_VAE_upscale2x_imageonly_real_v1", cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode)
+        self.vae_decode.requires_grad_(False)
+        self.vae_decode = self.vae_decode.to(device=devices.device, dtype=devices.dtype)
+        self.vae_decode.eval()
+        self.selected = path
+        log.debug(f'Upscaler load: selected="{self.selected}" encode="{repo_encode}" decode="{repo_decode}"')
+        return self.vae_encode, self.vae_decode
+
+    def unload_model(self, _: str):
+        from modules import devices
+        if self.vae_encode is None and self.vae_decode is None:
+            self.selected = None
+            return
+        if self.vae_encode is not None:
+            self.vae_encode.to(device=devices.cpu)
+            self.vae_encode = None
+        if self.vae_decode is not None:
+            self.vae_decode.to(device=devices.cpu)
+            self.vae_decode = None
+        self.selected = None
+        devices.torch_gc(force=True)
+
     def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=arguments-differ
         if selected_model is None:
             return img
+        self.load_model(selected_model)
         import torch.nn.functional as FN
-        import diffusers
-        from modules import shared, devices
+        from modules import devices
         from modules.image import convert
-        if (self.vae_encode is None) or (self.vae_decode is None) or (selected_model != self.selected):
-            repo_encode = 'Qwen/Qwen-Image-Edit-2509'
-            subfolder_encode = 'vae'
-            self.vae_encode = diffusers.AutoencoderKLWan.from_pretrained(repo_encode, subfolder=subfolder_encode, cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode)
-            self.vae_encode.requires_grad_(False)
-            self.vae_encode = self.vae_encode.to(device=devices.device, dtype=devices.dtype)
-            self.vae_encode.eval()
-            repo_decode = 'spacepxl/Wan2.1-VAE-upscale2x'
-            subfolder_decode = "diffusers/Wan2.1_VAE_upscale2x_imageonly_real_v1"
-            self.vae_decode = diffusers.AutoencoderKLWan.from_pretrained(repo_decode, subfolder=subfolder_decode, cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode)
-            self.vae_decode.requires_grad_(False)
-            self.vae_decode = self.vae_decode.to(device=devices.device, dtype=devices.dtype)
-            self.vae_decode.eval()
-            self.selected = selected_model
-            log.debug(f'Upscaler load: selected="{self.selected}" encode="{repo_encode}" decode="{repo_decode}"')
 
         t0 = time.time()
         self.vae_encode = self.vae_encode.to(device=devices.device)

@@ -34,7 +34,7 @@ def load():
         loaded_model.eval()
         model = loaded_model
         processor = loaded_processor
-        register_aux('pixai', loaded_model)
+        register_aux('pixai', loaded_model, unload_callback=unload)
         log.info(f'LLM: type=vlm model="PixAI Tagger v1.0" repo="{MODEL_REPO}" tags={len(loaded_model.config.tags)}')
     move_aux_to_gpu('pixai')
 

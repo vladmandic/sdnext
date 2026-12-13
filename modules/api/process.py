@@ -1,9 +1,10 @@
 from threading import Lock
+from uuid import uuid4
 from pydantic import BaseModel, Field # pylint: disable=no-name-in-module
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import HTTPException
 from modules.api.helpers import decode_base64_to_image, encode_pil_to_base64
-from modules import errors, shared, postprocessing
+from modules import errors, shared, postprocessing, progress
 from modules.ui_common import infotext_to_html
 from modules.api import models, helpers
 
@@ -288,7 +289,12 @@ class APIProcess:
         reqDict, script_args = self.set_upscalers(req)
         reqDict['image'] = helpers.decode_base64_to_image(reqDict['image'])
         with self.queue_lock:
-            result = postprocessing.run_extras(extras_mode=0, image_folder="", input_dir="", output_dir="", video="", save_output=False, script_args=script_args, **reqDict)
+            result = progress.run_tracked_task(
+                f'task(api-process-{uuid4().hex})',
+                'Process',
+                postprocessing.run_extras,
+                extras_mode=0, image_folder="", input_dir="", output_dir="", video="", save_output=False, script_args=script_args, **reqDict,
+            )
         if len(result) != 4:
             raise HTTPException(status_code=500, detail="Invalid processing response")
         outputs, _video, info, _params = result
@@ -302,7 +308,12 @@ class APIProcess:
         image_list = reqDict.pop('imageList', [])
         image_folder = [helpers.decode_base64_to_image(x.data) for x in image_list]
         with self.queue_lock:
-            result = postprocessing.run_extras(extras_mode=1, image_folder=image_folder, image="", input_dir="", output_dir="", video="", save_output=False, script_args=script_args, **reqDict)
+            result = progress.run_tracked_task(
+                f'task(api-process-{uuid4().hex})',
+                'Process',
+                postprocessing.run_extras,
+                extras_mode=1, image_folder=image_folder, image="", input_dir="", output_dir="", video="", save_output=False, script_args=script_args, **reqDict,
+            )
         if len(result) != 4:
             raise HTTPException(status_code=500, detail="Invalid processing response")
         outputs, _video, info, _params = result

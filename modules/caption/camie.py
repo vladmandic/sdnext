@@ -143,7 +143,7 @@ def load():
         loaded_model.eval()
         model = loaded_model
         tags = loaded_tags
-        register_aux('camie', model)
+        register_aux('camie', model, unload_callback=unload)
         log.info(f'LLM: type=vlm model="Camie Tagger v2" repo="{MODEL_REPO}" tags={len(tags)}')
     move_aux_to_gpu('camie')
 
