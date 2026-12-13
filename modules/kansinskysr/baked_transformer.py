@@ -131,7 +131,7 @@ class KandinskyImageSRBakedTransformer3DModel(ModelMixin, ConfigMixin):
         self.out_layer = Kandinsky5OutLayer(model_dim, time_dim, out_visual_dim, patch_size)
         self.register_buffer("time_embed_table", torch.zeros(len(self.baked_timesteps), time_dim, dtype=torch.float32))
 
-    def _timestep_indices(self, timestep: torch.Tensor) -> torch.Tensor:
+    def timestep_indices(self, timestep: torch.Tensor) -> torch.Tensor:
         requested = timestep.float() / 1000.0
         available = torch.tensor(self.baked_timesteps, device=timestep.device, dtype=torch.float32)
         distance, indices = (requested[:, None] - available[None]).abs().min(dim=1)
@@ -159,7 +159,7 @@ class KandinskyImageSRBakedTransformer3DModel(ModelMixin, ConfigMixin):
                 f"baked transformer expects {self.baked_latent_size}x{self.baked_latent_size} latents, "
                 f"got {tuple(hidden_states.shape[2:4])}"
             )
-        if self.config.baked_visual_modulation:
+        if self.config.get("baked_visual_modulation", False):
             device_type = hidden_states.device.type
             if (
                 device_type not in ("cpu", "cuda", "mps")
@@ -172,7 +172,7 @@ class KandinskyImageSRBakedTransformer3DModel(ModelMixin, ConfigMixin):
                 raise ValueError("The baked modulation bundle requires one tile per transformer call")
 
         timestep_indices = (
-            self._timestep_indices(timestep) if baked_timestep_indices is None else baked_timestep_indices
+            self.timestep_indices(timestep) if baked_timestep_indices is None else baked_timestep_indices
         )
         time_embed = self.time_embed_table.index_select(0, timestep_indices)
         visual_embed = self.visual_embeddings(hidden_states)

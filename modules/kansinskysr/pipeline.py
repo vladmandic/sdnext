@@ -33,7 +33,9 @@ class KandinskyImageSROutput(BaseOutput):
 class KandinskyImageSRPipeline(DiffusionPipeline):
     """Prompt-free one-step pipeline for the Kandinsky ImageSR transformer."""
 
+    model_cpu_offload_seq = "transformer->vae"
     _optional_components: list[str] = []
+    _exclude_from_cpu_offload: list[str] = []
 
     def __init__(
         self,
@@ -61,7 +63,7 @@ class KandinskyImageSRPipeline(DiffusionPipeline):
 
     @property
     def upscale_factors(self) -> tuple[int, ...]:
-        return tuple(int(value) for value in self.config.upscale_factors)
+        return tuple(int(value) for value in self.config.get("upscale_factors", (1, 2, 4)))
 
     def _resolve_timestep(self, upscale_factor: int, creativity: int) -> float:
         if type(creativity) is not int or not 0 <= creativity <= 8:
@@ -78,11 +80,17 @@ class KandinskyImageSRPipeline(DiffusionPipeline):
         return timestep
 
     def _model_dtype(self) -> torch.dtype:
+        if self.transformer.config.get("baked_visual_modulation", False):
+            return torch.bfloat16
         visual_embeddings = getattr(self.transformer, "visual_embeddings", self.transformer)
         return next(visual_embeddings.parameters()).dtype
 
     def _vae_dtype(self) -> torch.dtype:
         return next(self.vae.parameters()).dtype
+
+    def _inference_device(self) -> torch.device:
+        offload_device = getattr(self, "_offload_device", None)
+        return torch.device(offload_device) if offload_device is not None else self.device
 
     @staticmethod
     def _autocast(device: torch.device, dtype: torch.dtype):
@@ -119,7 +127,7 @@ class KandinskyImageSRPipeline(DiffusionPipeline):
 
         model_dtype = self._model_dtype()
         baked = getattr(self.transformer.config, "baked_timesteps", None) is not None
-        text_length = int(self.config.text_sequence_length)
+        text_length = int(self.config.get("text_sequence_length", 4))
         if baked:
             text = pooled = text_rope_pos = None
         else:
@@ -138,7 +146,7 @@ class KandinskyImageSRPipeline(DiffusionPipeline):
         model_t = torch.full((batch,), timestep * 1000.0, device=device, dtype=torch.float32)
         baked_args = {}
         if isinstance(self.transformer, KandinskyImageSRBakedTransformer3DModel):
-            baked_args["baked_timestep_indices"] = self.transformer._timestep_indices(model_t)
+            baked_args["baked_timestep_indices"] = self.transformer.timestep_indices(model_t)
         with self._autocast(device, model_dtype):
             prediction = self.transformer(
                 hidden_states=hidden_states.to(dtype=model_dtype),
@@ -147,7 +155,7 @@ class KandinskyImageSRPipeline(DiffusionPipeline):
                 pooled_projections=pooled,
                 visual_rope_pos=visual_rope_pos,
                 text_rope_pos=text_rope_pos,
-                scale_factor=tuple(float(value) for value in self.config.scale_factor),
+                scale_factor=tuple(float(value) for value in self.config.get("scale_factor", (1.0, 1.0, 1.0))),
                 return_dict=False,
                 **baked_args,
             )
@@ -173,8 +181,8 @@ class KandinskyImageSRPipeline(DiffusionPipeline):
         if upscale_factor not in self.upscale_factors:
             raise ValueError(f"this model supports upscale factors {self.upscale_factors}, got {upscale_factor}")
         timestep = self._resolve_timestep(upscale_factor, creativity)
-        tile_size = int(self.config.tile_size)
-        overlap = float(self.config.overlap if overlap is None else overlap)
+        tile_size = int(self.config.get("tile_size", 1024))
+        overlap = float(self.config.get("overlap", 0.25) if overlap is None else overlap)
         if not 0.0 <= overlap < 1.0:
             raise ValueError("overlap must lie in [0, 1)")
         if tile_size <= 0 or tile_size % upscale_factor:
@@ -189,29 +197,49 @@ class KandinskyImageSRPipeline(DiffusionPipeline):
         padded, original_h, original_w = pad_to_min_tile(input_tensor, input_tile)
         tops = tile_positions(padded.shape[-2], input_tile, stride)
         lefts = tile_positions(padded.shape[-1], input_tile, stride)
-        device = self._execution_device
+        device = self._inference_device()
         output_h, output_w = padded.shape[-2] * upscale_factor, padded.shape[-1] * upscale_factor
         accumulator = torch.zeros(1, 3, output_h, output_w, device=device)
         weights = torch.zeros(1, 1, output_h, output_w, device=device)
 
-        for row, top in enumerate(tops):
-            for col, left in enumerate(lefts):
-                tile = padded[:, :, top : top + input_tile, left : left + input_tile]
-                if upscale_factor != 1:
-                    tile = F.interpolate(tile, size=(tile_size, tile_size), mode="bicubic", align_corners=False)
-                prediction = self._infer_tile(tile.clamp(0.0, 1.0), timestep, device)
-                window = boundary_aware_window(
-                    tile_size,
-                    tile_size,
-                    top=row == 0,
-                    bottom=row == len(tops) - 1,
-                    left=col == 0,
-                    right=col == len(lefts) - 1,
-                    device=device,
-                )[None, None]
-                top_hr, left_hr = top * upscale_factor, left * upscale_factor
-                accumulator[:, :, top_hr : top_hr + tile_size, left_hr : left_hr + tile_size] += prediction * window
-                weights[:, :, top_hr : top_hr + tile_size, left_hr : left_hr + tile_size] += window
+        from modules.logger import get_console
+        from rich.progress import BarColumn, MofNCompleteColumn, Progress, TaskProgressColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
+
+        total_tiles = len(tops) * len(lefts)
+        with Progress(
+            TextColumn("[cyan]KandinskySR:"),
+            BarColumn(),
+            MofNCompleteColumn(),
+            TaskProgressColumn(),
+            TimeRemainingColumn(),
+            TimeElapsedColumn(),
+            TextColumn("[cyan]{task.description}"),
+            console=get_console(),
+        ) as progress:
+            task = progress.add_task(total=total_tiles, description="starting...")
+            for row, top in enumerate(tops):
+                for col, left in enumerate(lefts):
+                    tile = padded[:, :, top : top + input_tile, left : left + input_tile]
+                    if upscale_factor != 1:
+                        tile = F.interpolate(tile, size=(tile_size, tile_size), mode="bicubic", align_corners=False)
+                    prediction = self._infer_tile(tile.clamp(0.0, 1.0), timestep, device)
+                    window = boundary_aware_window(
+                        tile_size,
+                        tile_size,
+                        top=row == 0,
+                        bottom=row == len(tops) - 1,
+                        left=col == 0,
+                        right=col == len(lefts) - 1,
+                        device=device,
+                    )[None, None]
+                    top_hr, left_hr = top * upscale_factor, left * upscale_factor
+                    accumulator[:, :, top_hr : top_hr + tile_size, left_hr : left_hr + tile_size] += prediction * window
+                    weights[:, :, top_hr : top_hr + tile_size, left_hr : left_hr + tile_size] += window
+                    progress.update(
+                        task,
+                        advance=1,
+                        description=f"tile={row + 1}/{len(tops)}x{col + 1}/{len(lefts)}",
+                    )
 
         result = (accumulator / weights.clamp_min(1e-6))[
             :, :, : original_h * upscale_factor, : original_w * upscale_factor

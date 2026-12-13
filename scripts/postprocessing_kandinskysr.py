@@ -18,41 +18,13 @@ class ScriptKandinskySR(scripts_postprocessing.ScriptPostprocessing):
         with gr.Accordion(self.name, open=False, elem_id="postprocess_kandinskysr_accordion"):
             with gr.Row():
                 enabled = gr.Checkbox(label="Enable KandinskySR", value=False, elem_id="extras_kandinskysr_enabled")
-                offload = gr.Checkbox(
-                    label="Low VRAM (sequential CPU offload)",
-                    value=True,
-                    elem_id="extras_kandinskysr_offload",
-                )
+                offload = gr.Checkbox(label="Offload model", value=True, elem_id="extras_kandinskysr_offload")
             with gr.Row():
-                selected = gr.Dropdown(
-                    label="KandinskySR model",
-                    choices=list(MODELS_MAP.keys()),
-                    value=list(MODELS_MAP.keys())[0],
-                    elem_id="extras_kandinskysr_model",
-                )
-                scale = gr.Radio(
-                    choices=[1, 2, 4],
-                    value=2,
-                    label="KandinskySR scale",
-                    elem_id="extras_kandinskysr_scale",
-                )
+                selected = gr.Dropdown(label="KandinskySR model", choices=list(MODELS_MAP.keys()), value=list(MODELS_MAP.keys())[0], elem_id="extras_kandinskysr_model")
+                scale = gr.Radio(choices=[1, 2, 4], value=2, label="KandinskySR scale", elem_id="extras_kandinskysr_scale")
             with gr.Row():
-                creativity = gr.Slider(
-                    minimum=0,
-                    maximum=8,
-                    step=1,
-                    value=4,
-                    label="KandinskySR creativity",
-                    elem_id="extras_kandinskysr_creativity",
-                )
-                tile_overlap = gr.Slider(
-                    minimum=0.05,
-                    maximum=0.75,
-                    step=0.05,
-                    value=0.25,
-                    label="KandinskySR tile overlap",
-                    elem_id="extras_kandinskysr_tile_overlap",
-                )
+                creativity = gr.Slider(minimum=0, maximum=8, step=1, value=4, label="KandinskySR creativity", elem_id="extras_kandinskysr_creativity")
+                tile_overlap = gr.Slider(minimum=0.05, maximum=0.75, step=0.05, value=0.25, label="KandinskySR tile overlap", elem_id="extras_kandinskysr_tile_overlap")
         return {
             "kandinskysr_enabled": enabled,
             "kandinskysr_selected": selected,
@@ -102,7 +74,7 @@ class ScriptKandinskySR(scripts_postprocessing.ScriptPostprocessing):
             pp.image = scaler.do_upscale(
                 pp.image,
                 kandinskysr_selected,
-                creativity=int(kandinskysr_creativity),
+                creativity=kandinskysr_creativity,
                 tile_overlap=float(kandinskysr_tile_overlap),
                 offload=bool(kandinskysr_offload),
             )

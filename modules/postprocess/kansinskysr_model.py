@@ -1,4 +1,3 @@
-import math
 import time
 import torch
 from PIL import Image
@@ -35,6 +34,7 @@ class UpscalerKandinskySR(Upscaler):
         log.debug(f'Upscaler loading: name="{self.name}" model="{model_name}"')
         t0 = time.time()
         from diffusers import AutoencoderKL
+        from modules import model_quant
         from modules.kansinskysr.baked_transformer import KandinskyImageSRBakedTransformer3DModel
         from modules.kansinskysr.pipeline import KandinskyImageSRPipeline
 
@@ -46,10 +46,12 @@ class UpscalerKandinskySR(Upscaler):
         token = shared.opts.huggingface_token
         if token:
             load_args["token"] = token
+        load_args, quant_args = model_quant.get_dit_args(load_args, module="Aux", modules_to_not_convert=["visual_embeddings"])
         transformer = KandinskyImageSRBakedTransformer3DModel.from_pretrained(
             model_name,
             subfolder="transformer",
             **load_args,
+            **quant_args,
         )
         vae = AutoencoderKL.from_pretrained(
             model_name,
@@ -74,12 +76,10 @@ class UpscalerKandinskySR(Upscaler):
         devices.torch_gc(force=True)
 
     def set_offload(self, offload: bool):
+        self.validate_device()
         if self.model is None:
             return
-        if devices.device.type not in ("cpu", "cuda", "mps"):
-            raise RuntimeError(f'Upscaler: type="{self.name}" does not support device="{devices.device.type}"')
-        if devices.device.type == "cuda" and not torch.cuda.is_bf16_supported():
-            raise RuntimeError(f'Upscaler: type="{self.name}" requires a CUDA device with bfloat16 support')
+
         if self.model_offloaded == offload:
             return
         self.model.remove_all_hooks()
@@ -89,6 +89,12 @@ class UpscalerKandinskySR(Upscaler):
         elif not offload:
             self.model.to(device=devices.device)
         self.model_offloaded = offload
+
+    def validate_device(self):
+        if devices.device.type not in ("cpu", "cuda", "mps"):
+            raise RuntimeError(f'Upscaler: type="{self.name}" does not support device="{devices.device.type}"')
+        if devices.device.type == "cuda" and not torch.cuda.is_bf16_supported():
+            raise RuntimeError(f'Upscaler: type="{self.name}" requires a CUDA device with bfloat16 support')
 
     def do_upscale(
         self,
@@ -100,6 +106,7 @@ class UpscalerKandinskySR(Upscaler):
     ):
         if not isinstance(img, Image.Image):
             raise TypeError(f'Upscaler: type="{self.name}" expected a PIL image, got {type(img).__name__}')
+        self.validate_device()
         model = self.load_model(selected_model)
         self.set_offload(offload)
         factor = 1 if self.scale <= 1 else 2 if self.scale <= 2 else 4
@@ -111,9 +118,10 @@ class UpscalerKandinskySR(Upscaler):
             result = model(
                 img,
                 upscale_factor=factor,
-                creativity=int(creativity),
+                creativity=creativity,
                 overlap=float(tile_overlap),
             )
         if not offload and shared.opts.upscaler_unload:
             model.to(device=devices.cpu)
+            self.model_offloaded = None
         return result.images[0]
