@@ -139,10 +139,15 @@ function setGalleryInfo(exif) {
     return;
   }
   const lines = exif.split('\n');
-  let paramsIndex = lines.findLastIndex((line) => /^Steps:/.test(line));
-  if (paramsIndex < 0) paramsIndex = lines.length;
+  let paramsIndex = lines.length;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (/^Steps:/.test(lines[i])) {
+      paramsIndex = i;
+      break;
+    }
+  }
   const sections = { prompt: [], negative: [], template: [], negativeTemplate: [] };
-  const headers = [['negative', /^Negative prompt:\s*/i], ['negativeTemplate', /^Negative template:\s*/i], ['template', /^Template:\s*/i]];
+  const headers: [string, RegExp][] = [['negative', /^Negative prompt:\s*/i], ['negativeTemplate', /^Negative template:\s*/i], ['template', /^Template:\s*/i]];
   let current = 'prompt';
   for (const line of lines.slice(0, paramsIndex)) {
     const header = headers.find(([, re]) => re.test(line));
