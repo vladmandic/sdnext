@@ -45,6 +45,7 @@ NATIVE_DISPATCH = {
     'boogu':      'pipelines.boogu.boogu_lora',
     'fibo2':      'pipelines.bria.fibo2_lora',
     'ideogram4':  'pipelines.ideogram.ideogram_lora',
+    'ideogram46': 'pipelines.ideogram.ideogram_lora',
 }
 
 allow_native = list(NATIVE_DISPATCH)
