@@ -40,8 +40,11 @@ def get_grid_size(imgs: list, rows: int | None = None, cols: int | None = None):
     image_count = len(imgs)
     if image_count == 0:
         return 0, 0
-    n_rows = rows if rows is not None else shared.opts.n_rows
-    n_cols = cols if cols is not None else shared.opts.n_cols
+    if rows is None and cols is None:
+        n_rows, n_cols = shared.opts.n_rows, shared.opts.n_cols
+    else:
+        n_rows = rows if rows is not None else -1
+        n_cols = cols if cols is not None else -1
     if n_rows == 0 or n_cols == 0:
         return 0, 0
     if n_rows == -1 and n_cols == -1:
