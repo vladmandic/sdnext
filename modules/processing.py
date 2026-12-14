@@ -331,7 +331,7 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
                 if not p.do_not_save_samples and get_opt(p, 'save_images_before_detailer'):
                     info = create_infotext(p, p.prompts, p.seeds, index=i)
                     images.save_image(image, path=p.outpath_samples, basename="", seed=p.seeds[i], prompt=p.prompts[i], extension=get_opt(p, 'samples_format'), info=info, p=p, suffix="-before-detailer")
-                sample = shared.detailer.restore(sample, p)
+                sample, detailer_raw = shared.detailer.restore(sample, p, raw_image=samples[i])
                 if isinstance(sample, list):
                     if len(sample) > 0:
                         image = sample[0] if isinstance(sample[0], Image.Image) else Image.fromarray(sample[0])
@@ -341,6 +341,8 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
                         out_infotexts.append("Detailer annotations")
                 elif sample is not None:
                     image = sample if isinstance(sample, Image.Image) else Image.fromarray(sample)
+                if detailer_raw is not None:
+                    samples[i] = detailer_raw
 
             if p.color_corrections is not None and i < len(p.color_corrections):
                 p.ops.append('color')

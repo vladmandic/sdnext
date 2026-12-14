@@ -30,9 +30,9 @@ def check_grid_size(imgs: list[Image.Image] | list[list[Image.Image]] | None):
         else:
             mp += img.width * img.height if img is not None else 0
     mp = round(mp / 1000000)
-    ok = mp <= shared.opts.img_max_size_mp
+    ok = mp <= shared.opts.image_max_size
     if not ok:
-        log.warning(f'Maximum image size exceeded: size={mp} maximum={shared.opts.img_max_size_mp} MPixels')
+        log.warning(f'Maximum image size exceeded: size={mp} maximum={shared.opts.image_max_size} MPixels')
     return ok
 
 

@@ -1,14 +1,13 @@
 import os
 import sys
 import json
+import time
 import queue
 import datetime as dt
 import threading
 import unicodedata
 from pathlib import Path
-import numpy as np
-import piexif.helper
-from PIL import Image, PngImagePlugin, ImageCms
+from PIL import Image
 from modules import shared, script_callbacks, errors, paths
 from modules.logger import log
 from modules.image.grid import check_grid_size
@@ -18,7 +17,6 @@ from modules.image.namegen import FilenameGenerator
 debug = log.trace if os.environ.get('SD_PATH_DEBUG', None) is not None else lambda *args, **kwargs: None
 debug_enabled = os.environ.get('SD_SAVE_DEBUG', None) is not None
 debug_save = log.trace if os.environ.get('SD_SAVE_DEBUG', None) is not None else lambda *args, **kwargs: None
-capabilities = {}
 
 
 # monkey-patch pil so it works with lru_cache
@@ -72,162 +70,21 @@ def append_save_log(filename: str, exifinfo: str):
     log.info(f'Save: json="{fn}" records={idx + 1}')
 
 
-def save_image_to_file(image, fn, image_format, exifinfo='', pnginfo=None, metadata=True, raw=None):
+def save_image_to_file(image, fn, image_format, exifinfo='', pnginfo=None, metadata=True, raw=None, lossless:bool|None=None):
     fmt = (image_format or 'PNG').upper()
     if fmt == 'JPG':
         fmt = 'JPEG'
     elif fmt == 'JPEG2000':
         fmt = 'JP2'
+    lossless = shared.opts.image_lossless if lossless is None else lossless
 
-    exifinfo_dump = piexif.helper.UserComment.dump(exifinfo or '', encoding="unicode")
-    exif_bytes = piexif.dump({"Exif": {piexif.ExifIFD.UserComment: exifinfo_dump}}) if metadata else None
-    save_args = {}
-    saved = False
-
-    if shared.opts.image_max_depth or shared.opts.image_max_hdr:
-        global capabilities # pylint: disable=global-statement
-        if not capabilities:
-            try:
-                from modules.image.save_max import check_imagecodecs_capabilities
-                ver, capabilities = check_imagecodecs_capabilities()
-                log.debug(f"Save: imagecodecs={ver} capabilities={capabilities}")
-            except Exception as e:
-                log.warning(f"Save: {e}")
-                if debug_enabled:
-                    errors.display(e, 'save')
-        if debug_enabled:
-            log.debug(f"Save: fmt={fmt} capabilities={capabilities.get(fmt, False)}")
-        if capabilities.get(fmt, False):
-            try:
-                from modules.image.save_max import save_image_max
-                save_image_max(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, hdr=shared.opts.image_max_hdr)
-                saved = True
-            except Exception as e:
-                capabilities[fmt] = False
-                log.warning(f"Save: {e}")
-                if debug_enabled:
-                    if raw is not None:
-                        log.warning(f'Save: shape={raw.shape} dtype={raw.dtype} fmt={fmt}')
-                    errors.display(e, 'save')
-
-    if fmt == 'PNG':
-        pnginfo_data = PngImagePlugin.PngInfo()
-        for key, value in (pnginfo or {}).items():
-            if key not in {'icc_profile', 'exif'}:
-                pnginfo_data.add_text(key, str(value))
-        save_args = {
-            'compress_level': 6,
-            'pnginfo': pnginfo_data if metadata else None,
-        }
-    elif fmt == 'JPEG':
-        if image.mode == 'RGBA':
-            log.warning('Save: removing alpha channel')
-            image = image.convert("RGB")
-        elif image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("L")
-        elif image.mode not in {'RGB', 'L'}:
-            image = image.convert("RGB")
-        save_args = {
-            'optimize': True,
-            'quality': shared.opts.jpeg_quality,
-        }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
-    elif fmt == 'WEBP':
-        if image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("RGB")
-        elif image.mode not in {'RGB', 'RGBA', 'L', 'LA'}:
-            image = image.convert("RGB")
-        save_args = {
-            'optimize': True,
-            'quality': shared.opts.jpeg_quality,
-            'lossless': shared.opts.webp_lossless,
-        }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
-    elif fmt == 'TIFF':
-        if image.mode == 'P':
-            image = image.convert("RGB")
-        save_args = {
-            'compression': 'tiff_adobe_deflate',
-        }
-        if metadata and exifinfo:
-            from PIL.TiffImagePlugin import ImageFileDirectory_v2
-            tiffinfo = ImageFileDirectory_v2()
-            tiffinfo[270] = str(exifinfo)
-            save_args['tiffinfo'] = tiffinfo
-    elif fmt == 'JP2':
-        fmt = 'JPEG2000'
-        if image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("RGB")
-        elif image.mode not in {'RGB', 'RGBA', 'L'}:
-            image = image.convert("RGB")
-        if shared.opts.webp_lossless or shared.opts.jpeg_quality >= 100:
-            save_args = {
-                'irreversible': False,
-            }
-        else:
-            # Map quality 1..99 to compression ratio ~100..1
-            rate = max(1.0, (100 - shared.opts.jpeg_quality) * 0.5)
-            save_args = {
-                'irreversible': True,
-                'quality_mode': 'rates',
-                'quality_layers': [rate],
-            }
-    elif fmt == 'JXL':
-        if image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("RGB")
-        if image.mode not in {'RGB', 'RGBA'}:
-            image = image.convert("RGBA")
-        save_args = {
-            'quality': shared.opts.jpeg_quality,
-            'lossless': shared.opts.webp_lossless,
-        }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
-    elif fmt == 'HEIF':
-        if image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("RGB")
-        if image.mode not in {'RGB', 'RGBA'}:
-            image = image.convert("RGB")
-        save_args = {
-            'quality': -1 if shared.opts.webp_lossless else shared.opts.jpeg_quality,
-        }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
-    elif fmt == 'AVIF':
-        if image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("RGB")
-        if image.mode not in {'RGB', 'RGBA'}:
-            image = image.convert("RGB")
-        srgb_profile = ImageCms.createProfile("sRGB")
-        icc_profile = ImageCms.ImageCmsProfile(srgb_profile).tobytes()
-        save_args = {
-            'quality': shared.opts.jpeg_quality,
-            'range': 'full',
-            'subsampling': '4:2:0',
-            'speed': 4,
-            'icc_profile': icc_profile,
-        }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
-    elif fmt == 'EXR':
-        from modules.image.exr import save_exr
-        if isinstance(raw, Image.Image):
-            rgb = np.asarray(raw.convert('RGB'), dtype=np.float32) / 255.0
-        elif raw is not None:
-            rgb = np.asarray(raw, dtype=np.float32)
-        else:
-            rgb = np.asarray(image.convert('RGB'), dtype=np.float32) / 255.0
-        linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-        save_exr(fn, linear, 'rec.709')
-        saved = True
+    if shared.opts.image_advanced:
+        from modules.image.save_max import save_image_max
+        save_image_max(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, lossless=lossless)
     else:
-        save_args = {'quality': shared.opts.jpeg_quality}
+        from modules.image.save_std import save_image_std
+        save_image_std(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, lossless=lossless)
 
-    if not saved:
-        debug_save(f'Save args: {save_args}')
-        image.save(fn, format=fmt, **save_args)
     return image
 
 
@@ -264,6 +121,7 @@ def atomically_save_image():
 
             # actual save
             image = None
+            t = time.time()
             try:
                 image = save_image_to_file(params.image, fn, image_format, exifinfo=exifinfo, pnginfo=params.pnginfo, metadata=shared.opts.image_metadata, raw=params.raw)
             except Exception as e:
@@ -272,9 +130,11 @@ def atomically_save_image():
             if image is None:
                 log.error(f'Save failed: file="{fn}" format={image_format} image is None')
             else:
+                t = time.time() - t
                 size = os.path.getsize(fn) if os.path.exists(fn) else 0
                 what = 'grid' if is_grid else 'image'
-                log.info(f'Save: {what}="{fn}" type={image_format} width={image.width} height={image.height} size={size} max={shared.opts.image_max_depth} hdr={shared.opts.image_max_hdr} quality={shared.opts.jpeg_quality}')
+                method = 'imagecodecs' if shared.opts.image_advanced else 'pil'
+                log.info(f'Save: {what}="{fn}" type={image_format} width={image.width} height={image.height} size={size} depth={shared.opts.image_max_depth} hdr={shared.opts.image_max_hdr} lossless={shared.opts.image_lossless} quality={shared.opts.image_quality} compression={shared.opts.image_compression} method={method} time={t:.3f}')
                 savejob.outputs.append(fn)
 
                 if shared.opts.save_log_fn != '' and len(exifinfo) > 0:

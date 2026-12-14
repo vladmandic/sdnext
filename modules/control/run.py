@@ -391,7 +391,7 @@ def control_run(state: str = '', # pylint: disable=keyword-arg-before-vararg
                 save_images_before_highres_fix: bool | None = None, save_images_before_refiner: bool | None = None,
                 save_images_before_detailer: bool | None = None, save_images_before_color_correction: bool | None = None,
                 grid_save: bool | None = None, grid_format: str | None = None, return_grid: bool | None = None,
-                keep_incomplete: bool | None = None, image_metadata: bool | None = None, jpeg_quality: int | None = None,
+                keep_incomplete: bool | None = None, image_metadata: bool | None = None, image_quality: int | None = None,
                 # scheduler/noise overrides
                 schedulers_prediction_type: str | None = None, schedulers_beta_schedule: str | None = None, schedulers_timesteps: str | None = None,
                 schedulers_sigma: str | None = None, schedulers_use_thresholding: bool | None = None, schedulers_use_loworder: bool | None = None,
@@ -548,7 +548,7 @@ def control_run(state: str = '', # pylint: disable=keyword-arg-before-vararg
         save_images_before_highres_fix=save_images_before_highres_fix, save_images_before_refiner=save_images_before_refiner,
         save_images_before_detailer=save_images_before_detailer, save_images_before_color_correction=save_images_before_color_correction,
         grid_save=grid_save, grid_format=grid_format, return_grid=return_grid,
-        keep_incomplete=keep_incomplete, image_metadata=image_metadata, jpeg_quality=jpeg_quality,
+        keep_incomplete=keep_incomplete, image_metadata=image_metadata, image_quality=image_quality,
         # inpaint
         inpaint_full_res = masking.opts.mask_only,
         inpainting_mask_invert = 1 if masking.opts.mask_invert else 0,

@@ -98,7 +98,7 @@ class StableDiffusionProcessing:
                  return_grid: bool | None = None,
                  keep_incomplete: bool | None = None,
                  image_metadata: bool | None = None,
-                 jpeg_quality: int | None = None,
+                 image_quality: int | None = None,
                  # lora behavior
                  lora_fuse_native: bool | None = None,
                  lora_fuse_diffusers: bool | None = None,
@@ -366,7 +366,7 @@ class StableDiffusionProcessing:
         self.return_grid = return_grid
         self.keep_incomplete = keep_incomplete
         self.image_metadata = image_metadata
-        self.jpeg_quality = jpeg_quality
+        self.image_quality = image_quality
         self.lora_fuse_native = lora_fuse_native
         self.lora_fuse_diffusers = lora_fuse_diffusers
         self.lora_force_reload = lora_force_reload
