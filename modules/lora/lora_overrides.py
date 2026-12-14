@@ -40,6 +40,7 @@ NATIVE_DISPATCH = {
     'ernieimage': 'pipelines.ernie.ernie_lora',
     'qwen21':     'pipelines.qwen.qwen21_lora',
     'zimage':     'pipelines.z_image.zimage_lora',
+    'mingimage':  'pipelines.z_image.zimage_lora',
     'minimaxh3':  'pipelines.minimax.minimax_lora',
     'mossimage':  'pipelines.moss.moss_lora',
     'boogu':      'pipelines.boogu.boogu_lora',

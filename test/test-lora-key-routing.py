@@ -68,6 +68,7 @@ from modules.errors import log  # pylint: disable=wrong-import-position
 from modules import shared, sd_models_utils  # pylint: disable=wrong-import-position
 from modules.modeldata import model_data  # pylint: disable=wrong-import-position
 from modules.lora import lora_convert, lora_load, lora_overrides, network, native_adapter  # pylint: disable=wrong-import-position
+from pipelines.ming.transformer_ming_image import MingImageTransformer2DModel  # pylint: disable=wrong-import-position
 
 FIXTURE_SD35L = '/home/ohiom/database/models/Lora/SD3/Photorealistic-SD3.5-Large-LoRA.safetensors'
 RANK = 4  # not a multiple of three, so fused qkv takes the dense split
@@ -147,6 +148,13 @@ class Ideogram46Pipeline:
         self.embedding_db = None
 
 
+class MingImageModularPipeline:
+    def __init__(self, transformer, text_encoder):
+        self.transformer = transformer
+        self.text_encoder = text_encoder
+        self.embedding_db = None
+
+
 def install(pipe):
     model_data.sd_model = pipe
     lora_load.lora_cache.clear()
@@ -186,6 +194,14 @@ def ideogram46_tree():
         return diffusers.Ideogram46Transformer2DModel(
             in_channels=8, ref_in_channels=16, num_layers=1, attention_head_dim=16, num_attention_heads=4,
             intermediate_size=96, adaln_dim=32, llm_features_dim=48, mrope_section=(4, 2, 2),
+        )
+
+
+def ming_image_tree():
+    with torch.device('meta'):
+        return MingImageTransformer2DModel(
+            patch_size=2, f_patch_size=1, in_channels=4, dim=32, n_layers=2, n_refiner_layers=1, n_heads=4,
+            cap_feat_dim=16, axes_dims=[2, 2, 4], axes_lens=[8, 8, 8],
         )
 
 
@@ -356,6 +372,39 @@ def test_ideogram46_ai_toolkit_lora_native():
         'lora_transformer_layers_0_feed_forward_w1',
     }
     assert net is not None and set(net.modules) == expected, f'got {set(net.modules) if net else None}'
+    return True
+
+
+def test_ming_image_transformer_lora_native():
+    transformer = ming_image_tree()
+    text_encoder = torch.nn.Sequential(torch.nn.Linear(16, 16))
+    install(MingImageModularPipeline(transformer, text_encoder))
+    assert shared.sd_model_type == 'mingimage', f'model type is {shared.sd_model_type}'
+    force_diffusers = shared.opts.lora_force_diffusers
+    shared.opts.lora_force_diffusers = False
+    try:
+        assert lora_overrides.get_method() == ('native', 'default')
+        targets = (
+            'context_refiner.0.attention.to_k',
+            'layers.0.attention.to_q',
+            'noise_refiner.0.feed_forward.w1',
+        )
+        state_dict = {}
+        for seed, target in enumerate(targets, start=30):
+            module = transformer.get_submodule(target)
+            down, up = factors(module.out_features, module.in_features, seed)
+            state_dict[f'{target}.lora_A.default.weight'] = down
+            state_dict[f'{target}.lora_B.default.weight'] = up
+        path = write(state_dict)
+        try:
+            net = load(path, 'mingimage-transformer-native')
+        finally:
+            os.unlink(path)
+    finally:
+        shared.opts.lora_force_diffusers = force_diffusers
+    expected = {f'lora_transformer_{target.replace(".", "_")}' for target in targets}
+    assert net is not None and set(net.modules) == expected, f'got {set(net.modules) if net else None}'
+    assert all(key.startswith('lora_transformer_') for key in net.modules), 'the adapter must only bind transformer modules'
     return True
 
 
@@ -905,6 +954,7 @@ def run_tests():
         test_sd35_large_kohya_fixture,
         test_flux_kohya_without_alpha,
         test_ideogram46_ai_toolkit_lora_native,
+        test_ming_image_transformer_lora_native,
         test_cached_state_dict_left_whole,
         test_sd15_te1_prefix_binds_single_encoder,
         test_native_chain_warns_on_unmapped,
