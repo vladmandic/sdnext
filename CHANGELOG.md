@@ -2,6 +2,22 @@
 
 ## Update for 2026-12-14
 
+### Highlights for 2026-12-14
+
+*What's new?*
+- New [SD.Next Home](https://vladmandic.github.io/sdnext/)
+- Models: **Ideogram-4.6**, **Ming-Image-0.2** and **Anima-1.2**  
+  plus new upscaler **Kandinsky-ImageSR-2.0** and quite a few of new **LLM/VLM** models as well as **OpenAI** client  
+- Advanced image handling with better image quality and advanced formats
+- Updates to offloading so SD.Next *plays nice* with other applications using the GPU when its not active
+- And more than usual number of updates & fixes...
+
+See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
+
+[Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
+
+### Details for 2026-12-14
+
 - **Home**: New [SD.Next Home](https://vladmandic.github.io/sdnext/)
 - **Models**:
   - [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
