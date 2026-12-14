@@ -67,7 +67,7 @@ import transformers  # pylint: disable=wrong-import-position
 from modules.errors import log  # pylint: disable=wrong-import-position
 from modules import shared, sd_models_utils  # pylint: disable=wrong-import-position
 from modules.modeldata import model_data  # pylint: disable=wrong-import-position
-from modules.lora import lora_convert, lora_load, network, native_adapter  # pylint: disable=wrong-import-position
+from modules.lora import lora_convert, lora_load, lora_overrides, network, native_adapter  # pylint: disable=wrong-import-position
 
 FIXTURE_SD35L = '/home/ohiom/database/models/Lora/SD3/Photorealistic-SD3.5-Large-LoRA.safetensors'
 RANK = 4  # not a multiple of three, so fused qkv takes the dense split
@@ -141,6 +141,12 @@ class StableDiffusionPipeline:
         self.embedding_db = None
 
 
+class Ideogram46Pipeline:
+    def __init__(self, transformer):
+        self.transformer = transformer
+        self.embedding_db = None
+
+
 def install(pipe):
     model_data.sd_model = pipe
     lora_load.lora_cache.clear()
@@ -172,6 +178,14 @@ def flux_tree():
         return diffusers.FluxTransformer2DModel(
             patch_size=1, in_channels=4, num_layers=1, num_single_layers=1, attention_head_dim=8,
             num_attention_heads=2, joint_attention_dim=32, pooled_projection_dim=16, guidance_embeds=True, axes_dims_rope=(2, 2, 4),
+        )
+
+
+def ideogram46_tree():
+    with torch.device('meta'):
+        return diffusers.Ideogram46Transformer2DModel(
+            in_channels=8, ref_in_channels=16, num_layers=1, attention_head_dim=16, num_attention_heads=4,
+            intermediate_size=96, adaln_dim=32, llm_features_dim=48, mrope_section=(4, 2, 2),
         )
 
 
@@ -309,6 +323,40 @@ def test_flux_kohya_without_alpha():
         assert module.calc_scale() == 1.0
     finally:
         os.unlink(path)
+
+
+def test_ideogram46_ai_toolkit_lora_native():
+    transformer = ideogram46_tree()
+    install(Ideogram46Pipeline(transformer))
+    assert shared.sd_model_type == 'ideogram46', f'model type is {shared.sd_model_type}'
+    force_diffusers = shared.opts.lora_force_diffusers
+    shared.opts.lora_force_diffusers = False
+    try:
+        assert lora_overrides.get_method() == ('native', 'default')
+        attention = transformer.layers[0].attention
+        down, up = factors(3 * attention.to_q.out_features, attention.to_q.in_features, 20)
+        feed_forward = transformer.layers[0].feed_forward.w1
+        down_ff, up_ff = factors(feed_forward.out_features, feed_forward.in_features, 21)
+        path = write({
+            'diffusion_model.layers.0.attention.qkv.lora_A.weight': down,
+            'diffusion_model.layers.0.attention.qkv.lora_B.weight': up,
+            'diffusion_model.layers.0.feed_forward.w1.lora_A.weight': down_ff,
+            'diffusion_model.layers.0.feed_forward.w1.lora_B.weight': up_ff,
+        })
+        try:
+            net = load(path, 'ideogram46-native')
+        finally:
+            os.unlink(path)
+    finally:
+        shared.opts.lora_force_diffusers = force_diffusers
+    expected = {
+        'lora_transformer_layers_0_attention_to_q',
+        'lora_transformer_layers_0_attention_to_k',
+        'lora_transformer_layers_0_attention_to_v',
+        'lora_transformer_layers_0_feed_forward_w1',
+    }
+    assert net is not None and set(net.modules) == expected, f'got {set(net.modules) if net else None}'
+    return True
 
 
 def test_cached_state_dict_left_whole():
@@ -856,6 +904,7 @@ def run_tests():
         test_sd3_kohya_full_block_modulation_unswapped,
         test_sd35_large_kohya_fixture,
         test_flux_kohya_without_alpha,
+        test_ideogram46_ai_toolkit_lora_native,
         test_cached_state_dict_left_whole,
         test_sd15_te1_prefix_binds_single_encoder,
         test_native_chain_warns_on_unmapped,
