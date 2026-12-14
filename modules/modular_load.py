@@ -68,15 +68,19 @@ def preload_components(pipe, workflow: str | None, load_config: dict | None = No
         cls_name = getattr(cls, '__name__', '') or ''
         subfolder = getattr(spec, 'subfolder', None) or name
         component = None
+
         if origin.startswith('diffusers') and ('Transformer' in cls_name or 'UNet' in cls_name):
             component = generic.load_transformer(repo, cls_name=cls, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code)
-        elif origin.startswith('pipelines.ming') and ('transformer' in name):
+        elif origin.startswith('pipelines') and ('transformer' in name):
             component = generic.load_transformer(repo, cls_name=cls, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code)
         elif origin.startswith('transformers') and ('text_encoder' in name):
             # shared substitution is on: the map matches class plus a substring of the repo name, so its entries have to run narrow before broad
             component = generic.load_text_encoder(repo, cls_name=cls, load_config=load_config, subfolder=subfolder)
-        elif origin.startswith('pipelines.ming') and ('text_encoder' in name):
+        elif origin.startswith('pipelines') and ('text_encoder' in name):
             component = generic.load_text_encoder(repo, cls_name=cls, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code, allow_shared=False)
+        elif origin.startswith('pipelines') and ('connector' in name):
+            component = generic.load_text_encoder(repo, cls_name=cls, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code, allow_shared=False)
+
         if ('transformer' in name) and (component is None):
             # fallback for component with remote-code as it does not have resolvable cls
             component = generic.load_transformer(repo, cls_name=None, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code)

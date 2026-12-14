@@ -12,10 +12,12 @@
     *note*: this is a [gated model](https://vladmandic.github.io/sdnext-docs/Gated)  
   - [inclusionAI Ming-Image Design 0.2](https://huggingface.co/OzzyGT/ming_image_0_2_design_diffusers)  
     new version of *6B* text-to-image model for graphic design  
+    available as original `bf16` and pre-quantized `sdnq-uint4`  
+    *note*: ming-image is LoRA-compatible and Z-Image  
   - [CircleStone Labs Anima](https://civitai.com/models/2458426/anima) new version *1.2*
     updated versions *1.0, 1.1, 1.2, 1.2b*  
     in *Base, Aesthetic and Turbo* variants   
-    also available as pre-quantized *sdnq-uint4*  
+    also available as pre-quantized `sdnq-uint4`  
   - [Kandinsky ImageSR 2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)  
     KandinskySR is a single-step flow-matching DiT 4B upscaling model with Flux.1 VAE  
     supported as general *upscaling* task or as processing script that exposes extra options for fine-grained control  
