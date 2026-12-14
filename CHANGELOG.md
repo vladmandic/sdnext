@@ -46,12 +46,22 @@
     *settings -> model offload -> model unload timeout*: unload model after the specified timeout  
     set to 0 for no timeout or any positive value for the specified timeout in seconds  
     *note*: if model is unloaded, it will be automatically reloaded when needed  
+- **Image**
+  - advanced image handling: configure in *settings -> media options -> save options*:  
+    separate image quality vs compression effort  
+    support lossless compression for multiple image formats  
+    advanced codecs triggers end-to-end non-destructive image handling for higher quality saved outputs  
+    maximum bit-depth saves images with higher fidelity for codecs that support it instead of downscaling to 8-bit  
+    measure image quality before save and optionally auto-optimize image does subtle adjustments to improve visual quality  
+    auto-convert to hdr creates hdr images when supported by the target format  
+    temporary images are handled as lossless  
 - **Features**
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
     *note*: enable in *settings -> model loading -> load convrot models ...* and set offload mode to *group*  
 - **Changes**
   - all access tokens are unified in *settings -> access tokens*
+  - settings have changed in *media options -> save options*
 - [SDNQ](https://github.com/Disty0/sdnq) updates
 - **Coding**  
   expand AI/ML instructions and skills: try using your favorite AI assistant to contribute to SD.Next development!  
@@ -89,6 +99,7 @@
   - cloud: invalidate api keys on change
   - framepack: fix layernorm imports
   - gallery: image metadata fetch/display/search
+  - gallery: support advanced image formats
   - git: parse full git version, thanks @samwancd
   - image: add exr loader
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1

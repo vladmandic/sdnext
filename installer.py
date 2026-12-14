@@ -1578,6 +1578,7 @@ def install_optional():
     install('facexlib==0.3.0', ignore=True, quiet=True)
     install('omegaconf==2.4.0', ignore=True, quiet=True)
     install('antlr4-python3-runtime==4.13.2', ignore=True, quiet=True)
+    install('imagecodecs==2026.11.11', ignore=True, quiet=True)
     install('git+https://github.com/tencent-ailab/IP-Adapter.git', 'ip_adapter', ignore=True, quiet=True)
     # install('git+https://github.com/openai/CLIP.git', 'clip', quiet=True, no_build_isolation=True)
     ts('optional', t_start)

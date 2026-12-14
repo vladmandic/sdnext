@@ -521,17 +521,22 @@ def create_settings(cmd_opts):
 
     # --- Media Options ---
     options_templates.update(options_section(('saving-images', "Media Options"), {
+        "image_sep_save": OptionInfo("<h2>Save Options</h2>", "", gr.HTML),
         "samples_save": OptionInfo(True, "Save all generated media"),
         "keep_incomplete": OptionInfo(True, "Save interrupted media"),
-        "samples_format": OptionInfo('jpg', 'Image file format', gr.Dropdown, {"choices": ["jpg", "png", "webp", "tiff", "jp2", "jxl", "heif", "avif", "exr"]}),
-        "jpeg_quality": OptionInfo(90, "Image quality", gr.Slider, {"minimum": 1, "maximum": 100, "step": 1}),
-        "img_max_size_mp": OptionInfo(1000, "Image maximum size (MP)", gr.Slider, {"minimum": 10, "maximum": 2000, "step": 1}),
-        "image_max_depth": OptionInfo(False, "Save images with maximum bit depth"),
-        "image_max_hdr": OptionInfo(False, "Save images as HDR"),
+        "samples_format": OptionInfo('jpg', 'Image file format', gr.Dropdown, {"choices": ["jpg", "jxl", "png", "avif", "heif", "webp", "tiff", "jp2", "exr"]}),
+        "image_quality": OptionInfo(90, "Image quality", gr.Slider, {"minimum": 1, "maximum": 100, "step": 1}),
+        "image_compression": OptionInfo(5, "Compression effort", gr.Slider, {"minimum": 1, "maximum": 9, "step": 1}),
+        "image_lossless": OptionInfo(False, "Use lossless compression"),
+        "image_advanced": OptionInfo(False, "Use advanced codecs"),
+        "image_max_depth": OptionInfo(False, "Use maximum bit depth"),
+        "image_optimize": OptionInfo(False, "Auto-optimize images"),
+        "image_max_hdr": OptionInfo(False, "Auto-convert to HDR"),
+
+        "image_sep_other": OptionInfo("<h2>Other Options</h2>", "", gr.HTML),
+        "image_max_size": OptionInfo(1000, "Image maximum size (MP)", gr.Slider, {"minimum": 10, "maximum": 2000, "step": 1}),
         "ui_video_convert": OptionInfo(False, "Videos convert for UI playback"),
-        "webp_lossless": OptionInfo(False, "Image WebP lossless compression"),
         "save_selected_only": OptionInfo(True, "UI save only saves selected image"),
-        "include_mask": OptionInfo(False, "Include mask in outputs"),
         "samples_save_zip": OptionInfo(False, "Create ZIP archive for multiple images"),
         "image_background": OptionInfo("#000000", "Resize background color", gr.ColorPicker, {}),
 
@@ -551,8 +556,9 @@ def create_settings(cmd_opts):
         "browser_fixed_width": OptionInfo(False, "Use fixed width thumbnails", gr.Checkbox, { "visible": False}),
         "viewer_show_metadata": OptionInfo(True, "Show metadata in image viewer"),
 
-        "save_sep_options": OptionInfo("<h2>Intermediate Image Saving</h2>", "", gr.HTML),
+        "save_sep_options": OptionInfo("<h2>Intermediate image handling</h2>", "", gr.HTML),
         "save_init_img": OptionInfo(False, "Save init images"),
+        "include_mask": OptionInfo(False, "Include mask in outputs"),
         "save_images_before_highres_fix": OptionInfo(False, "Save image before hires"),
         "save_images_before_refiner": OptionInfo(False, "Save image before refiner"),
         "save_images_before_detailer": OptionInfo(False, "Save image before detailer"),

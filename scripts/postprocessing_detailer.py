@@ -4,6 +4,25 @@ from modules import scripts_postprocessing, shared
 from modules.logger import log
 
 
+def matching_processed_result(source):
+    from modules import processing
+    processed = processing.processed
+    if processed is None or not processed.images or not isinstance(processed.images[-1], Image.Image):
+        return None
+    if not np.array_equal(np.asarray(processed.images[-1].convert('RGB')), np.asarray(source.convert('RGB'))):
+        return None
+    return processed
+
+
+def sync_processed_result(source, image, raw):
+    processed = matching_processed_result(source)
+    if processed is None:
+        return
+    processed.images[-1] = image
+    if raw is not None and isinstance(processed.raw, list) and processed.raw:
+        processed.raw[-1] = raw
+
+
 class ScriptPostprocessingDetailer(scripts_postprocessing.ScriptPostprocessing):
     name = "Detailer"
     order = 15000
@@ -57,6 +76,9 @@ class ScriptPostprocessingDetailer(scripts_postprocessing.ScriptPostprocessing):
         log.info(f'Detailer postprocess: strength={strength} steps={steps} resolution={resolution} sampler={sampler} cfg={cfg_scale}')
         jobid = shared.state.begin(self.name)
         try:
+            source = pp.image
+            processed = matching_processed_result(source)
+            raw_input = processed.raw[-1] if processed is not None and isinstance(processed.raw, list) and processed.raw else None
             p = shared.detailer.make_processing(pp.image,
                                                 prompt=prompt,
                                                 negative=negative,
@@ -68,17 +90,18 @@ class ScriptPostprocessingDetailer(scripts_postprocessing.ScriptPostprocessing):
                                                 overrides=overrides,
                                                )
             try:
-                result = shared.detailer.restore(np.array(pp.image), p)
+                result, raw = shared.detailer.restore(np.array(pp.image), p, raw_image=raw_input)
             except Exception as e:
                 log.error(f'Detailer postprocess: {e}')
                 return pp
-            # restore() returns list[ndarray] (detailed image at [0], annotated debug at [1] when enabled)
+            # The image result is a list[ndarray] (detailed image at [0], annotated debug at [1] when enabled)
             # on success, or a single ndarray on early-return paths. The postprocessing pipeline is one
             # image per input, so the annotated debug image is dropped here; use /sdapi/v1/detail for it.
             if isinstance(result, list) and len(result) > 0:
                 pp.image = Image.fromarray(result[0])
             elif isinstance(result, np.ndarray):
                 pp.image = Image.fromarray(result)
+            sync_processed_result(source, pp.image, raw)
 
             pp.info["Detailer"] = "Enabled"
             pp.info["Detailer strength"] = strength

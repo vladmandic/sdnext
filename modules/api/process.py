@@ -199,7 +199,7 @@ class APIProcess:
             )
 
             with self.queue_lock:
-                result = shared.detailer.restore(np.array(image), p)
+                result, _raw = shared.detailer.restore(np.array(image), p)
 
             annotated_b64 = None
             if isinstance(result, list) and len(result) > 0:

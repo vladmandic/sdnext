@@ -3,7 +3,7 @@ import shutil
 import tempfile
 from collections import namedtuple
 from pathlib import Path
-from PIL import Image, PngImagePlugin
+from PIL import Image
 from modules import shared, paths
 from modules.logger import log
 
@@ -125,25 +125,20 @@ def pil_to_temp_file(self, img: Image.Image, dir: str, format="png") -> str: # p
         return name
 
     mp = round(img.width * img.height / 1000 / 1000, 2)
-    if mp > shared.opts.img_max_size_mp:
-        log.warning(f'Save temp: width={img.width} height={img.height} mp={mp} max={shared.opts.img_max_size_mp} image too large')
-        scale = shared.opts.img_max_size_mp * 1000 / mp
+    if mp > shared.opts.image_max_size:
+        log.warning(f'Save temp: width={img.width} height={img.height} mp={mp} max={shared.opts.image_max_size} image too large')
+        scale = shared.opts.image_max_size * 1000 / mp
         img = img.resize((int(img.width * scale), int(img.height * scale)), resample=Image.Resampling.NEAREST)
 
     if shared.opts.temp_dir != "":
         folder = shared.opts.temp_dir
-    use_metadata = False
-    metadata = PngImagePlugin.PngInfo()
-    for key, value in img.info.items():
-        if isinstance(key, str) and isinstance(value, str):
-            metadata.add_text(key, value)
-            use_metadata = True
     if not os.path.exists(folder):
         os.makedirs(folder, exist_ok=True)
         log.debug(f'Created temp folder: path="{folder}"')
     with tempfile.NamedTemporaryFile(delete=False, suffix=".png", dir=folder) as tmp:
         name = tmp.name
-        img.save(name, pnginfo=(metadata if use_metadata else None))
+        from modules.image.save import save_image_to_file
+        save_image_to_file(img, name, image_format='png', pnginfo=img.info, lossless=True)
         img.already_saved_as = name
         size = os.path.getsize(name)
         log.debug(f'Save temp: image="{name}" width={img.width} height={img.height} size={size}')

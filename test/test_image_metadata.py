@@ -113,6 +113,8 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
 
         expected_codecs = {
             'JPEG': 'JPEG',
+            'JPEGLI': 'JPEGLI',
+            'UltraHDR': 'ULTRAHDR',
             'PNG': 'PNG',
             'WEBP': 'WEBP',
             'TIFF': 'TIFF',
@@ -120,6 +122,7 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
             'JXL': 'JPEGXL',
             'HEIF': 'HEIF',
             'AVIF': 'AVIF',
+            'EXR': 'EXR',
         }
 
         _, capabilities = check_imagecodecs_capabilities()
@@ -131,8 +134,81 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
                 expected = callable(getattr(imagecodecs, fn_name, None)) and bool(getattr(codec, 'available', codec))
                 self.assertEqual(capabilities[fmt], expected)
 
+    def test_imagecodecs_exr_saver_roundtrips_float_samples(self):
+        import imagecodecs
+        from modules.image.save_max import save_image_max
+
+        samples = np.array([[[0.1, 0.2, 0.3], [1.1, 1.2, 1.3]]], dtype=np.float32)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / 'native.exr'
+            save_image_max(Image.new('RGB', (2, 1)), str(path), 'EXR', raw=samples, metadata=False)
+            data = path.read_bytes()
+            info = imagecodecs.exr_info(data)
+            decoded = imagecodecs.exr_decode(data)
+
+        self.assertEqual(info['compression'], imagecodecs.EXR.COMPRESSION.ZIP)
+        self.assertEqual(info['colorinteropid'], 'lin_rec709_scene')
+        np.testing.assert_array_equal(decoded, samples)
+
+    def test_imagecodecs_lossless_option_roundtrips_supported_formats(self):
+        import imagecodecs
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from modules.image.save_max import save_image_max
+        from modules.image.helpers import image_to_float, scale_uint
+
+        source = Image.fromarray(np.arange(16 * 16 * 3, dtype=np.uint8).reshape(16, 16, 3))
+        formats = (
+            ('JPEG', 'jpg', 'JPEG', 'jpeg_decode'),
+            ('WEBP', 'webp', 'WEBP', 'webp_decode'),
+            ('JP2', 'jp2', 'JPEG2K', 'jpeg2k_decode'),
+            ('HEIF', 'heif', 'HEIF', 'heif_decode'),
+            ('JXL', 'jxl', 'JPEGXL', 'jpegxl_decode'),
+            ('AVIF', 'avif', 'AVIF', 'avif_decode'),
+        )
+        expected_pixels = {
+            'JPEG': scale_uint(image_to_float(source), 12, drop_alpha=True),
+            'WEBP': scale_uint(image_to_float(source), 8),
+            'JP2': scale_uint(image_to_float(source), 16),
+            'HEIF': scale_uint(image_to_float(source), 12),
+            'JXL': scale_uint(image_to_float(source), 16),
+            'AVIF': scale_uint(image_to_float(source), 12),
+        }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch('modules.image.save_max.opts', SimpleNamespace(image_quality=85, image_lossless=True)):
+                for fmt, extension, codec_name, decoder_name in formats:
+                    with self.subTest(format=fmt):
+                        codec = getattr(imagecodecs, codec_name, None)
+                        if not getattr(codec, 'available', False):
+                            continue
+                        path = Path(temp_dir) / f'lossless.{extension}'
+                        save_image_max(source, str(path), fmt, metadata=False)
+                        decoded = getattr(imagecodecs, decoder_name)(path.read_bytes())
+                        np.testing.assert_array_equal(decoded, expected_pixels[fmt])
+
+    def test_imagecodecs_heif_lossless_uses_supported_sample_depth(self):
+        import imagecodecs
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from modules.image.save_max import save_image_max
+
+        source = Image.fromarray(np.arange(16 * 16 * 3, dtype=np.uint8).reshape(16, 16, 3))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / 'lossless.heif'
+            with (
+                patch('modules.image.save_max.opts', SimpleNamespace(image_quality=85, image_lossless=True)),
+                patch.object(imagecodecs, 'heif_encode', return_value=b'heif') as encode,
+            ):
+                save_image_max(source, str(path), 'HEIF', metadata=False)
+
+        samples = encode.call_args.args[0]
+        self.assertIsNone(encode.call_args.kwargs['level'])
+        self.assertEqual(encode.call_args.kwargs['bitspersample'], 12)
+        self.assertLessEqual(int(samples.max()), (1 << 12) - 1)
+
     def test_hdr_conversion_clips_sdr_input_but_preserves_hdr_values(self):
-        from modules.image.save_max_hdr import linear_srgb_to_bt2020_pq, sdr_to_hdr_linear
+        from modules.image.helpers import linear_srgb_to_bt2020_pq, sdr_to_hdr_linear
 
         source = np.array([[[-1.0, -0.5, 0.0, -0.25], [2.0, 1.5, 3.0, 2.0]]], dtype=np.float32)
         linear = sdr_to_hdr_linear(None, raw=source)
@@ -179,6 +255,56 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
         self.assertEqual(info['matrix'], imagecodecs.AVIF.MATRIX_COEFFICIENTS.BT2020_NCL)
         self.assertIsNone(info['iccprofile'])
         self.assertGreater(int(decoded[..., :3].max()), 700)
+
+    def test_imagecodecs_lossless_hdr_avif_uses_identity_rgb(self):
+        import imagecodecs
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from modules.image.save_max import save_image_max
+        from modules.image.helpers import linear_srgb_to_bt2020_pq, scale_uint, sdr_to_hdr_linear
+
+        if not imagecodecs.AVIF.available:
+            self.skipTest('imagecodecs AVIF encoder is unavailable')
+
+        source = Image.fromarray(np.arange(16 * 16 * 3, dtype=np.uint8).reshape(16, 16, 3))
+        expected = scale_uint(linear_srgb_to_bt2020_pq(sdr_to_hdr_linear(source)), 10)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / 'hdr-lossless.avif'
+            with patch('modules.image.save_max.opts', SimpleNamespace(image_quality=85, image_lossless=True)):
+                save_image_max(source, str(path), 'AVIF', metadata=False, hdr=True)
+            data = path.read_bytes()
+            info = imagecodecs.avif_info(data)
+            decoded = imagecodecs.avif_decode(data)
+
+        self.assertEqual(info['pixelformat'], imagecodecs.AVIF.PIXEL_FORMAT.YUV444)
+        self.assertEqual(info['matrix'], imagecodecs.AVIF.MATRIX_COEFFICIENTS.IDENTITY)
+        np.testing.assert_array_equal(decoded, expected)
+
+    def test_imagecodecs_ultrahdr_jpeg_preserves_gainmap_and_exif(self):
+        import imagecodecs
+        import piexif
+        import piexif.helper
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from modules.image.save_max import save_image_max
+
+        if not imagecodecs.ULTRAHDR.available:
+            self.skipTest('imagecodecs Ultra HDR encoder is unavailable')
+
+        source = Image.fromarray(np.arange(16 * 16 * 3, dtype=np.uint8).reshape(16, 16, 3))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / 'ultrahdr.jpg'
+            with patch('modules.image.save_max.opts', SimpleNamespace(image_quality=85, image_lossless=False)):
+                save_image_max(source, str(path), 'JPEG', exifinfo='Steps: Ultra HDR test', hdr=True)
+            data = path.read_bytes()
+            info = imagecodecs.ultrahdr_info(data)
+            decoded = imagecodecs.ultrahdr_decode(data, dtype=np.float16)
+            exif = piexif.load(data)
+
+        self.assertEqual(info['codec'], imagecodecs.ULTRAHDR.CODEC.JPEG)
+        self.assertEqual(decoded.shape, (16, 16, 4))
+        self.assertGreater(max(info['boostmax']), 1.0)
+        self.assertIn('Ultra HDR test', piexif.helper.UserComment.load(exif['Exif'][piexif.ExifIFD.UserComment]))
 
 
 if __name__ == '__main__':

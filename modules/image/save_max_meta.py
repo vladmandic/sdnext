@@ -6,6 +6,7 @@ def build_exif_bytes(exifinfo='', metadata=True) -> bytes | None:
     if not metadata:
         return None
     import piexif
+    import piexif.helper
     text = str(exifinfo or '')
     user_comment = piexif.helper.UserComment.dump(text, encoding="unicode")
     exif_dict = {

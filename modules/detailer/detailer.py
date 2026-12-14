@@ -15,6 +15,85 @@ SKIP_COLOR = (230, 200, 0) # skipped by [SKIP=...]
 CONFLICT_COLOR = (220, 40, 40) # [SKIP=...] ignored because a [CLASS=...] line gives the class a prompt
 
 
+def _raw_rgb(raw):
+    if isinstance(raw, Image.Image):
+        raw = np.asarray(raw)
+    elif hasattr(raw, 'detach'):
+        raw = raw.detach().float().cpu().numpy()
+    array = np.asarray(raw)
+    if array.ndim == 4:
+        if array.shape[0] != 1:
+            return None
+        array = array[0]
+    if array.ndim == 2:
+        array = array[:, :, None]
+    elif array.ndim == 3 and array.shape[0] in (1, 3, 4) and array.shape[-1] not in (1, 3, 4):
+        array = array.transpose(1, 2, 0)
+    if array.ndim != 3:
+        return None
+    if np.issubdtype(array.dtype, np.integer):
+        array = array.astype(np.float32) / np.iinfo(array.dtype).max
+    else:
+        array = array.astype(np.float32, copy=False)
+    if array.shape[2] == 1:
+        array = np.repeat(array, 3, axis=2)
+    elif array.shape[2] == 4:
+        array = array[:, :, :3]
+    if array.shape[2] != 3:
+        return None
+    return np.ascontiguousarray(array)
+
+
+def _resize_raw(raw, width, height):
+    source_height, source_width = raw.shape[:2]
+    if (source_width, source_height) == (width, height):
+        return raw
+    ratio = width / height
+    source_ratio = source_width / source_height
+    resize_width = width if ratio > source_ratio else source_width * height // source_height
+    resize_height = height if ratio <= source_ratio else source_height * width // source_width
+    upscaler = shared.opts.upscaler_for_img2img
+    if upscaler not in (None, '', 'None') and (resize_width > source_width or resize_height > source_height):
+        return None
+    x = (width - resize_width) // 2
+    y = (height - resize_height) // 2
+    resized = np.stack([
+        np.asarray(Image.fromarray(raw[:, :, i], mode='F').resize((resize_width, resize_height), Image.Resampling.LANCZOS), dtype=np.float32)
+        for i in range(3)
+    ], axis=2)
+    result = np.zeros((height, width, 3), dtype=np.float32)
+    result[y:y + resize_height, x:x + resize_width] = resized
+    return result
+
+
+def _composite_raw(base, patch, paste_to, overlay, output_image):
+    if base is None or patch is None:
+        return None
+    if paste_to is not None and overlay is not None:
+        x, y, width, height = (int(value) for value in paste_to)
+        base_height, base_width = base.shape[:2]
+        if (overlay.size != (base_width, base_height) or x < 0 or y < 0 or width <= 0 or height <= 0 or x + width > base_width or y + height > base_height):
+            return None
+        patch = _resize_raw(patch, width, height)
+        if patch is None:
+            return None
+        alpha = np.asarray(overlay.getchannel('A'), dtype=np.float32)[y:y + height, x:x + width, None] / 255.0
+        result = base.copy()
+        region = result[y:y + height, x:x + width]
+        result[y:y + height, x:x + width] = patch * (1.0 - alpha) + region * alpha
+        return result
+    if overlay is not None:
+        width, height = overlay.size
+        if base.shape[:2] != (height, width):
+            return None
+        patch = _resize_raw(patch, width, height)
+        if patch is None:
+            return None
+        alpha = np.asarray(overlay.getchannel('A'), dtype=np.float32)[:, :, None] / 255.0
+        return patch * (1.0 - alpha) + base * alpha
+    return _resize_raw(patch, output_image.width, output_image.height)
+
+
 def networks_equal(a, b) -> bool:
     return {k: v for k, v in a.items() if len(v) > 0} == {k: v for k, v in b.items() if len(v) > 0}
 
@@ -211,15 +290,16 @@ class Detailer():
         image = image.convert("RGB")
         return np.array(image)
 
-    def restore(self, np_image, p: processing.StableDiffusionProcessing = None):
+    def restore(self, np_image, p: processing.StableDiffusionProcessing = None, raw_image=None) -> tuple[np.ndarray | list[np.ndarray] | None, np.ndarray | None]:
+        """Return the restored image result and normalized raw pixels for its primary image."""
         if shared.state.interrupted or shared.state.skipped:
-            return np_image
+            return np_image, None
         if hasattr(p, 'recursion'):
-            return np_image
+            return np_image, None
         if not hasattr(p, 'detailer_active'):
             p.detailer_active = 0
         if np_image is None or p.detailer_active >= p.batch_size * p.n_iter:
-            return np_image
+            return np_image, None
 
         detail_model = get_detail_model(p)
         mode = get_mode(detail_model)
@@ -227,7 +307,7 @@ class Detailer():
             shared.sd_model = sd_models.set_diffuser_pipe(shared.sd_model, sd_models.DiffusersTaskType.INPAINTING)
             if (sd_models.get_diffusers_task(shared.sd_model) != sd_models.DiffusersTaskType.INPAINTING) and (shared.sd_model.__class__.__name__ not in sd_models.pipe_switch_task_exclude):
                 log.error(f'Detailer: model="{shared.sd_model.__class__.__name__}" not compatible')
-                return np_image
+                return np_image, None
 
         models = []
         if len(shared.opts.detailer_args) > 0:
@@ -237,7 +317,7 @@ class Detailer():
             models = detailer_opt(p, 'detailer_models') or []
         if len(models) == 0:
             log.warning('Detailer: model=None')
-            return np_image
+            return np_image, None
         log.debug(f'Detailer: models={models}')
 
         # create backups
@@ -246,6 +326,12 @@ class Detailer():
         orig_cls = p.__class__
         models_used = []
         np_images = []
+        raw_source = _raw_rgb(np_image)
+        raw_accumulator = _raw_rgb(raw_image) if raw_image is not None else raw_source
+        if raw_source is not None and (raw_accumulator is None or raw_accumulator.shape != raw_source.shape):
+            log.warning('Detailer: raw input does not match image dimensions; using image pixels as raw base')
+            raw_accumulator = raw_source
+        raw_updated = False
         annotated = Image.fromarray(np_image)
         image = None
 
@@ -378,7 +464,7 @@ class Detailer():
             args.update(model_args)
             if args['denoising_strength'] == 0:
                 log.debug(f'Detailer: model="{name}" strength=0 skip')
-                return np_image
+                return np_image, None
             control_pipeline = None
             orig_class = shared.sd_model.__class__
             if getattr(p, 'is_control', False):
@@ -478,6 +564,20 @@ class Detailer():
                 del pc.recursion
                 if (pp is not None) and (pp.images is not None) and (len(pp.images) > 0):
                     image = pp.images[0] # update image to be reused for next item
+                    raw_samples = pp.raw
+                    if isinstance(raw_samples, list):
+                        raw_sample = raw_samples[0] if raw_samples else None
+                    elif getattr(raw_samples, 'ndim', 0) == 4:
+                        raw_sample = raw_samples[0]
+                    else:
+                        raw_sample = raw_samples
+                    raw_patch = _raw_rgb(raw_sample) if raw_sample is not None else None
+                    overlay = pc.overlay_images[0] if pc.overlay_images else None
+                    raw_accumulator = _composite_raw(raw_accumulator, raw_patch, pc.paste_to, overlay, image)
+                    if raw_accumulator is None:
+                        log.warning('Detailer: raw sample could not be aligned with restored image; using image pixels as raw')
+                        raw_accumulator = _raw_rgb(image)
+                    raw_updated = True
                     if len(pp.images) > 1:
                         mask_all.append(pp.images[1])
 
@@ -517,8 +617,8 @@ class Detailer():
         if image is not None:
             np_images.append(np.array(image))
         if detailer_opt(p, 'detailer_include_detections', 'detailer_save') and annotated is not None:
-            np_images.append(annotated) # save debug image with boxes
-        return np_images
+            np_images.append(np.array(annotated)) # save debug image with boxes
+        return np_images, raw_accumulator if raw_updated else None
 
     def make_processing(self, image, prompt='', negative='', steps=10, strength=0.3, resolution=1024, seed=-1, overrides=None, classes=''):
         """Build a synthetic Img2Img processing object to run restore() standalone, with no base generation pass.
