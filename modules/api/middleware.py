@@ -9,11 +9,14 @@ import anyio
 import starlette
 import uvicorn
 import fastapi
+from starlette.convertors import FloatConvertor, IntegerConvertor, PathConvertor, StringConvertor, UUIDConvertor  # codespell:ignore convertors
 from starlette.responses import JSONResponse
+from starlette.routing import Host, Match, Mount, Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import HTTPException
 from fastapi.responses import RedirectResponse
+from fastapi.routing import APIRoute, APIWebSocketRoute
 from fastapi.encoders import jsonable_encoder
 from modules.logger import log
 import modules.errors as errors
@@ -33,6 +36,34 @@ def validate_subpath(endpoint: str, subpath: str | None):
         log.trace(f'API: redirect subpath={subpath} url="{endpoint}" redirect="{url}"')
         return RedirectResponse(url=url, status_code=308)
     return None
+
+
+_ROUTE_MATCHERS = {Route.matches, APIRoute.matches, WebSocketRoute.matches, APIWebSocketRoute.matches, Mount.matches, Host.matches}
+_PATH_CONVERTERS = {StringConvertor.convert, PathConvertor.convert, IntegerConvertor.convert, FloatConvertor.convert, UUIDConvertor.convert}
+
+
+def get_route_template(routes, scope) -> str | None:
+    # Follow Starlette's first full match, falling back to the first method mismatch.
+    if not isinstance(routes, (list, tuple)):
+        return None
+    matched_scope = None
+    for route in routes:
+        # Leave extension matchers and converters to the router.
+        matches = route.matches
+        if getattr(matches, '__func__', None) not in _ROUTE_MATCHERS:
+            return None
+        if any(getattr(c.convert, '__func__', None) not in _PATH_CONVERTERS for c in route.param_convertors.values()):
+            return None
+        match, child_scope = matches(scope)
+        if match == Match.FULL:
+            if isinstance(route, (Host, Mount)):
+                return get_route_template(route.routes, {**scope, **child_scope})
+            matched_scope = child_scope
+            break
+        if match == Match.PARTIAL and matched_scope is None:
+            matched_scope = child_scope
+    return getattr((matched_scope or {}).get('route', scope.get('route')), 'path', None)
+
 
 class LoopInstrumentorMiddleware:
     def __init__(self, app):
@@ -90,6 +121,7 @@ def setup_middleware(app: FastAPI, cmd_opts):
     ssl._create_default_https_context = ssl._create_unverified_context # pylint: disable=protected-access
     from fastapi.middleware.cors import CORSMiddleware
     from fastapi.middleware.gzip import GZipMiddleware
+    from modules import shared
     app.user_middleware = [x for x in app.user_middleware if x.cls.__name__ != 'CORSMiddleware']
     app.middleware_stack = None # reset current middleware to allow modifying user provided list
     app.add_middleware(GZipMiddleware, minimum_size=2048)
@@ -108,23 +140,35 @@ def setup_middleware(app: FastAPI, cmd_opts):
         try:
             if is_cross_origin(req, origins, cmd_opts.cors_regex):
                 return JSONResponse(status_code=403, content={'error': 'cross-origin request rejected'})
-            ts = time.time()
-            res: Response = await call_next(req)
-            duration = str(round(time.time() - ts, 4))
-            res.headers["X-Process-Time"] = duration
             endpoint = req.scope.get('path', 'err')
-            client = req.scope.get('client', ('0:0.0.0', 0))[0]
-            token = req.cookies.get("access-token") or req.cookies.get("access-token-unsecure")
-
             redirect = validate_subpath(endpoint, cmd_opts.subpath)
             if redirect:
                 return redirect
 
-            route = getattr(req.scope.get('route'), 'path', None)
+            client = req.scope.get('client', ('0:0.0.0', 0))[0]
+            # Parent or mounted middleware can answer CORS preflights before routing.
+            preflight = req.method == 'OPTIONS' and 'origin' in req.headers and 'access-control-request-method' in req.headers
+            route = None
+            if shared.opts.server_rate_limit > 0 and not preflight:
+                scope = dict(req.scope)
+                scope.setdefault('router', app.router)
+                try:
+                    route = get_route_template(app.router.routes, scope)
+                except Exception: # pylint: disable=broad-exception-caught
+                    route = None # Dispatch handles routing errors.
             validate_request(client, endpoint, route)
+
+            ts = time.time()
+            res: Response = await call_next(req)
+            duration = str(round(time.time() - ts, 4))
+            res.headers["X-Process-Time"] = duration
             if cmd_opts.api_log:
+                endpoint = req.scope.get('path', 'err')
+                client = req.scope.get('client', ('0:0.0.0', 0))[0]
+                route = getattr(req.scope.get('route'), 'path', None)
                 if not validate_log(client, endpoint, route):
                     return res
+                token = req.cookies.get("access-token") or req.cookies.get("access-token-unsecure")
                 log.info('API user={user} code={code} {prot}/{ver} {method} {endpoint} {client} {duration}'.format( # pylint: disable=consider-using-f-string, logging-format-interpolation
                     user = app.tokens.get(token) if hasattr(app, 'tokens') else None,
                     code = res.status_code,
