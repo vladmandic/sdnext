@@ -11977,6 +11977,21 @@ function selectReference(name) {
   markSelectedCards([desiredCheckpointName], "model");
   setTimeout(requestProgress, 250);
 }
+function selectVideoModel(engine2, model) {
+  const tabName = getENActiveTab();
+  const state = gradioApp().getElementById(`${tabName}_extra_video_model`);
+  const input = state?.querySelector("textarea, input");
+  const button = gradioApp().getElementById(`${tabName}_extra_video_load`);
+  if (!input || !button) {
+    log(`selectVideoModel unavailable: engine="${engine2}" model="${model}"`);
+    return false;
+  }
+  input.value = JSON.stringify({ engine: engine2, model });
+  updateInput2(input);
+  button.click();
+  log(`selectVideoModel: engine="${engine2}" model="${model}"`);
+  return false;
+}
 function currentImageResolutionimg2img(_a, _b, scaleBy) {
   const img = gradioApp().querySelector('#mode_img2img > div[style="display: block;"] img');
   return img ? [img.naturalWidth, img.naturalHeight, scaleBy] : [0, 0, scaleBy];
@@ -12083,6 +12098,7 @@ window.selectCheckpoint = selectCheckpoint;
 window.selectVAE = selectVAE;
 window.selectUNet = selectUNet;
 window.selectReference = selectReference;
+window.selectVideoModel = selectVideoModel;
 window.consumeDesiredCheckpointName = consumeDesiredCheckpointName;
 window.consumeDesiredVAEName = consumeDesiredVAEName;
 window.consumeDesiredUNetName = consumeDesiredUNetName;

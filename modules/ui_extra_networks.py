@@ -190,6 +190,9 @@ class ExtraNetworksPage:
     def refresh(self):
         pass
 
+    def setup_ui(self, tabname: str):
+        pass
+
     def has_file(self, path: str):
         path = files_cache.real_path(path)
         if path is None:
@@ -704,6 +707,8 @@ def register_pages():
     register_page(ExtraNetworksPageWildcards())
     from modules.ui_extra_networks_unet import ExtraNetworksPageUNets
     register_page(ExtraNetworksPageUNets())
+    from modules.ui_extra_networks_video import ExtraNetworksPageVideo
+    register_page(ExtraNetworksPageVideo())
     if shared.opts.latent_history > 0:
         from modules.ui_extra_networks_history import ExtraNetworksPageHistory
         register_page(ExtraNetworksPageHistory())
@@ -718,7 +723,7 @@ def get_pages(title: str | None = None):
     visible = shared.opts.extra_networks
     pages: list[ExtraNetworksPage] = []
     if 'All' in visible or visible == []: # default en sort order
-        visible = ['Model', 'Lora', 'Finetune', 'Style', 'Wildcards', 'Embedding', 'VAE', 'History', 'Hypernetwork']
+        visible = ['Model', 'Video', 'Lora', 'Finetune', 'Style', 'Wildcards', 'Embedding', 'VAE', 'History', 'Hypernetwork']
 
     titles = [page.title for page in shared.extra_networks]
     if title is None:
@@ -895,6 +900,7 @@ def create_ui(container, button_parent: gr.Button, tabname: str, skip_indexing =
             with gr.Tab(page.title, id=page.title.lower().replace(" ", "_"), elem_classes="extra-networks-tab") as tab:
                 page_html = gr.HTML(page.patch(page.html, tabname), elem_id=f'{tabname}{page.name}_extra_page', elem_classes="extra-networks-page")
                 ui.pages.append(page_html)
+                page.setup_ui(tabname)
                 tab.select(ui_tab_change, _js="getENActivePage", inputs=[ui.button_details], outputs=[ui.button_scan, ui.button_save, ui.button_model])
 
     def fn_save_img(image):
