@@ -121,6 +121,9 @@ class Options:
                 return False
         if oldval == value and not force:
             return False
+        if cmd_opts.freeze:
+            log.warning(f"Settings are frozen: {key}")
+            return False
         try:
             setattr(self, key, value)
         except RuntimeError:
