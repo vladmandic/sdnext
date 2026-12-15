@@ -10583,6 +10583,9 @@ async function filterExtraNetworksForTab(searchTerm) {
         }
       });
     }
+    cards.filter((elem) => elem.dataset.pinned === "true").forEach((elem) => {
+      elem.style.display = "";
+    });
     found += cards.filter((elem) => elem.style.display === "").length;
   }
   const t1 = performance.now();
@@ -10600,6 +10603,10 @@ function sortExtraNetworks(fixed = "no") {
   if (sortVal === -1) sortVal = sortDesc.indexOf(opts.extra_networks_sort);
   if (fixed !== "fixed") sortVal = (sortVal + 1) % sortDesc.length;
   const compareCards = (a, b) => {
+    if (a.dataset.pinned === "true" || b.dataset.pinned === "true") {
+      if (a.dataset.pinned === b.dataset.pinned) return 0;
+      return a.dataset.pinned === "true" ? -1 : 1;
+    }
     switch (sortVal) {
       case 0:
         return 0;
@@ -10687,7 +10694,7 @@ function extraNetworksFilterVersion(event2) {
     } else {
       cardContainer.dataset.activeVersion = version;
       cardContainer.querySelectorAll(".card").forEach((card) => {
-        if (card.dataset.version === version) card.style.display = "";
+        if (card.dataset.pinned === "true" || card.dataset.version === version) card.style.display = "";
         else card.style.display = "none";
       });
     }
@@ -10714,6 +10721,37 @@ function applyStyles(styles) {
   else newStyles.push(desiredStyle);
   markSelectedCards(newStyles, "style");
   return newStyles.join("|");
+}
+function clearAllLora() {
+  const tabName = getENActiveTab();
+  const textarea = activePromptTextarea[tabName];
+  if (!textarea) {
+    console.error(`Could not find the active prompt for tab: ${tabName}`);
+    return;
+  }
+  const matches = [];
+  const regex = /<lora:[^<>]*>/gi;
+  let match;
+  match = regex.exec(textarea.value);
+  while (match !== null) {
+    matches.push({ index: match.index, length: match[0].length });
+    match = regex.exec(textarea.value);
+  }
+  for (const tagMatch of matches.reverse()) {
+    removeAt(textarea, tagMatch.index, tagMatch.length);
+  }
+  if (matches.length > 0) updateInput(textarea);
+  markSelectedCards([], "lora");
+}
+function clearAllStyles() {
+  const tabName = getENActiveTab();
+  const button = gradioApp().getElementById(`${tabName}_styles_clear`);
+  if (!button) {
+    console.error(`Could not find the styles clear button for tab: ${tabName}`);
+    return;
+  }
+  button.click();
+  markSelectedCards([], "style");
 }
 function quickApplyStyle() {
   const tabName = getENActiveTab();
@@ -10961,6 +10999,8 @@ window.refeshDetailsEN = refeshDetailsEN;
 window.extraNetworksSearchButton = extraNetworksSearchButton;
 window.extraNetworksFilterVersion = extraNetworksFilterVersion;
 window.selectStyle = selectStyle;
+window.clearAllLora = clearAllLora;
+window.clearAllStyles = clearAllStyles;
 
 // ui/generationParams.ts
 function attachGalleryListeners(tabName) {
@@ -11920,11 +11960,11 @@ function consumeDesiredUNetName(v) {
 function getDesiredCheckpointName() {
   return desiredCheckpointName;
 }
-function selectUNet(name) {
+function selectUNet(name, forcePrimary = false) {
   desiredUNetName = name;
   const tabName = getENActiveTab();
   const btnModel = gradioApp().getElementById(`${tabName}_extra_model`);
-  const isSecondary = btnModel && btnModel.classList.contains("toolbutton-selected");
+  const isSecondary = !forcePrimary && btnModel && btnModel.classList.contains("toolbutton-selected");
   if (isSecondary) gradioApp().getElementById("change_unet_secondary").click();
   else gradioApp().getElementById("change_unet").click();
   log(`selectUNet ${isSecondary ? "secondary" : "primary"}: ${desiredUNetName}`);

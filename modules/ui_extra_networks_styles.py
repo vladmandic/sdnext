@@ -105,7 +105,8 @@ class ExtraNetworksPageStyles(ui_extra_networks.ExtraNetworksPage):
         items = [self.create_item(k) for k in list(shared.prompt_styles.styles)]
         items = [item for item in items if item is not None]
         self.update_all_previews(items)
-        return items
+        default = self.create_action_item('Clear all', 'return clearAllStyles()')
+        return [default, *items]
 
     def allowed_directories_for_previews(self):
         return [v for v in [shared.opts.styles_dir] if v is not None] + ['html']

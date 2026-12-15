@@ -39,7 +39,8 @@ class ExtraNetworksPageVAEs(ui_extra_networks.ExtraNetworksPage):
                 records.append(record)
             except Exception as e:
                 log.debug(f'Networks error: type=vae file="{filename}" {e}')
-        return records
+        default = self.create_action_item('Set default', 'return selectVAE("Default")')
+        return [default, *records]
 
     def allowed_directories_for_previews(self):
         return [v for v in [shared.opts.vae_dir] if v is not None]

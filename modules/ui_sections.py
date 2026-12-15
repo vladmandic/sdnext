@@ -82,6 +82,8 @@ def create_toprow(
                 styles_btn_select.click(_js="applyStyles", fn=parse_style, inputs=[styles], outputs=[styles], show_progress='hidden')
                 styles_btn_apply.click(fn=apply_styles, inputs=[prompt, negative_prompt, styles], outputs=[prompt, negative_prompt, styles], show_progress='hidden')
                 styles_btn_save.click(fn=lambda: None, _js='() => quickSaveStyle()', inputs=[], outputs=[], show_progress='hidden')
+                styles_btn_clear = gr.Button(visible=False, elem_id=f"{id_part}_styles_clear")
+                styles_btn_clear.click(fn=lambda: gr.Dropdown.update(value=[]), inputs=[], outputs=[styles], show_progress='hidden')
     return prompt, styles, negative_prompt, submit, reprocess, button_paste, button_extra, token_counter, token_button, negative_token_counter, negative_token_button, schedule
 
 
