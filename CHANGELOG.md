@@ -85,7 +85,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - all access tokens are unified in *settings -> access tokens*
   - settings have changed in *media options -> save options*
 - **Coding**  
-  expand AI/ML instructions and skills: try using your favorite AI assistant to contribute to SD.Next development!  
+  expanded AI/ML instructions and skills: try using your favorite AI assistant to contribute to SD.Next development!  
   see [instructions](https://github.com/vladmandic/sdnext/blob/dev/AGENTS.md) and [skills](https://github.com/vladmandic/sdnext/blob/dev/.github/skills/README.md) for details  
 - **Internal**:
   - improve `python==3.14` experimental support  
@@ -133,6 +133,8 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - metadata: metadata separate style text in template, thanks @Jackmeson1
   - metadata: restore clip skip from metadata, thanks @Jackmeson1
   - model: load model from local diffusers-folder without online repo
+  - model: support minimax-h3 finetunes loading
+  - model: error handling when loading incompatible architecture
   - network: civitai metadata scan/refresh
   - prompt: parser preserve prompts containing parameter keywords, thanks @Jackmeson1
   - prompt: parser preserve separators around escaped brackets, thanks @Jackmeson1

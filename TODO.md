@@ -14,7 +14,7 @@ None
 - Support cloud providers, @CalamitousFelicitousness
 - Automated testing and integrate models repo, @CalamitousFelicitousness
 - Video: unify execution path for ui and api
-- Video: support finetunes
+- Video: support more finetunes
 - Video: use Networks/Reference instead of custom, @vladmandic
 - Video: implement LTX2DFRPipeline
 - Video: upscaling LTX-Upscaler

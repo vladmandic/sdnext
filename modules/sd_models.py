@@ -1664,11 +1664,11 @@ def reload_model_weights(sd_model=None, info: CheckpointInfo | None = None, op='
     if sd_model is None:
         sd_model = model_data.sd_model if op == 'model' or op == 'dict' else model_data.sd_refiner
     loaded_ckpt: CheckpointInfo | None = getattr(sd_model, 'sd_checkpoint_info', None) if sd_model is not None else None
-    changed_checkpoint = loaded_ckpt is None or checkpoint_info is None or loaded_ckpt.filename != checkpoint_info.filename
+    changed_checkpoint = (loaded_ckpt is None) or (checkpoint_info is None) or (loaded_ckpt.filename != checkpoint_info.filename)
     reset_unet = shared.opts.sd_unet not in (None, 'Default', 'None')
     reset_unet_secondary = shared.opts.sd_unet_secondary not in (None, 'Default', 'None')
     reset_te = shared.opts.sd_text_encoder not in (None, 'Default', 'None')
-    if op == 'model' and sd_model is not None and changed_checkpoint and (reset_unet or reset_unet_secondary or reset_te):
+    if op == 'model' and (sd_model is not None) and changed_checkpoint and (reset_unet or reset_unet_secondary or reset_te):
         # compare detected model type, not pipeline class: custom-loader arches (e.g. Krea2) load as a
         # concrete class but detect as generic DiffusionPipeline, so a class compare would falsely reset
         # across same-arch checkpoints (Base vs Turbo). detect both sides so the comparison is symmetric.
@@ -1677,7 +1677,7 @@ def reload_model_weights(sd_model=None, info: CheckpointInfo | None = None, op='
             _, old_type = sd_detect.detect_pipeline(loaded_ckpt, op) if loaded_ckpt is not None else (None, None)
         except Exception:
             new_type = old_type = None
-        if new_type is not None and old_type is not None and new_type != old_type: # architecture changed: custom components no longer fit
+        if (new_type is not None) and (old_type is not None) and (new_type != old_type): # architecture changed: custom components no longer fit
             if reset_unet:
                 log.info(f'Load model: type="{old_type}" changed="{new_type}" unet="{shared.opts.sd_unet}" set to default')
                 shared.opts.data["sd_unet"] = 'Default'
