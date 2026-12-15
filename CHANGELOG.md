@@ -135,6 +135,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - model: load model from local diffusers-folder without online repo
   - model: support minimax-h3 finetunes loading
   - model: error handling when loading incompatible architecture
+  - model: changing unet or vae do not trigger model load if not loaded
   - network: civitai metadata scan/refresh
   - prompt: parser preserve prompts containing parameter keywords, thanks @Jackmeson1
   - prompt: parser preserve separators around escaped brackets, thanks @Jackmeson1

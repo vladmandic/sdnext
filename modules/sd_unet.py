@@ -39,8 +39,12 @@ def load_unet_sdxl_nunchaku(repo_id):
     return unet
 
 
-def load_unet(model, repo_id: str | None = None):
+def load_unet(model: str | None = None, repo_id: str | None = None, force: bool = True):
     global loaded_unet  # pylint: disable=global-statement
+    if not shared.sd_loaded and not force:
+        return
+    if model is None:
+        model = shared.sd_model
 
     if ("StableDiffusionXLPipeline" in model.__class__.__name__) and repo_id is not None and (("stable-diffusion-xl-base" in repo_id) or ("sdxl-turbo" in repo_id)):
         if model_quant.check_nunchaku("Model"):

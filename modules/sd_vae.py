@@ -244,7 +244,9 @@ def load_vae(model_file: str, vae_file: str | None = None, vae_source: str | Non
     return None
 
 
-def reload_vae_weights(sd_model: DiffusionPipeline | None = None, vae_file = unspecified):
+def reload_vae_weights(sd_model: DiffusionPipeline | None = None, vae_file = unspecified, force: bool = True):
+    if not shared.sd_loaded and not force:
+        return None
     if not sd_model:
         sd_model = shared.sd_model
     if sd_model is None:
