@@ -2,6 +2,7 @@ import io
 import re
 import json
 from PIL import Image, ExifTags, TiffTags
+from PIL.TiffImagePlugin import IFDRational
 
 
 def safe_decode_string(s: bytes):
@@ -116,6 +117,20 @@ def parse_xmp_metadata(data: dict):
     return ''
 
 
+def _decode_tiff_value(key, value):
+    if isinstance(value, IFDRational):
+        return float(value) if value.denominator else None
+    if isinstance(value, tuple):
+        return tuple(_decode_tiff_value(key, item) for item in value)
+    if key == 'UserComment' and isinstance(value, bytes):
+        from piexif.helper import UserComment
+        try:
+            return UserComment.load(value)
+        except ValueError:
+            return safe_decode_string(value)
+    return value
+
+
 def read_info_from_image(image: Image.Image | str, watermark: bool = False) -> tuple[str, dict]:
     if image is None:
         return '', {}
@@ -130,6 +145,8 @@ def read_info_from_image(image: Image.Image | str, watermark: bool = False) -> t
     items = dict(image.info) if image.info else {}  # copy so popping doesn't mutate the source image's info dict
     # extend items with tags
     items.update(tags)
+    if hasattr(image, 'tag_v2'): # Pillow can also put rationals in image.info['resolution']
+        items = {key: _decode_tiff_value(key, value) for key, value in items.items()}
 
     geninfo = items.pop('parameters', None) or items.pop('UserComment', None) or items.pop('ImageDescription', None) or ''
     if isinstance(geninfo, dict):
