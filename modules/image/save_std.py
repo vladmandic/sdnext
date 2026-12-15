@@ -85,7 +85,7 @@ def save_image_std(image, fn, fmt, exifinfo='', pnginfo=None, metadata=True, raw
             image = image.convert("RGBA")
         save_args = {
             'quality': opts.image_quality,
-            'lossless': lossless,
+            'lossless': lossless or opts.image_quality == 100,
             'effort': effort,
         }
         if exif_bytes:
