@@ -9,7 +9,7 @@ import anyio
 import starlette
 import uvicorn
 import fastapi
-from starlette.convertors import FloatConvertor, IntegerConvertor, PathConvertor, StringConvertor, UUIDConvertor
+from starlette.convertors import FloatConvertor, IntegerConvertor, PathConvertor, StringConvertor, UUIDConvertor  # codespell:ignore convertors
 from starlette.responses import JSONResponse
 from starlette.routing import Host, Match, Mount, Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
