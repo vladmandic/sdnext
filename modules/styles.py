@@ -139,13 +139,17 @@ def apply_file_wildcards(prompt, replaced = None, not_found = None, recursion=0,
 
     def check_wildcard_files(prompt, wildcard, files, file_only=True):
         trimmed = wildcard.replace('\\', os.path.sep).replace('/', os.path.sep).strip().lower()
+        trailing_folder = trimmed.endswith(os.path.sep)
+        qualified = os.path.sep in trimmed and not trailing_folder
         for file in files:
-            if file_only:
+            if qualified:
+                paths = [os.path.splitext(os.path.relpath(file, wildcards_dir))[0].lower()]
+            elif file_only:
                 paths = [os.path.splitext(file)[0].lower(), os.path.splitext(os.path.basename(file).lower())[0]] # fullname and basename
             else:
                 paths = [os.path.splitext(p.lower())[0] for p in os.path.normpath(file).split(os.path.sep)] # every path component
-            paths.insert(0, os.path.splitext(file)[0].lower())
-            if (trimmed in paths) or (os.path.sep in trimmed and trimmed in paths[0]):
+                paths.insert(0, os.path.splitext(file)[0].lower())
+            if trimmed in paths or (trailing_folder and trimmed in paths[0]):
                 try:
                     with open(file, encoding='utf-8') as f:
                         lines = f.readlines()
@@ -162,7 +166,7 @@ def apply_file_wildcards(prompt, replaced = None, not_found = None, recursion=0,
                             return prompt, True
                 except Exception as e:
                     log.error(f'Wildcards: wildcard={wildcard} file={file} {e}')
-        if not file_only:
+        if qualified or not file_only:
             return prompt, False
         return check_wildcard_files(prompt, wildcard, files, file_only=False)
 
@@ -178,7 +182,8 @@ def apply_file_wildcards(prompt, replaced = None, not_found = None, recursion=0,
     wildcards = get_wildcards(prompt)
     if len(wildcards) == 0:
         return prompt, replaced, not_found
-    files = list(files_cache.list_files(shared.opts.wildcards_dir, ext_filter=[".txt"], recursive=True))
+    wildcards_dir = files_cache.real_path(shared.opts.wildcards_dir)
+    files = list(files_cache.list_files(wildcards_dir, ext_filter=[".txt"], recursive=True))
     if len(files) == 0:
         return prompt, replaced, not_found
     for wildcard in wildcards:
