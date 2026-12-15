@@ -119,6 +119,7 @@ declare global {
     selectVAE?: (name: string) => void; // ui/ui.ts
     selectUNet?: (name: string, forcePrimary?: boolean) => void; // ui/ui.ts
     selectReference?: (name: string) => void; // ui/ui.ts
+    selectVideoModel?: (engine: string, model: string) => boolean; // ui/ui.ts
     consumeDesiredVAEName?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     consumeDesiredUNetName?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     getDesiredCheckpointName?: () => string | null; // ui/ui.ts

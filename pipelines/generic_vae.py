@@ -79,7 +79,7 @@ def _convert_flux2_vae_state_dict(state_dict, expected, config):
     converter = entry.get('checkpoint_mapping_fn') if entry is not None else None
     if converter is None:
         raise ValueError('Diffusers AutoencoderKL checkpoint converter is unavailable')
-    converted = converter(state_dict, config)
+    converted = converter(state_dict, config=config)
     converted.update({key: value for key, value in state_dict.items() if key.startswith('bn.')})
     for source, target in (('encoder.quant_conv', 'quant_conv'), ('decoder.post_quant_conv', 'post_quant_conv')):
         for suffix in ('weight', 'bias'):

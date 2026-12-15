@@ -36,6 +36,8 @@ class ExtraNetworksPageTextualInversion(ui_extra_networks.ExtraNetworksPage):
                 "mtime": mtime,
                 "size": size,
                 "info": info,
+                "preview": self.find_preview(embedding.filename),
+                "local_preview": None,
                 "description": self.find_description(embedding.filename, info),
             }
         except Exception as e:
