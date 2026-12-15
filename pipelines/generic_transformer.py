@@ -138,6 +138,7 @@ def load_transformer(
                 log.error(f'Load: fn="{local_file}" may belong to another architecture')
                 if override_name is None or 'does not appear to have a file named config.json' not in str(e):
                     raise
+            return None
 
         # 0. handle comfy prequants
         if (local_file is not None) and local_file.lower().endswith('.safetensors') and ('convrot' in local_file.lower()) and shared.opts.convrot_native:
