@@ -117,7 +117,7 @@ declare global {
     create_submit_args?: (args: unknown[]) => unknown[]; // ui/ui.ts
     selectCheckpoint?: (name: string) => void; // ui/ui.ts
     selectVAE?: (name: string) => void; // ui/ui.ts
-    selectUNet?: (name: string) => void; // ui/ui.ts
+    selectUNet?: (name: string, forcePrimary?: boolean) => void; // ui/ui.ts
     selectReference?: (name: string) => void; // ui/ui.ts
     consumeDesiredVAEName?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     consumeDesiredUNetName?: (...args: unknown[]) => unknown[]; // ui/ui.ts
@@ -147,6 +147,8 @@ declare global {
     showCardDetails?: (event: Event) => void; // ui/extraNetworks.ts
     sortExtraNetworks?: (fixed?: string) => string; // ui/extraNetworks.ts
     selectStyle?: (name: string) => void; // ui/extraNetworks.ts
+    clearAllLora?: () => void; // ui/extraNetworks.ts
+    clearAllStyles?: () => void; // ui/extraNetworks.ts
     getGallerySelectedUrl?: () => string | null; // ui/gallery.ts
     getGallerySelection?: () => { index: number; files: { name?: string; title?: string; src?: string }[] }; // ui/gallery.ts
     gallerySendImage?: (images: unknown) => (string | null)[]; // ui/gallery.ts

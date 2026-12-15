@@ -754,11 +754,11 @@ function getDesiredCheckpointName() {
   return desiredCheckpointName;
 }
 
-export function selectUNet(name) {
+export function selectUNet(name, forcePrimary = false) {
   desiredUNetName = name;
   const tabName = getENActiveTab();
   const btnModel = gradioApp().getElementById(`${tabName}_extra_model`);
-  const isSecondary = btnModel && btnModel.classList.contains('toolbutton-selected');
+  const isSecondary = !forcePrimary && btnModel && btnModel.classList.contains('toolbutton-selected');
   if (isSecondary) gradioApp().getElementById('change_unet_secondary').click();
   else gradioApp().getElementById('change_unet').click();
   log(`selectUNet ${isSecondary ? 'secondary' : 'primary'}: ${desiredUNetName}`);

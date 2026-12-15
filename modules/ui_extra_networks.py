@@ -27,7 +27,7 @@ debug = log.trace if os.environ.get('SD_EN_DEBUG', None) is not None else lambda
 
 card_empty = '<div class="card"></div>'
 card_full = '''
-    <div class='card' onclick={card_click} title='{name}' data-page='{page}' data-name='{name}' data-filename='{filename}' data-short='{short}' data-tags='{tags}' data-mtime='{mtime}' data-size='{size}' data-search='{search}' data-version='{version}' style='--data-color: {color}'>
+    <div class='card' onclick={card_click} title='{name}' data-page='{page}' data-name='{name}' data-filename='{filename}' data-short='{short}' data-tags='{tags}' data-mtime='{mtime}' data-size='{size}' data-search='{search}' data-version='{version}' data-pinned='{pinned}' style='--data-color: {color}'>
         <div class='overlay'>
             <div class='name {reference}'>{title}</div>
         </div>
@@ -41,7 +41,7 @@ card_full = '''
     </div>
 '''
 card_list = '''
-    <div class='card card-list' onclick={card_click} title='{name}' data-page='{page}' data-name='{name}' data-filename='{filename}' data-short='{short}' data-tags='{tags}' data-mtime='{mtime}' data-version='{version}' data-size='{size}' data-search='{search}'>
+    <div class='card card-list' onclick={card_click} title='{name}' data-page='{page}' data-name='{name}' data-filename='{filename}' data-short='{short}' data-tags='{tags}' data-mtime='{mtime}' data-version='{version}' data-size='{size}' data-search='{search}' data-pinned='{pinned}'>
         <div style='display: flex'>
             <span class='details' title="Get details" onclick="showCardDetails(event)">&#x1f6c8;</span>&nbsp;
             <div class='name {reference}' style='flex-flow: column'>{title}&nbsp;
@@ -432,21 +432,24 @@ class ExtraNetworksPage:
         self.create_xyz_grid()
         htmls = []
 
-        if len(self.items) > 0 and self.items[0].get('mtime', None) is not None:
+        pinned_items = [item for item in self.items if item.get('pinned')]
+        regular_items = [item for item in self.items if not item.get('pinned')]
+        if len(regular_items) > 0 and regular_items[0].get('mtime', None) is not None:
             if shared.opts.extra_networks_sort == 'Default':
                 pass
             elif shared.opts.extra_networks_sort == 'Name [A-Z]':
-                self.items.sort(key=lambda x: x["name"])
+                regular_items.sort(key=lambda x: x["name"])
             elif shared.opts.extra_networks_sort == 'Name [Z-A]':
-                self.items.sort(key=lambda x: x["name"], reverse=True)
+                regular_items.sort(key=lambda x: x["name"], reverse=True)
             elif shared.opts.extra_networks_sort == 'Date [Newest]':
-                self.items.sort(key=lambda x: x["mtime"], reverse=True)
+                regular_items.sort(key=lambda x: x["mtime"], reverse=True)
             elif shared.opts.extra_networks_sort == 'Date [Oldest]':
-                self.items.sort(key=lambda x: x["mtime"])
+                regular_items.sort(key=lambda x: x["mtime"])
             elif shared.opts.extra_networks_sort == 'Size [Largest]':
-                self.items.sort(key=lambda x: x["size"], reverse=True)
+                regular_items.sort(key=lambda x: x["size"], reverse=True)
             elif shared.opts.extra_networks_sort == 'Size [Smallest]':
-                self.items.sort(key=lambda x: x["size"])
+                regular_items.sort(key=lambda x: x["size"])
+        self.items = pinned_items + regular_items
 
         for item in self.items:
             htmls.append(self.create_html(item, tabname))
@@ -473,6 +476,16 @@ class ExtraNetworksPage:
                 break
         title = basename.replace('_', ' ').strip()
         return title
+
+    def create_action_item(self, name: str, action: str):
+        return {
+            "type": self.title,
+            "name": name,
+            "filename": "",
+            "preview": self.link_preview('ui/assets/clear.png'),
+            "pinned": True,
+            "onclick": '"' + html.escape(action) + '"',
+        }
 
     def create_html(self, item, tabname: str):
         def random_bright_color():
@@ -506,6 +519,7 @@ class ExtraNetworksPage:
                 "search": item.get("search_term", ""),
                 "description": item.get("description") or "",
                 "card_click": item.get("onclick", '"' + html.escape(onclick) + '"'),
+                "pinned": 'true' if item.get('pinned') else '',
                 "mtime": item.get("mtime", 0),
                 "size": item.get("size", 0),
                 "version": item.get("version", ''),

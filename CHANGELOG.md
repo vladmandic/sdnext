@@ -63,21 +63,28 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - vae: native loader for `AutoencoderKLFlux2`
   - model: native loader for `minimax-h3` transformer finetunes
   - model: native loader for `ltx-video-2.5` transformer finetunes
+- **Networks**  
+  add virtual entries for VAE, Finetunes, LoRA, and Styles  
+  - VAE Set default: resets currently selected vae to the default one
+  - Finetunes Set default: resets currently selected finetune to the default one
+  - LoRA Clear all: clears all LoRA networks from the prompt
+  - Styles Clear all: clears all selected styles
 - **Offloading**
-  - improve SD.Next interoperability with other apps using GPU  
-    *settings -> model offload -> model offload timeout*: offload model from gpu to cpu after the specified timeout  
-    *settings -> model offload -> model unload timeout*: unload model after the specified timeout  
+  improve SD.Next interoperability with other apps using GPU  
+  - *settings -> model offload -> model offload timeout*: offload model from gpu to cpu after the specified timeout  
+  - *settings -> model offload -> model unload timeout*: unload model after the specified timeout  
     set to 0 for no timeout or any positive value for the specified timeout in seconds  
     *note*: if model is unloaded, it will be automatically reloaded when needed  
-- **Image**
-  - advanced image handling: configure in *settings -> media options -> save options*  
-    separate image quality vs compression effort  
-    support lossless compression for multiple image formats  
-    advanced codecs triggers end-to-end non-destructive image handling for higher quality saved outputs  
-    maximum bit-depth saves images with higher fidelity for codecs that support it instead of downscaling to 8-bit  
-    measure image quality before save and optionally auto-optimize image does subtle adjustments to improve visual quality  
-    auto-convert to hdr creates hdr images when supported by the target format  
-    temporary images are handled as lossless  
+- **Image**  
+  advanced image handling  
+  configure in *settings -> media options -> save options*  
+  - separate image quality vs compression effort  
+  - support lossless compression for multiple image formats  
+  - advanced codecs triggers end-to-end non-destructive image handling for higher quality saved outputs  
+  - maximum bit-depth saves images with higher fidelity for codecs that support it instead of downscaling to 8-bit  
+  - measure image quality before save and optionally auto-optimize image does subtle adjustments to improve visual quality  
+  - auto-convert to hdr creates hdr images when supported by the target format  
+  - temporary images are handled as lossless  
 - **Quantization**
   - [SDNQ](https://github.com/Disty0/sdnq) updates
   - support `convrot` pre-quantized finetunes with native ops  
