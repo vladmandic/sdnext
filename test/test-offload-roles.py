@@ -59,6 +59,7 @@ installer.add_args(modules.cmd_args.parser)
 modules.cmd_args.parsed, _ = modules.cmd_args.parser.parse_known_args([])
 
 from diffusers.utils.accelerate_utils import apply_forward_hook  # pylint: disable=wrong-import-position
+from diffusers.utils.torch_utils import get_module_execution_device  # pylint: disable=wrong-import-position
 from modules.errors import log                                   # pylint: disable=wrong-import-position
 from modules import shared                                       # pylint: disable=wrong-import-position,unused-import
 from modules import sd_offload_group, sd_offload_state, sd_offload_utils  # pylint: disable=wrong-import-position
@@ -452,6 +453,19 @@ def test_ondemand_apply_leaves_weights_on_cpu():
     module = BridgeModule()
     sd_offload_group.apply_group_offload_ondemand(module)
     assert next(module.parameters()).device.type == 'cpu', 'on-demand components rest on cpu'
+
+
+def test_ondemand_hook_exposes_execution_device():
+    module = BridgeModule()
+    orig_device = sd_offload_group.devices.device
+    target_device = torch.device('cuda:0')
+    sd_offload_group.devices.device = target_device
+    try:
+        sd_offload_group.apply_group_offload_ondemand(module)
+        actual_device = get_module_execution_device(module)
+    finally:
+        sd_offload_group.devices.device = orig_device
+    assert actual_device == target_device, f'expected {target_device}, got {actual_device}'
 
 
 def test_resident_placement_clears_the_ondemand_stamp():
@@ -1077,6 +1091,7 @@ def run_all():
     for fn in [
         test_ondemand_apply_returns_bool_and_is_idempotent,
         test_ondemand_apply_leaves_weights_on_cpu,
+        test_ondemand_hook_exposes_execution_device,
         test_resident_placement_clears_the_ondemand_stamp,
         test_ondemand_offload_hands_back_the_loaded_tensors,
         test_ondemand_moves_inputs_to_execution_device,

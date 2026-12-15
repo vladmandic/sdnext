@@ -58,6 +58,11 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - add [NVIDIA-Nemotron-3.5-Bolt-E4B-4GB](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB) (text-only)
   - add [Google Gemini](https://aistudio.google.com/docs/models) supported model list: *4-Carbon, 4-Neon, 4-Hydrogen*
   - add [X.AI Grok](https://docs.grok.com/developers/models) supported model list: *4.3, 4.5, 4.6, 4.7*
+- **Finetunes**
+  - vae: native loader for `AutoencoderKLQwenImage`
+  - vae: native loader for `AutoencoderKLFlux2`
+  - model: native loader for `minimax-h3` transformer finetunes
+  - model: native loader for `ltx-video-2.5` transformer finetunes
 - **Offloading**
   - improve SD.Next interoperability with other apps using GPU  
     *settings -> model offload -> model offload timeout*: offload model from gpu to cpu after the specified timeout  
@@ -78,9 +83,6 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
     *note*: enable in *settings -> model loading -> load convrot models ...* and set offload mode to *group*  
-- **VAE**
-  - native vae loader for `AutoencoderKLQwenImage`
-  - native vae loader for `AutoencoderKLFlux2`
 - **Changes**
   - all access tokens are unified in *settings -> access tokens*
   - settings have changed in *media options -> save options*
@@ -107,6 +109,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - api: return 404 for missing extra network details, thanks @Jackmeson1
   - api: return 500 when the selected model fails to load, thanks @Jackmeson1
   - api: secure upload endpoint
+  - api: enforce rate limits before request dispatch, thanks @Jackmeson1
   - caption: correct order of caption sources
   - chat: accept advertised detailer model lists, thanks @Jackmeson1
   - chat: cancel ongoing operations correctly
@@ -119,7 +122,6 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - chat: stop scripts at bare ui settings imports, thanks @Jackmeson1
   - chat: stop scripts at session transitions, thanks @Jackmeson1
   - cloud: invalidate api keys on change
-  - framepack: fix layernorm imports
   - gallery: image metadata fetch/display/search
   - gallery: support advanced image formats
   - git: parse full git version, thanks @samwancd
@@ -127,24 +129,29 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - image: add exr loader
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - image: save respect filesystem component limits, thanks @Jackmeson1
+  - image: honor uppercase extensions when saving images, thanks @Jackmeson1
   - img2img: batch processing called after twice
   - launch: fallback when uv is missing on Windows, thanks @whoashish115
   - lora: explain why native lora failed to load
   - metadata: metadata separate style text in template, thanks @Jackmeson1
   - metadata: restore clip skip from metadata, thanks @Jackmeson1
   - model: load model from local diffusers-folder without online repo
-  - model: support minimax-h3 finetunes loading
+  - model: framepack fix layernorm imports
   - model: error handling when loading incompatible architecture
   - model: changing unet or vae do not trigger model load if not loaded
   - network: civitai metadata scan/refresh
+  - offload: expose group execution device
   - prompt: parser preserve prompts containing parameter keywords, thanks @Jackmeson1
   - prompt: parser preserve separators around escaped brackets, thanks @Jackmeson1
   - requirements: guard against incompatible numexpr, thanks @samwancd
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - styles: handle boolean values correctly, thanks @Jackmeson1
+  - styles: match qualified wildcards from the wildcard root, thanks @Jackmeson1
+  - styles: avoid filename collisions during csv migration, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
   - upscale: dcc correct size, thanks @Jackmeson1
   - upscale: return exact target dimensions, thanks @Jackmeson1
+  - video: register video model on load
   - video: correct colour shifts in vp8 and three avi presets, thanks @Jackmeson1
   - video: fix minimax preview using stale shape
   - video: preserve stream display rotation in converted previews, thanks @Jackmeson1

@@ -321,6 +321,10 @@ class OnDemandHook(accelerate.hooks.ModelHook):
     """Whole-module onload for components entered through decode or encode rather than forward.
     Tiled calls re-enter inside one entry point, so the module is on device before the first
     tile; the return to cpu happens at the processing seams once outputs are materialized."""
+    @property
+    def execution_device(self):
+        return torch.device(devices.device)
+
     def pre_forward(self, module, *args, **kwargs):
         param = next(module.parameters(), None)
         if param is not None and not devices.same_device(param.device, devices.device):

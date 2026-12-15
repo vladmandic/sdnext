@@ -39,6 +39,7 @@ def load_model(engine: str, model: str) -> str:
     t2 = time.time()
     timer.process.add('load', t1 - t0)
     timer.process.add('offload', t2 - t1)
+    shared.opts.sd_model_checkpoint = selected.repo
     return msg or f'Video model loaded: {selected.name}'
 
 
