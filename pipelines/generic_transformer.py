@@ -22,6 +22,8 @@ def load_transformer(
         use_safetensors=True,
         native_spec=None,
         override_slot='primary',
+        use_override=True,
+        single_file_config=None,
         trust_remote_code=False,
         **kwargs):
     """Load a DiT transformer from the base repo, or from a user-selected
@@ -34,7 +36,8 @@ def load_transformer(
 
     With ``native_spec`` set and a .safetensors override selected, dispatches
     to :func:`pipelines.native_transformer.load`. Without a spec, a single-file
-    override falls back to ``from_single_file``.
+    override falls back to ``from_single_file``. ``single_file_config`` selects
+    the Diffusers component config used to load a finetune override.
     """
     if repo_id is None or repo_id.lower() == 'none':
         return None
@@ -106,7 +109,7 @@ def load_transformer(
         else:
             raise ValueError(f'load_transformer: unknown override_slot={override_slot}')
         selected = getattr(shared.opts, override_opt, None)
-        if selected is not None and selected != 'Default':
+        if use_override and selected is not None and selected != 'Default':
             if selected not in list(sd_unet.unet_dict):
                 log.error(f'Load module: type=transformer slot={override_slot} file="{selected}" not found')
             elif os.path.exists(sd_unet.unet_dict[selected]):
@@ -126,6 +129,8 @@ def load_transformer(
             fallback = False
 
         def load_single_file(loader, load_kwargs):
+            if single_file_config is not None:
+                load_kwargs = {**load_kwargs, 'config': single_file_config, 'subfolder': subfolder}
             try:
                 return loader(local_file, cache_dir=shared.opts.hfcache_dir, **load_kwargs)
             except OSError as e:

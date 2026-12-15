@@ -46,7 +46,7 @@ def load_unet(model: str | None = None, repo_id: str | None = None, force: bool 
     if model is None:
         model = shared.sd_model
 
-    if ("StableDiffusionXLPipeline" in model.__class__.__name__) and repo_id is not None and (("stable-diffusion-xl-base" in repo_id) or ("sdxl-turbo" in repo_id)):
+    if ("StableDiffusionXLPipeline" in model.__class__.__name__) and (repo_id is not None) and (("stable-diffusion-xl-base" in repo_id) or ("sdxl-turbo" in repo_id)):
         if model_quant.check_nunchaku("Model"):
             unet = load_unet_sdxl_nunchaku(repo_id)
             if unet is not None:
@@ -58,6 +58,13 @@ def load_unet(model: str | None = None, repo_id: str | None = None, force: bool 
         if loaded_unet in (None, 'Default', 'None'):
             return
         log.info(f'Load module: type=UNet name="Default" (was="{loaded_unet}") reverting to base transformer')
+        if getattr(model, 'is_video', False):
+            from modules.video_models.video_load import load_transformer_override
+            handled = load_transformer_override(model, use_override=False)
+            if handled is not None:
+                if handled:
+                    loaded_unet = shared.opts.sd_unet
+                return
         loaded_unet = shared.opts.sd_unet
         sd_models.reload_model_weights(force=True)
         return
@@ -87,6 +94,13 @@ def load_unet(model: str | None = None, repo_id: str | None = None, force: bool 
                 model.prior_pipe.text_encoder = None # Prevent OOM
                 model.prior_pipe.text_encoder = prior_text_encoder.to(devices.device, dtype=devices.dtype)
         elif any([m in model.__class__.__name__ for m in dit_models]) or hasattr(model, 'transformer'): # noqa: C419 # pylint: disable=use-a-generator
+            if getattr(model, 'is_video', False):
+                from modules.video_models.video_load import load_transformer_override
+                handled = load_transformer_override(model)
+                if handled is not None:
+                    if handled:
+                        loaded_unet = shared.opts.sd_unet
+                    return
             loaded_unet = shared.opts.sd_unet
             sd_models.reload_model_weights(force=True) # full reload: in-place transformer swap leaks memory
         else:
