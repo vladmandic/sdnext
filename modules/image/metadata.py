@@ -4,12 +4,23 @@ import json
 from PIL import Image, ExifTags, TiffTags
 
 
-def safe_decode_string(s: bytes):
-    remove_prefix = lambda text, prefix: text[len(prefix):] if text.startswith(prefix) else text  # pylint: disable=unnecessary-lambda-assignment
-    s = remove_prefix(s, b'UNICODE')
-    s = remove_prefix(s, b'ASCII')
-    s = remove_prefix(s, b'\x00')
-    for encoding in ["utf-16-le", "utf-16-be", "utf-8", "utf-16", "ascii", "latin_1", "cp1252", "cp437"]: # try different encodings
+def safe_decode_string(s: bytes, *, ascii_tag: bool = False, exif_tag: bool = True):
+    preferred = {
+        b'ASCII\x00\x00\x00': ('ascii',),
+        b'UNICODE\x00': (), # use the BOM or the existing UTF-16 byte-order checks below
+        b'JIS\x00\x00\x00\x00\x00': ('iso2022_jp', 'shift_jis'), # escaped JIS and the piexif encoding
+        b'\x00' * 8: (), # undefined charset, use the fallback order
+    }.get(s[:8]) if exif_tag else None
+    if ascii_tag and s.isascii():
+        preferred = ('ascii',)
+    elif preferred is not None:
+        s = s[8:]
+    else:
+        preferred = ()
+        s = s.removeprefix(b'UNICODE').removeprefix(b'ASCII').removeprefix(b'\x00') # legacy prefixes
+    if s.startswith((b'\xff\xfe', b'\xfe\xff')):
+        preferred += ('utf-16',)
+    for encoding in (*preferred, "utf-16-le", "utf-16-be", "utf-8", "utf-16", "ascii", "latin_1", "cp1252", "cp437"):
         try:
             if encoding == "utf-16-le":
                 if not (len(s) >= 2 and len(s) % 2 == 0 and all(b == 0 for b in s[1 : min(len(s), 20) : 2])): # not utf-16-le
@@ -145,12 +156,14 @@ def read_info_from_image(image: Image.Image | str, watermark: bool = False) -> t
             exif = piexif.load(items["exif"])
         except Exception:
             exif = {}
-        for _key, subkey in exif.items():
-            # debug(f'Metadata EXIF: key="{_key}" subkey="{subkey}" type="{type(subkey)}"')
+        for ifd, subkey in exif.items():
+            # debug(f'Metadata EXIF: key="{ifd}" subkey="{subkey}" type="{type(subkey)}"')
             if isinstance(subkey, dict):
+                exif_tags = piexif.TAGS.get(ifd, {})
                 for key, val in subkey.items():
                     if isinstance(val, bytes): # decode bytestring
-                        val = safe_decode_string(val)
+                        ascii_tag = exif_tags.get(key, {}).get('type') == piexif.TYPES.Ascii
+                        val = safe_decode_string(val, ascii_tag=ascii_tag)
                     if isinstance(val, tuple) and isinstance(val[0], int) and isinstance(val[1], int) and val[1] > 0: # convert camera ratios
                         val = round(val[0] / val[1], 2)
                     if val is not None and key in ExifTags.TAGS: # add known tags
@@ -172,7 +185,7 @@ def read_info_from_image(image: Image.Image | str, watermark: bool = False) -> t
 
     for key, val in items.items():
         if isinstance(val, bytes): # decode bytestring
-            items[key] = safe_decode_string(val)
+            items[key] = safe_decode_string(val, exif_tag=key in tags)
             # debug(f'Metadata: key="{key}" value="{items[key]}"')
 
     geninfo += parse_comfy_metadata(items)
