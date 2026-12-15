@@ -51,7 +51,9 @@ def preload_components(pipe, workflow: str | None, load_config: dict | None = No
     never pulled. `load_components` afterwards loads whatever is still unset, which is the
     tokenizer, processors, schedulers and VAEs.
     """
+    from dataclasses import replace
     from pipelines import generic
+    from pipelines.native_transformer import make_default_spec
     specs = getattr(pipe, '_component_specs', {}) # pylint: disable=protected-access
     loaded = loaded or {}
     for name in missing_components(pipe, workflow):
@@ -70,9 +72,11 @@ def preload_components(pipe, workflow: str | None, load_config: dict | None = No
         component = None
 
         if origin.startswith('diffusers') and ('Transformer' in cls_name or 'UNet' in cls_name):
-            component = generic.load_transformer(repo, cls_name=cls, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code)
+            native_spec = replace(make_default_spec(cls), subfolder=subfolder)
+            component = generic.load_transformer(repo, cls_name=cls, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code, native_spec=native_spec)
         elif origin.startswith('pipelines') and ('transformer' in name):
-            component = generic.load_transformer(repo, cls_name=cls, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code)
+            native_spec = replace(make_default_spec(cls), subfolder=subfolder)
+            component = generic.load_transformer(repo, cls_name=cls, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code, native_spec=native_spec)
         elif origin.startswith('transformers') and ('text_encoder' in name):
             # shared substitution is on: the map matches class plus a substring of the repo name, so its entries have to run narrow before broad
             component = generic.load_text_encoder(repo, cls_name=cls, load_config=load_config, subfolder=subfolder)
@@ -82,8 +86,10 @@ def preload_components(pipe, workflow: str | None, load_config: dict | None = No
             component = generic.load_text_encoder(repo, cls_name=cls, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code, allow_shared=False)
 
         if ('transformer' in name) and (component is None):
-            # fallback for component with remote-code as it does not have resolvable cls
-            component = generic.load_transformer(repo, cls_name=None, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code)
+            # AutoModel resolves the concrete transformer class from the base repo config.
+            from diffusers import AutoModel
+            native_spec = replace(make_default_spec(AutoModel), subfolder=subfolder)
+            component = generic.load_transformer(repo, cls_name=AutoModel, load_config=load_config, subfolder=subfolder, trust_remote_code=trust_remote_code, native_spec=native_spec)
         if component is not None:
             loaded[name] = component
     return loaded

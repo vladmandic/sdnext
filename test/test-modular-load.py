@@ -174,6 +174,59 @@ def test_other_workflow_component_stays_unset():
     return True
 
 
+def test_transformer_preload_supplies_native_spec():
+    from pipelines import generic
+    transformer_cls = type('MiniMaxH3Transformer3DModel', (), {'__module__': 'diffusers.models.transformers.transformer_minimax_h3'})
+    component_spec = SimpleNamespace(
+        name='transformer',
+        default_creation_method='from_pretrained',
+        pretrained_model_name_or_path='owner/repo',
+        type_hint=transformer_cls,
+        subfolder='transformer',
+    )
+    blocks = SimpleNamespace(expected_components=[SimpleNamespace(name='transformer')])
+    pipe = SimpleNamespace(_component_specs={'transformer': component_spec}, _blocks=blocks)
+    original = generic.load_transformer
+    calls = {}
+    generic.load_transformer = lambda *args, **kwargs: calls.update(kwargs) or object()
+    try:
+        loaded = modular_load.preload_components(pipe, workflow=None)
+    finally:
+        generic.load_transformer = original
+
+    assert loaded['transformer'] is not None
+    assert calls['native_spec'].cls is transformer_cls
+    assert calls['native_spec'].subfolder == 'transformer'
+    return True
+
+
+def test_untyped_transformer_preload_uses_auto_model_native_spec():
+    from diffusers import AutoModel
+    from pipelines import generic
+    component_spec = SimpleNamespace(
+        name='transformer',
+        default_creation_method='from_pretrained',
+        pretrained_model_name_or_path='owner/repo',
+        type_hint=None,
+        subfolder='transformer',
+    )
+    blocks = SimpleNamespace(expected_components=[SimpleNamespace(name='transformer')])
+    pipe = SimpleNamespace(_component_specs={'transformer': component_spec}, _blocks=blocks)
+    original = generic.load_transformer
+    calls = {}
+    generic.load_transformer = lambda *args, **kwargs: calls.update(kwargs) or object()
+    try:
+        loaded = modular_load.preload_components(pipe, workflow=None)
+    finally:
+        generic.load_transformer = original
+
+    assert loaded['transformer'] is not None
+    assert calls['cls_name'] is AutoModel
+    assert calls['native_spec'].cls is AutoModel
+    assert calls['native_spec'].subfolder == 'transformer'
+    return True
+
+
 def run_all():
     log.warning('=== Modular load component check ===')
     cat = category('components')
@@ -181,6 +234,8 @@ def run_all():
         test_missing_component_refuses_pipe,
         test_complete_pipe_loads,
         test_other_workflow_component_stays_unset,
+        test_transformer_preload_supplies_native_spec,
+        test_untyped_transformer_preload_uses_auto_model_native_spec,
     ]:
         run_test(cat, fn)
 

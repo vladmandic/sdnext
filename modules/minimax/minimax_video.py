@@ -31,6 +31,7 @@ def load_model(model: str):
     if shared.sd_model is None:
         log.error(f'Load video: engine="{engine}" selected="{model}" failed')
         return None
+    shared.opts.sd_model_checkpoint = selected.repo
     sd_models.set_diffuser_options(shared.sd_model) # apply attention, offload, etc.
     loaded = f'repo={selected.repo} workflow={selected.workflow}'
     t1 = time.time()

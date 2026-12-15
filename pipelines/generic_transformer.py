@@ -125,6 +125,15 @@ def load_transformer(
                 return None
             fallback = False
 
+        def load_single_file(loader, load_kwargs):
+            try:
+                return loader(local_file, cache_dir=shared.opts.hfcache_dir, **load_kwargs)
+            except OSError as e:
+                log.error(f'Load: repo="{repo_id}" cls={cls_name.__name__} override="{override_name}"')
+                log.error(f'Load: fn="{local_file}" may belong to another architecture')
+                if override_name is None or 'does not appear to have a file named config.json' not in str(e):
+                    raise
+
         # 0. handle comfy prequants
         if (local_file is not None) and local_file.lower().endswith('.safetensors') and ('convrot' in local_file.lower()) and shared.opts.convrot_native:
             comfy_ver = '0.2.42'
@@ -145,11 +154,7 @@ def load_transformer(
             loader = cls_name.from_single_file if hasattr(cls_name, 'from_single_file') else cls_name.from_pretrained
             log.debug(f'Load model: transformer="{local_file}" cls={cls_name.__name__} quant="{quant_type}" loader={get_loader("diffusers")} method={loader.__name__} kitchen={comfy_ver} args={load_args}')
             load_kwargs = {**load_args, **quant_args, **offline_args, **kwargs}
-            transformer = loader(
-                local_file,
-                cache_dir=shared.opts.hfcache_dir,
-                **load_kwargs,
-            )
+            transformer = load_single_file(loader, load_kwargs)
 
         # 1. load gguf
         elif (local_file is not None) and local_file.lower().endswith('.gguf'):
@@ -162,6 +167,9 @@ def load_transformer(
         elif (local_file is not None) and local_file.lower().endswith('.safetensors') and (native_spec is not None):
             from pipelines import native_transformer
             log.debug(f'Load model: transformer="{local_file}" cls={cls_name.__name__} quant="{quant_type}" loader=native args={load_args}')
+            native_kwargs = kwargs
+            if cls_name.__name__ == 'AutoModel':
+                native_kwargs = {**kwargs, 'trust_remote_code': trust_remote_code, 'subfolder': subfolder}
             try:
                 transformer, _ = native_transformer.load(
                     local_file,
@@ -174,7 +182,7 @@ def load_transformer(
                     modules_dtype_dict=modules_dtype_dict,
                     quant_args=quant_args,
                     quant_type=quant_type,
-                    **kwargs,
+                    **native_kwargs,
                 )
             except native_transformer.OverrideArchMismatch as e:
                 log.warning(f'Load model: transformer="{local_file}" override incompatible with cls={cls_name.__name__} ({e})')
@@ -192,11 +200,7 @@ def load_transformer(
             loader = cls_name.from_single_file if hasattr(cls_name, 'from_single_file') else cls_name.from_pretrained
             log.debug(f'Load model: transformer="{local_file}" cls={cls_name.__name__} quant="{quant_type}" loader={get_loader("diffusers")} method={loader.__name__} args={load_args}')
             load_kwargs = {**load_args, **quant_args, **offline_args, **kwargs}
-            transformer = loader(
-                local_file,
-                cache_dir=shared.opts.hfcache_dir,
-                **load_kwargs,
-            )
+            transformer = load_single_file(loader, load_kwargs)
 
         # 4. default loading from diffusers repo (also the fallback when an incompatible override is dropped above)
         else:

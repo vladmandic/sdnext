@@ -44,7 +44,7 @@ loading the adapter from the base repo.
 import os
 import json
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, cast
 
 import huggingface_hub as hf
@@ -144,6 +144,9 @@ class TransformerSpec:
     sibling partition, before the converter, and returns config overrides
     merged over the base repo config (e.g. ``num_layers`` of a depth-expanded
     finetune).
+
+    ``fp32_keys`` keeps selected floating-point tensors at fp32 when adopting
+    comfy_quant weights, for buffers whose forward path requires fp32 math.
     """
 
     cls: type
@@ -157,6 +160,7 @@ class TransformerSpec:
     zero_init_missing: tuple[str, ...] = ()
     forbidden_markers: tuple[tuple[str, str], ...] = ()
     infer_config: Callable[[dict], dict] | None = None
+    fp32_keys: tuple[str, ...] = ()
 
 
 def make_default_spec(cls: type) -> TransformerSpec:
@@ -307,6 +311,14 @@ def load(
 
     effective_dtype = dtype if dtype is not None else devices.dtype
     transformer_cfg = fetch_component_config(repo_id, spec.subfolder)
+    if spec.cls.__name__ == "AutoModel":
+        transformer_cfg["_name_or_path"] = repo_id
+        kwargs.setdefault("subfolder", spec.subfolder)
+        kwargs.setdefault("cache_dir", shared.opts.hfcache_dir)
+        kwargs.setdefault("local_files_only", shared.opts.offline_mode)
+        if transformer_cfg.get("_class_name") == "MiniMaxH3PrunedTransformer3DModel":
+            from pipelines.minimax.native_transformer import MINIMAX_H3_PRUNED_SPEC
+            spec = replace(MINIMAX_H3_PRUNED_SPEC, cls=spec.cls, subfolder=spec.subfolder)
     if spec.infer_config is not None:
         inferred = spec.infer_config(transformer_sd)
         overrides = {k: v for k, v in inferred.items() if transformer_cfg.get(k) != v}
@@ -328,6 +340,7 @@ def load(
         modules_dtype_dict=modules_dtype_dict,
         converter_handles_quant=spec.converter_handles_quant,
         metadata_layers=metadata_layers,
+        fp32_keys=spec.fp32_keys,
         **kwargs,
     )
     del transformer_sd
@@ -845,6 +858,7 @@ def build_component_prequantized(
     dtype,
     acceptable_missing: tuple[str, ...],
     zero_init_missing: tuple[str, ...] = (),
+    fp32_keys: tuple[str, ...] = (),
     **kwargs,
 ) -> object:
     """Build a component from a comfy_quant pre-quantized state dict, mapping
@@ -1010,9 +1024,13 @@ def build_component_prequantized(
                 if quantizer.check_if_quantized_param(component, value, name):
                     quantizer.create_quantized_param(component, value, name, target_device, dtype=target_dtype)
                 else:
+                    preserve_fp32 = name in fp32_keys
+                    if preserve_fp32 and not torch.is_floating_point(value):
+                        raise ValueError(f'Native transformer fp32 key "{name}" must contain a floating-point tensor')
+                    tensor_dtype = torch.float32 if preserve_fp32 else target_dtype
                     if torch.is_floating_point(value):
-                        value = value.to(target_dtype)
-                    set_module_tensor_to_device(component, name, target_device, value=value, dtype=target_dtype)
+                        value = value.to(tensor_dtype)
+                    set_module_tensor_to_device(component, name, target_device, value=value, dtype=tensor_dtype)
                 loaded_keys.add(name)
             else:
                 unexpected.append(name)
@@ -1066,6 +1084,7 @@ def build_component(
     modules_dtype_dict: dict | None = None,
     converter_handles_quant: bool = False,
     metadata_layers: dict[str, dict] | None = None,
+    fp32_keys: tuple[str, ...] = (),
     **kwargs,
 ) -> object:
     """Convert (if needed), instantiate, load weights, dtype-cast, quantize,
@@ -1116,6 +1135,7 @@ def build_component(
                 dtype=dtype,
                 acceptable_missing=acceptable_missing,
                 zero_init_missing=zero_init_missing,
+                fp32_keys=fp32_keys,
                 **kwargs,
             )
             devices.torch_gc()
