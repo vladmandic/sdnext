@@ -65,7 +65,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
     set to 0 for no timeout or any positive value for the specified timeout in seconds  
     *note*: if model is unloaded, it will be automatically reloaded when needed  
 - **Image**
-  - advanced image handling: configure in *settings -> media options -> save options*:  
+  - advanced image handling: configure in *settings -> media options -> save options*  
     separate image quality vs compression effort  
     support lossless compression for multiple image formats  
     advanced codecs triggers end-to-end non-destructive image handling for higher quality saved outputs  
@@ -73,14 +73,17 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
     measure image quality before save and optionally auto-optimize image does subtle adjustments to improve visual quality  
     auto-convert to hdr creates hdr images when supported by the target format  
     temporary images are handled as lossless  
-- **Features**
+- **Quantization**
+  - [SDNQ](https://github.com/Disty0/sdnq) updates
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
     *note*: enable in *settings -> model loading -> load convrot models ...* and set offload mode to *group*  
+- **VAE**
+  - native vae loader for `AutoencoderKLQwenImage`
+  - native vae loader for `AutoencoderKLFlux2`
 - **Changes**
   - all access tokens are unified in *settings -> access tokens*
   - settings have changed in *media options -> save options*
-- [SDNQ](https://github.com/Disty0/sdnq) updates
 - **Coding**  
   expand AI/ML instructions and skills: try using your favorite AI assistant to contribute to SD.Next development!  
   see [instructions](https://github.com/vladmandic/sdnext/blob/dev/AGENTS.md) and [skills](https://github.com/vladmandic/sdnext/blob/dev/.github/skills/README.md) for details  
@@ -126,6 +129,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - image: save respect filesystem component limits, thanks @Jackmeson1
   - img2img: batch processing called after twice
   - launch: fallback when uv is missing on Windows, thanks @whoashish115
+  - lora: explain why native lora failed to load
   - metadata: metadata separate style text in template, thanks @Jackmeson1
   - metadata: restore clip skip from metadata, thanks @Jackmeson1
   - model: load model from local diffusers-folder without online repo
