@@ -1,16 +1,18 @@
 import io
 import os
 import base64
+import binascii
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 from fastapi.exceptions import HTTPException
 from modules import shared, sd_samplers
 from modules.logger import log
 
 
 _upload_store_getter = None
+_B64_WHITESPACE = str.maketrans('', '', ' \t\r\n')
 MAX_B64_BYTES = 512 * 1024 * 1024 # base64 expands ~4/3 and the response is built in memory; larger artifacts are fetched by path instead
 debug = os.environ.get('SD_PATH_DEBUG', None) is not None
 
@@ -40,26 +42,41 @@ def decode_base64_to_image(encoding, quiet=False, keep_alpha=False, preserve_mod
         return None
     if isinstance(encoding, str) and encoding.startswith("upload:"):
         return _resolve_upload_ref(encoding, quiet)
-    if encoding.startswith("data:image/"):
-        parts = encoding.split(";", 1)
-        if len(parts) == 2:
-            parts2 = parts[1].split(",", 1)
-            encoding = parts2[1] if len(parts2) == 2 else parts2[0]
+    status_code = 500
     try:
-        decoded = base64.b64decode(encoding)
+        try:
+            if isinstance(encoding, str):
+                payload = encoding.strip()
+                if payload.startswith("data:image/"):
+                    parts = payload.split(";", 1)
+                    if len(parts) == 2:
+                        parts2 = parts[1].split(",", 1)
+                        payload = parts2[1] if len(parts2) == 2 else parts2[0]
+                payload = payload.translate(_B64_WHITESPACE)
+            elif isinstance(encoding, (bytes, bytearray)):
+                payload = bytes(encoding).translate(None, b' \t\r\n')
+            else:
+                raise TypeError(f'Expected base64 string or bytes, got {type(encoding).__name__}')
+            if not payload:
+                raise ValueError('Empty base64 image payload')
+            decoded = base64.b64decode(payload, validate=True)
+        except (binascii.Error, ValueError):
+            status_code = 400 # clear input rejection: malformed or empty base64 payload
+            raise
         data = io.BytesIO(decoded)
-        image = Image.open(data)
-        if preserve_mode:
-            image.load()
-            return image.copy()
-        image = image.convert('RGBA') if keep_alpha else image.convert('RGB')
-        return image
+        try:
+            image = Image.open(data)
+            if preserve_mode:
+                image.load()
+                return image.copy()
+            return image.convert('RGBA') if keep_alpha else image.convert('RGB')
+        except (UnidentifiedImageError, Image.DecompressionBombError):
+            status_code = 400 # clear input rejection: unidentifiable image or active pixel limit; keep ambiguous Pillow/decoder errors at 500
+            raise
     except Exception as e:
         log.warning(f'API cannot decode image: {e}')
-        # from modules import errors
-        # errors.display(e, 'API cannot decode image')
         if not quiet:
-            raise HTTPException(status_code=500, detail="Invalid encoded image") from e
+            raise HTTPException(status_code=status_code, detail="Invalid encoded image") from e
         return None
 
 
