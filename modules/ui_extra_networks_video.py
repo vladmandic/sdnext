@@ -1,7 +1,8 @@
 import html
 import json
+import os
 import gradio as gr
-from modules import ui_extra_networks
+from modules import paths, ui_extra_networks
 from modules.logger import log
 
 
@@ -18,6 +19,8 @@ class ExtraNetworksPageVideo(ui_extra_networks.ExtraNetworksPage):
                 if not models_def.is_model(model):
                     continue
                 filename = model.repo or model.url or model.custom or model.name
+                preview_name = engine.lower().replace(' ', '_') + '.jpg'
+                preview = self.find_preview(os.path.join(paths.reference_path, preview_name))
                 tags = [engine]
                 if model.workflow:
                     tags.append(model.workflow)
@@ -28,7 +31,7 @@ class ExtraNetworksPageVideo(ui_extra_networks.ExtraNetworksPage):
                     "description": model.url or model.repo or model.custom or '',
                     "version": model.workflow or '',
                     "tags": tags,
-                    "preview": self.find_preview('test'),
+                    "preview": preview,
                     "metadata": {
                         "engine": engine,
                         "repo": model.repo,
@@ -38,6 +41,9 @@ class ExtraNetworksPageVideo(ui_extra_networks.ExtraNetworksPage):
                     "onclick": '"' + html.escape(f"""return selectVideoModel({json.dumps(engine)}, {json.dumps(model.name)})""") + '"',
                 })
         return items
+
+    def allowed_directories_for_previews(self):
+        return [paths.reference_path]
 
     def setup_ui(self, tabname: str):
         model = gr.Textbox(value='{}', visible=False, elem_id=f'{tabname}_extra_video_model')

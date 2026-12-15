@@ -10,6 +10,7 @@
   plus new upscaler **Kandinsky-ImageSR-2.0** and quite a few of new **LLM/VLM** models as well as **OpenAI** client  
 - Advanced image handling with better image quality and advanced formats
 - Updates to offloading so SD.Next *plays nice* with other applications using the GPU when its not active
+- Native VAE and video model handling enabling more custom models
 - And more than usual number of updates & fixes...
 
 See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
@@ -64,11 +65,13 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - model: native loader for `minimax-h3` transformer finetunes
   - model: native loader for `ltx-video-2.5` transformer finetunes
 - **Networks**  
-  add virtual entries for VAE, Finetunes, LoRA, and Styles  
-  - VAE Set default: resets currently selected vae to the default one
-  - Finetunes Set default: resets currently selected finetune to the default one
-  - LoRA Clear all: clears all LoRA networks from the prompt
-  - Styles Clear all: clears all selected styles
+  - add video models to networks  
+  - add virtual entries:  
+    VAE Set default: resets currently selected vae to the default one  
+    Finetunes Set default: resets currently selected finetune to the default one  
+    LoRA Clear all: clears all LoRA networks from the prompt  
+    Styles Clear all: clears all selected styles  
+  - collapse networks on tabs when not needed
 - **Offloading**
   improve SD.Next interoperability with other apps using GPU  
   - *settings -> model offload -> model offload timeout*: offload model from gpu to cpu after the specified timeout  
