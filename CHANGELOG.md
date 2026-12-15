@@ -1,8 +1,8 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-14
+## Update for 2026-12-15
 
-### Highlights for 2026-12-14
+### Highlights for 2026-12-15
 
 *What's new?*
 - New [SD.Next Home](https://vladmandic.github.io/sdnext/)
@@ -16,7 +16,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
-### Details for 2026-12-14
+### Details for 2026-12-15
 
 - **Home**: New [SD.Next Home](https://vladmandic.github.io/sdnext/)
 - **Models**:
@@ -98,11 +98,12 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 - **Fixes**:
   - api: handle uploads asynchronously, thanks @Jackmeson1
   - api: list schedulers, thanks @Jackmeson1
+  - api: reject post requests with cross-site origin, thanks @musicurgy
   - api: report failed video encodes, thanks @Jackmeson1
+  - api: return 400 for image decode input rejection, thanks @Sqhao-O
   - api: return 404 for missing extra network details, thanks @Jackmeson1
   - api: return 500 when the selected model fails to load, thanks @Jackmeson1
   - api: secure upload endpoint
-  - api: reject post requests with cross-site origin, thanks @musicurgy
   - caption: correct order of caption sources
   - chat: accept advertised detailer model lists, thanks @Jackmeson1
   - chat: cancel ongoing operations correctly
@@ -119,6 +120,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - gallery: image metadata fetch/display/search
   - gallery: support advanced image formats
   - git: parse full git version, thanks @samwancd
+  - grid: prefer override over settings, thanks @SajjadPSavoji
   - image: add exr loader
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - image: save respect filesystem component limits, thanks @Jackmeson1
