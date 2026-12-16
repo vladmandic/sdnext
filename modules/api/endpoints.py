@@ -397,7 +397,7 @@ def post_pnginfo(req: models.ReqImageInfo):
     from modules import images, script_callbacks, infotext
     if not req.image.strip():
         return models.ResImageInfo(info="", items={}, parameters={})
-    image = helpers.decode_base64_to_image(req.image.strip())
+    image = helpers.decode_base64_to_image(req.image.strip(), convert=False)
     if image is None:
         return models.ResImageInfo(info="", items={}, parameters={})
     geninfo, items = images.read_info_from_image(image)
