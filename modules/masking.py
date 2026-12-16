@@ -355,6 +355,8 @@ def outpaint(input_image: Image.Image, outpaint_type: str = 'Edge'):
     h0, w0 = image.shape[:2]
     empty = (image == 0).all(axis=2) # pylint: disable=no-member
     y0, x0 = np.where(~empty) # non empty
+    if x0.size == 0:
+        return input_image.convert('RGB'), Image.new('L', input_image.size)
     x1, x2 = min(x0), max(x0)
     y1, y2 = min(y0), max(y0)
     cropped = image[y1:y2, x1:x2]
