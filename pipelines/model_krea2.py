@@ -9,8 +9,6 @@ def load_krea2(checkpoint_info, diffusers_load_config=None):
     if diffusers_load_config is None:
         diffusers_load_config = {}
     repo_id = sd_models.path_to_repo(checkpoint_info)
-    if repo_id is None or repo_id.lower() == 'none':
-        return None
     reference_mode = shared.opts.model_krea2_ref
     if isinstance(reference_mode, bool): # preserve pre-radio settings from the placeholder option
         reference_mode = 'vision-only' if reference_mode else 'disabled'
@@ -49,6 +47,8 @@ def load_krea2(checkpoint_info, diffusers_load_config=None):
         auto_pipeline.AUTO_INPAINT_PIPELINES_MAPPING['krea2'] = Krea2InpaintPipeline
 
     generic.set_pipeline('Krea2', pipeline_cls if not is_nunchaku_lite else diffusers.Krea2Pipeline)
+    if repo_id is None or repo_id.lower() == 'none':
+        return None
 
     # Keep small/sensitive layers in compute dtype. `first` (in=64) and `txtfusion.projector`
     # (in=12) are below the int8 GEMM's minimum K; `last` is the output projection; `tmlp`/`tproj`

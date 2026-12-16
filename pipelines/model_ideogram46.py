@@ -52,7 +52,7 @@ def prompt_enhance(prompt: str) -> str: # triggered by hijack_encode_prompt
         return prompt
     import time
     if not hasattr(shared.sd_model, "upsampler"):
-        load_prompt_enhancer(shared.sd_model)
+        init_prompt_enhancer(shared.sd_model)
     t0 = time.time()
     upsampler: PromptEnhancerModule = shared.sd_model.upsampler
     try:
@@ -70,7 +70,9 @@ def offload_prompt_enhancer(embeddings):
     return embeddings
 
 
-def load_prompt_enhancer(pipe: Ideogram46Pipeline, diffusers_load_config=None):
+def init_prompt_enhancer(pipe: Ideogram46Pipeline, diffusers_load_config=None):
+    if pipe is None or not hasattr(pipe, "text_encoder"):
+        return
     from peft.tuners.tuners_utils import cast_adapter_dtype
 
     if diffusers_load_config is None:
@@ -135,7 +137,7 @@ def load_ideogram46(checkpoint_info, diffusers_load_config=None):
     )
 
     if shared.opts.model_ideogram4_enable_pe:
-        load_prompt_enhancer(pipe, diffusers_load_config)
+        init_prompt_enhancer(pipe, diffusers_load_config)
 
     pipe.task_args = {'output_type': 'np'}
     pipe.max_condition_images = 5

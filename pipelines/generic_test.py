@@ -58,8 +58,8 @@ def test_pipelines():
             continue
         elif cls is None:
             log.warning(f"Pipeline: {name} not available")
-        elif cls.__name__ == 'DiffusionPipeline':
-            log.warning(f"Pipeline: {name} using fallback")
+        elif cls.__name__ == 'DiffusionPipeline' or cls.__name__ == 'ModularPipeline':
+            log.warning(f"Pipeline: name={name} cls={cls.__name__} using fallback")
         else:
             if 'deprecated.' in str(cls):
                 log.warning(f"Pipeline: {name}={cls} deprecated")

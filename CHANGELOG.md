@@ -1,8 +1,8 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-15
+## Update for 2026-12-16
 
-### Highlights for 2026-12-15
+### Highlights for 2026-12-16
 
 *What's new?*
 - New [SD.Next Home](https://vladmandic.github.io/sdnext/)
@@ -17,7 +17,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
-### Details for 2026-12-15
+### Details for 2026-12-16
 
 - **Home**: New [SD.Next Home](https://vladmandic.github.io/sdnext/)
 - **Models**:
@@ -140,6 +140,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - image: honor uppercase extensions when saving images, thanks @Jackmeson1
   - image: save respect filesystem component limits, thanks @Jackmeson1
+  - image: respect exif text encodings, thanks @Jackmeson1
   - img2img: batch processing called after twice
   - launch: fallback when uv is missing on Windows, thanks @whoashish115
   - lora: explain why native lora failed to load
@@ -154,6 +155,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - prompt: parser preserve prompts containing parameter keywords, thanks @Jackmeson1
   - prompt: parser preserve separators around escaped brackets, thanks @Jackmeson1
   - requirements: guard against incompatible numexpr, thanks @samwancd
+  - settings: report frozen option writes as rejected, thanks @Jackmeson1
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - styles: avoid filename collisions during csv migration, thanks @Jackmeson1
   - styles: handle boolean values correctly, thanks @Jackmeson1
