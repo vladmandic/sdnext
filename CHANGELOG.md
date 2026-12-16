@@ -13,6 +13,8 @@
 - Native VAE and video model handling enabling more custom models
 - And more than usual number of updates & fixes...
 
+*Note*: Due to GitHub internal reference changes, its highly recommended to perform a clean install
+
 See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
 
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
