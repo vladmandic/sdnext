@@ -160,7 +160,7 @@ def load_diffusers_models(clear=True):
         place = os.path.join(paths.models_path, 'Diffusers')
     if clear:
         diffuser_repos.clear()
-    already_found = []
+    already_found = set()
     try:
         for folder in os.listdir(place):
             try:
@@ -201,7 +201,7 @@ def load_diffusers_models(clear=True):
                         debug(f'Diffusers skip model already found: {name}')
                         continue
                     repo = { 'name': name, 'filename': name, 'friendly': friendly, 'folder': folder, 'path': commit, 'hash': snapshot, 'mtime': mtime, 'model_info': info, 'model_index': index, 'model_config': config }
-                    already_found.append(name)
+                    already_found.add(name)
                     diffuser_repos.append(repo)
                     if os.path.exists(os.path.join(folder, 'hidden')):
                         continue
@@ -380,12 +380,17 @@ def download_url_to_file(url: str, dst: str):
     try:
         with Progress(TextColumn('[cyan]{task.description}'), BarColumn(), TaskProgressColumn(), TimeRemainingColumn(), TimeElapsedColumn(), console=console) as progress:
             task = progress.add_task(description="Downloading", total=file_size)
+            last_update = time.time()
             while True:
-                buffer = u.read(8192)
+                buffer = u.read(1024 * 1024) # larger chunks reduce per-read overhead on multi-GB downloads
                 if len(buffer) == 0:
                     break
                 f.write(buffer)
-                progress.update(task, advance=len(buffer))
+                now = time.time()
+                if now - last_update >= 0.1: # throttle progress refreshes instead of per-chunk updates
+                    last_update = now
+                    progress.update(task, advance=len(buffer), refresh=False)
+            progress.update(task, advance=0) # final flush
         f.close()
         shutil.move(f.name, dst)
     finally:
@@ -398,6 +403,7 @@ def load_file_from_url(url: str, *, model_dir: str, progress: bool = True, file_
     """Download a file from url into model_dir, using the file present if possible. Returns the path to the downloaded file."""
     if model_dir is None:
         log.error('Download folder is none')
+        return None
     os.makedirs(model_dir, exist_ok=True)
     if not file_name:
         parts = urlparse(url)
