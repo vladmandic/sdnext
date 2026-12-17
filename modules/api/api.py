@@ -17,15 +17,26 @@ auth_map = []
 class Api:
     def __init__(self, app: FastAPI, queue_lock: Lock):
         self.credentials = {}
-        if shared.cmd_opts.auth:
-            for auth in shared.cmd_opts.auth.split(","):
-                user, password = auth.split(":", 1)
-                self.credentials[user.replace('"', '').strip()] = password.replace('"', '').strip()
+        for auth in (shared.cmd_opts.auth or '').split(","):
+            if ':' not in auth:
+                log.warning("API auth: ignoring malformed entry without separator")
+                continue
+            user, password = auth.split(":", 1)
+            user = user.replace('"', '').strip()
+            if len(user) > 0 and len(password.strip()) > 0:
+                self.credentials[user] = password.replace('"', '').strip()
         if shared.cmd_opts.auth_file:
             with open(shared.cmd_opts.auth_file, encoding="utf8") as file:
-                for line in file.readlines():
+                for i, line in enumerate(file.readlines()):
+                    if ':' not in line:
+                        log.warning(f"API auth file: ignoring malformed entry without separator: index={i}")
+                        continue
                     user, password = line.split(":", 1)
-                    self.credentials[user.replace('"', '').strip()] = password.replace('"', '').strip()
+                    user = user.replace('"', '').strip()
+                    if len(user) == 0 or len(password.strip()) == 0:
+                        log.warning(f"API auth file: ignoring malformed entry: index={i}")
+                        continue
+                    self.credentials[user] = password.replace('"', '').strip()
         self.router = APIRouter()
         if shared.cmd_opts.docs:
             docs.create_docs(app)
@@ -247,6 +258,7 @@ class Api:
         """Log a new browser session with client IP, authenticated user, and user-agent string."""
         token = req.cookies.get("access-token") or req.cookies.get("access-token-unsecure")
         user = self.app.tokens.get(token) if hasattr(self.app, 'tokens') else None
+        agent = ' '.join((agent or '').split()) # collapse newlines to keep log lines intact
         log.info(f'Client session: user={user} client={req.client.host} agent={agent}')
         return {}
 

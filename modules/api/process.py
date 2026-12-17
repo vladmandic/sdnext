@@ -239,32 +239,33 @@ class APIProcess:
             raise HTTPException(status_code=500, detail="Prompt enhancement script not found")
         instance = instance[0]
         decoded = decode_base64_to_image(req.image) if req.image else None
-        prompt = instance.enhance(
-            model=model,
-            prompt=req.prompt,
-            system=req.system_prompt,
-            prefix=req.prefix,
-            suffix=req.suffix,
-            sample=req.do_sample,
-            min_tokens=req.min_tokens,
-            max_tokens=req.max_tokens,
-            temperature=req.temperature,
-            penalty=req.repetition_penalty,
-            top_k=req.top_k,
-            top_p=req.top_p,
-            thinking=req.thinking,
-            keep_thinking=req.keep_thinking,
-            use_vision=req.use_vision,
-            prefill=req.prefill or '',
-            keep_prefill=req.keep_prefill,
-            image=decoded,
-            seed=seed,
-            nsfw=req.nsfw,
-            custom_args=req.custom_args,
-            process_words=req.process_words,
-            semantic_threshold=req.semantic_threshold,
-            embedding_similarity=req.embedding_similarity
-        )
+        with self.queue_lock: # serialize with generations so the enhance model does not compete for gpu/VRAM mid-sampling
+            prompt = instance.enhance(
+                model=model,
+                prompt=req.prompt,
+                system=req.system_prompt,
+                prefix=req.prefix,
+                suffix=req.suffix,
+                sample=req.do_sample,
+                min_tokens=req.min_tokens,
+                max_tokens=req.max_tokens,
+                temperature=req.temperature,
+                penalty=req.repetition_penalty,
+                top_k=req.top_k,
+                top_p=req.top_p,
+                thinking=req.thinking,
+                keep_thinking=req.keep_thinking,
+                use_vision=req.use_vision,
+                prefill=req.prefill or '',
+                keep_prefill=req.keep_prefill,
+                image=decoded,
+                seed=seed,
+                nsfw=req.nsfw,
+                custom_args=req.custom_args,
+                process_words=req.process_words,
+                semantic_threshold=req.semantic_threshold,
+                embedding_similarity=req.embedding_similarity
+            )
         res = models.ResPromptEnhance(prompt=prompt, seed=seed)
         return res
 

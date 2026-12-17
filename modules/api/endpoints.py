@@ -1,3 +1,4 @@
+import os
 from fastapi.exceptions import HTTPException
 from fastapi.responses import Response
 from modules import shared
@@ -337,6 +338,8 @@ def get_extensions_list():
 def get_file(file: str):
     from starlette.responses import FileResponse
     fn = helpers.validate_path(file)
+    if os.path.abspath(fn) == os.path.abspath(shared.secrets_filename): # secrets file holds provider tokens, never served raw
+        raise HTTPException(status_code=403, detail=f"file not allowed: {os.path.basename(fn)}")
     return FileResponse(fn, media_type='application/octet-stream', filename=fn)
 
 

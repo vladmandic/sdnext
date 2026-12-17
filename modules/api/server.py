@@ -103,6 +103,9 @@ def get_manifest():
     log.debug(f'API manifest="{manifest_path}"')
     return FileResponse(manifest_path, media_type="application/json")
 
+motd_cache = {'text': '', 'time': 0.0} # caches remote motd fetches to avoid blocking every request
+motd_cache_timeout = 300 # seconds
+
 def get_motd():
     import requests
     motd = ""
@@ -110,16 +113,20 @@ def get_motd():
     if ver.get("updated", None) is not None:
         motd = f"version <b>{ver['commit']} {ver['updated']}</b> <span style='color: var(--primary-500)'>{ver['url'].split('/')[-1]}</span><br>"  # pylint: disable=use-maxsplit-arg
     if shared.opts.motd:
-        try:
-            res = requests.get("https://vladmandic.github.io/sdnext/motd", timeout=3)
-            if res.status_code == 200:
-                msg = (res.text or "").strip()
-                log.info(f"MOTD: {msg if len(msg) > 0 else 'N/A'}")
-                motd += res.text
-            else:
-                log.error(f"MOTD: {res.status_code}")
-        except Exception as err:
-            log.error(f"MOTD: {err}")
+        now = time.time()
+        if (now - motd_cache['time']) > motd_cache_timeout:
+            try:
+                res = requests.get("https://vladmandic.github.io/sdnext/motd", timeout=3)
+                if res.status_code == 200:
+                    msg = (res.text or "").strip()
+                    log.info(f"MOTD: {msg if len(msg) > 0 else 'N/A'}")
+                    motd_cache['text'] = res.text
+                    motd_cache['time'] = now
+                else:
+                    log.error(f"MOTD: {res.status_code}")
+            except Exception as err:
+                log.error(f"MOTD: {err}")
+        motd += motd_cache['text']
     return motd
 
 def get_platform():
@@ -136,14 +143,16 @@ def get_log(req: models.ReqGetLog = Depends()):
     return lines
 
 def post_log(req: models.ReqPostLog):
+    def flat(s):
+        return ' '.join((s or '').split()) # collapse newlines so client text cannot forge extra log lines
     if req.data is not None:
-        log.info(f'UI {req.message or ""}: {req.data}')
+        log.info(f'UI {flat(req.message)}: {flat(req.data)}')
     elif req.message is not None:
-        log.info(f'UI: {req.message}')
+        log.info(f'UI: {flat(req.message)}')
     elif req.debug is not None:
-        log.debug(f'UI: {req.debug}')
+        log.debug(f'UI: {flat(req.debug)}')
     elif req.error is not None:
-        log.error(f'UI: {req.error}')
+        log.error(f'UI: {flat(req.error)}')
     return Response(status_code=204)
 
 def post_shutdown(background_tasks: BackgroundTasks):
