@@ -47,7 +47,7 @@ class TestImageSave(unittest.TestCase):
         _, advanced_capabilities = check_imagecodecs_capabilities()
         source = Image.fromarray(np.arange(1024 * 1024 * 3, dtype=np.uint8).reshape(1024, 1024, 3))
 
-        with tempfile.TemporaryDirectory(delete=True) as temp_dir:
+        with tempfile.TemporaryDirectory() as temp_dir:
             for extension, fmt in FORMATS:
                 standard_fmt = 'JPEG2000' if fmt == 'JP2' else fmt
                 standard_supported = find_spec('OpenEXR') is not None if fmt == 'EXR' else standard_fmt in Image.SAVE
