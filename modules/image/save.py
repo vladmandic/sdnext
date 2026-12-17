@@ -160,7 +160,7 @@ def save_image(image,
                basename='',
                seed=None,
                prompt=None,
-               extension=shared.opts.samples_format,
+               extension=None,
                info=None,
                grid=False,
                pnginfo_section_name='parameters',
@@ -202,6 +202,7 @@ def save_image(image,
     subdir, stem = os.path.split(unicodedata.normalize('NFKC', decoration))
     folders = (Path(unicodedata.normalize('NFKC', dirname)), Path(subdir))
     directories = tuple(part for folder in folders for part in folder.parts[bool(folder.anchor):])
+    extension = shared.opts.samples_format if extension is None else extension
     extension = unicodedata.normalize('NFKC', f'.{extension}').strip()
     filename = namegen.image_path(base, directories, stem, extension)
     pnginfo = existing_info or {}
