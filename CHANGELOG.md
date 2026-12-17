@@ -168,6 +168,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - chat: validate list values and session image artifacts when updating sessions
   - chat: validate script values against numeric bounds only for numbers
   - chat: verify selected image artifacts when updating a session
+  - config: read config.json from a relative data-dir, thanks @whoashish115
   - cloud: invalidate api keys on change
   - gallery: image metadata fetch/display/search
   - gallery: support advanced image formats
@@ -235,6 +236,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - styles: match qualified wildcards from the wildcard root, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
   - txt2img: properly handle processing failures and empty image lists
+  - ui: defer set_theme on first page load
   - upscale: dcc correct size, thanks @Jackmeson1
   - upscale: return exact target dimensions, thanks @Jackmeson1
   - vae: keep upcast dtype across a job instead of repeated casting

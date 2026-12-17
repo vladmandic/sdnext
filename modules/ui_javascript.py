@@ -51,7 +51,14 @@ def html_body():
     body = ''
     inline = ''
     if shared.opts.theme_style != 'Auto':
-        inline += f"set_theme('{shared.opts.theme_style.lower()}');"
+        # set_theme is defined by the deferred ui/dist/sdnext.mjs module which runs after document parsing,
+        # so defer the call to DOMContentLoaded to avoid a ReferenceError on first page load
+        style = shared.opts.theme_style.lower()
+        inline += (
+            f"function apply_theme_style() {{ window.set_theme?.('{style}'); }}\n"
+            "if (typeof window.set_theme === 'function') { apply_theme_style(); }\n"
+            "else { document.addEventListener('DOMContentLoaded', apply_theme_style, { once: true }); }\n"
+        )
     body += f'<script type="text/javascript">{inline}</script>\n'
     return body
 
