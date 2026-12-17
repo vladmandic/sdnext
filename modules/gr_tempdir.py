@@ -169,7 +169,8 @@ def cleanup_tmpdr():
     removed = 0
     if shared.opts.clean_temp_dir_at_start:
         from modules.video_models.video_codecs import VIDEO_EXTENSIONS
-        extensions = {".png", ".jpg", ".webp", ".jxl", ".heic", ".heif"} | {f'.{ext}' for ext in VIDEO_EXTENSIONS} # preview copies keep the source container
+        from modules.image import IMAGE_EXTENSIONS
+        extensions = set(IMAGE_EXTENSIONS) | {f'.{ext}' for ext in VIDEO_EXTENSIONS} # preview copies keep the source container
         for root, _dirs, files in os.walk(temp_dir, topdown=False):
             for name in files:
                 try:

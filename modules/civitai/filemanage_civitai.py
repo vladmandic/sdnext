@@ -225,6 +225,7 @@ def prune_hash_cache():
     for title in gone:
         hashes.cache().pop(title, None)
     if gone:
+        hashes.mark_dirty()
         hashes.save_cache()
         log.info(f'CivitAI hash cache: pruned={len(gone)} entries without files')
 

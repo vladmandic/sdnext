@@ -10,6 +10,7 @@ import transformers
 import transformers.dynamic_module_utils
 from PIL import Image
 from modules import shared, devices, errors, model_quant, sd_models, sd_models_compile, sd_hijack_te
+from modules.image import IMAGE_EXTENSIONS
 from modules.sd_offload_aux import register_aux, deregister_aux, move_aux_to_gpu, offload_aux
 from modules.logger import log, console
 from modules.caption import vqa_detection, helpers, toriigate
@@ -1937,7 +1938,7 @@ class VQA:
             files += [f.name for f in batch_folder]
         if batch_str is not None and len(batch_str) > 0 and os.path.exists(batch_str) and os.path.isdir(batch_str):
             from modules.files_cache import list_files
-            files += list(list_files(batch_str, ext_filter=['.png', '.jpg', '.jpeg', '.webp', '.jxl'], recursive=recursive))
+            files += list(list_files(batch_str, ext_filter=IMAGE_EXTENSIONS, recursive=recursive))
         if len(files) == 0:
             log.warning('LLM batch: type=vlm no images')
             return ''

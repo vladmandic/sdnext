@@ -15,6 +15,7 @@ from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 from torchvision.models import VGG16_Weights, vgg16
 from rich import print, progress as rp # pylint: disable=redefined-builtin
+from modules.image import IMAGE_EXTENSIONS
 from .sd_vae_micro_model import MicroDecoder
 
 
@@ -385,7 +386,7 @@ Metrics Legend:
                       )
     pbar.start()
 
-    exts = ("*.jpg", "*.jpeg", "*.png", "*.webp")
+    exts = tuple(f'*{ext}' for ext in IMAGE_EXTENSIONS)
     image_paths = [p for ext in exts for p in Path(args.folder).glob(ext)][:args.max]
     if not image_paths:
         raise ValueError(f"No image files found in {args.folder}")

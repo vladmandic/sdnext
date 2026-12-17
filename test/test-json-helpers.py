@@ -307,6 +307,7 @@ def test_hash_cache_saves_under_concurrent_adds(folder, adders=4, per_adder=200)
         for i in range(per_adder):
             hashes.cache('hashes').add_hash(f'checkpoint/{n}-{i}', 1.0, 'a' * 64)
             if i % 10 == 9:
+                hashes.mark_dirty('hashes')
                 hashes.save_cache()
 
     def churn(_n):  # a second store whose size keeps changing while the saves run, bounded so the snapshots stay small

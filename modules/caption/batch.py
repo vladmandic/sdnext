@@ -4,13 +4,13 @@ from pathlib import Path
 import rich.progress as rp
 from PIL import Image
 from modules import shared
+from modules.image import IMAGE_EXTENSIONS
 from modules.logger import log, console
 
 # Image extensions handled by the tagger batch paths (deepbooru, waifudiffusion)
-TAG_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif')
 
 
-def collect_batch_files(batch_files, batch_folder, batch_str, recursive: bool, extensions=TAG_EXTENSIONS) -> list:
+def collect_batch_files(batch_files, batch_folder, batch_str, recursive: bool, extensions=IMAGE_EXTENSIONS) -> list:
     """Collect image file list from gradio file-picker values and an optional folder path."""
     image_files = []
     if batch_files is not None:

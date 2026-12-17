@@ -31,6 +31,7 @@ progress_ok = True
 # defaultdict allows for easily using new stores without needing to define them ahead of time
 _data: defaultdict[str, HashStore] = defaultdict(HashStore)
 cache_lock = threading.Lock()
+dirty_stores: set[str | None] = set() # stores with unsaved changes; empty means untracked (write-on-save)
 
 
 def load_cache():
@@ -38,11 +39,24 @@ def load_cache():
         for store, data in readfile(cache_filename, lock=True, as_type="dict").items():
             _data[store] = HashStore(data)
 
+def mark_dirty(store: KnownHashStores | str | None = None):
+    """Flag a hash store as changed so the next save_cache() will write it."""
+    dirty_stores.add(store)
 
-def save_cache():
+
+def flush_cache():
+    """Write the hash cache to disk once and clear the dirty tracking. Used to batch backfill writes."""
+    mark_dirty()
+    save_cache()
+
+
+def save_cache(force: bool = False):
     with cache_lock:  # snapshot and write together, so a later save never lands under an earlier snapshot
+        if not force and len(dirty_stores) == 0:
+            return # nothing changed since the last write
         snapshot = {store: dict(data) for store, data in list(_data.items()) if len(data) > 0}  # dict() of a store runs under the GIL, so add_hash from another thread cannot interrupt it
         writefile(snapshot, cache_filename)
+        dirty_stores.clear()
 
 
 def cache(store: KnownHashStores | str | None = None) -> HashStore:
@@ -99,6 +113,7 @@ def sha256(filename: str, title: str, *, store: KnownHashStores | str | None = N
         sha256_value = os.path.basename(filename)
         cache(store).add_hash(title, os.path.getmtime(filename), sha256_value)
         save_cache()
+        mark_dirty(store)
         return sha256_value
 
     if not os.path.isfile(filename):
@@ -119,6 +134,7 @@ def sha256(filename: str, title: str, *, store: KnownHashStores | str | None = N
         sha256_value = calculate_sha256(filename)
     cache(store).add_hash(title, os.path.getmtime(filename), sha256_value)
     shared.state.end(jobid)
+    mark_dirty(store)
     save_cache()
     return sha256_value
 

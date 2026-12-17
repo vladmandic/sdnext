@@ -3,8 +3,7 @@ from fastapi.responses import Response
 from modules import shared
 from modules.logger import log
 from modules.api import models, helpers
-
-_IMAGE_PATH_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif", ".tiff", ".jxl", ".avif", ".jp2")
+from modules.image import IMAGE_EXTENSIONS
 
 
 def _format_tags(raw_tags):
@@ -362,7 +361,7 @@ def delete_file(file: str):
 def delete_image(file: str):
     import os
     fn = helpers.validate_path(file)
-    if os.path.splitext(fn)[1].lower() not in _IMAGE_PATH_EXTENSIONS:
+    if os.path.splitext(fn)[1].lower() not in IMAGE_EXTENSIONS:
         raise HTTPException(status_code=403, detail=f"file {fn}: not an image file")
     try:
         os.remove(fn)
@@ -378,7 +377,7 @@ def get_pnginfo(file: str):
     from PIL import Image
     from modules import images, infotext
     fn = helpers.validate_path(file)
-    if os.path.splitext(fn)[1].lower() not in _IMAGE_PATH_EXTENSIONS:
+    if os.path.splitext(fn)[1].lower() not in IMAGE_EXTENSIONS:
         raise HTTPException(status_code=403, detail=f"file {fn}: not an image file")
     image = None
     try:

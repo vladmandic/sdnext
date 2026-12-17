@@ -204,6 +204,7 @@ def update_model_hashes(model_list: dict | None = None, model_type: str = 'check
         ckpt.shorthash = ckpt.sha256[0:10] if ckpt.sha256 is not None else None
         updated.append(ckpt)
         yield update_model_hashes_table(updated)
+    hashes.flush_cache() # persist the whole backfill in one write instead of one full-cache rewrite per checkpoint
 
 
 def remove_hash(s):

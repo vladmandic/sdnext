@@ -18,6 +18,7 @@ from starlette.responses import FileResponse, JSONResponse
 from modules import paths, shared, devices, files_cache, errors, infotext, ui_symbols, ui_components, modelstats
 from modules.logger import log
 from modules.json_helpers import writefile
+from modules.image import IMAGE_EXTENSIONS
 
 
 allowed_dirs = []
@@ -87,7 +88,7 @@ def init_api():
             return FileResponse('ui/assets/missing.png', headers={"Accept-Ranges": "bytes"})
         if fn.startswith('html/') or fn.startswith('models/') or fn.startswith('data/') or fn.startswith('ui/'):
             return FileResponse(fn, headers={"Accept-Ranges": "bytes"})
-        if os.path.splitext(fn)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+        if os.path.splitext(fn)[1].lower() not in IMAGE_EXTENSIONS:
             return JSONResponse({"error": f"file {fn}: not an image file"}, status_code=403)
         return FileResponse(fn, headers={"Accept-Ranges": "bytes"})
 
@@ -547,7 +548,7 @@ class ExtraNetworksPage:
             if shared.cmd_opts.test and not os.path.exists(path):
                 log.warning(f'Networks: missing-preview type="{self.name}" fn="{path}"')
             return path
-        exts = ["jpg", "jpeg", "png", "webp", "tiff", "jp2", "jxl"]
+        exts = [ext.lstrip('.') for ext in IMAGE_EXTENSIONS]
         reference_path = os.path.abspath(os.path.join('models', 'Reference'))
         files = list(files_cache.list_files(reference_path, ext_filter=exts, recursive=False))
         if shared.opts.diffusers_dir in path:
@@ -578,7 +579,7 @@ class ExtraNetworksPage:
         t0 = time.time()
         reference_path = os.path.abspath(os.path.join('models', 'Reference'))
         possible_paths = list(set([os.path.dirname(item['filename']) for item in items] + [reference_path]))
-        exts = ["jpg", "jpeg", "png", "webp", "tiff", "jp2", "jxl"]
+        exts = [ext.lstrip('.') for ext in IMAGE_EXTENSIONS]
         all_previews = list(files_cache.list_files(*possible_paths, ext_filter=exts, recursive=False))
         all_previews_fn = [os.path.basename(x) for x in all_previews]
         for item in items:
@@ -930,7 +931,7 @@ def create_ui(container, button_parent: gr.Button, tabname: str, skip_indexing =
         return image
 
     def fn_delete_img(_image):
-        preview_extensions = ["jpg", "jpeg", "png", "webp", "tiff", "jp2", "jxl"]
+        preview_extensions = [ext.lstrip('.') for ext in IMAGE_EXTENSIONS]
         fn = os.path.splitext(ui.last_item.filename)[0]
         for file in [f'{fn}{mid}{ext}' for ext in preview_extensions for mid in ['.thumb.', '.preview.', '.']]:
             if os.path.exists(file):
@@ -955,7 +956,7 @@ def create_ui(container, button_parent: gr.Button, tabname: str, skip_indexing =
         if ui.last_item is None:
             return desc
         basename = os.path.splitext(ui.last_item.filename)[0]
-        extensions = ['.safetensors', '.ckpt', '.txt', '.json', '.thumb.jpg', '.jpg', '.jpeg', '.png', '.webp', '.tiff', '.jp2', '.jxl', '.heif', '.heic', '.gif']
+        extensions = ['.safetensors', '.ckpt', '.txt', '.json', '.thumb.jpg', *IMAGE_EXTENSIONS]
         candidates = []
         for ext in extensions:
             fn = basename + ext

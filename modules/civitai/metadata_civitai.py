@@ -92,6 +92,7 @@ def resolve_sha256(entries: list[tuple[str, dict]], size_limit: int | None = Non
         resolved[fn] = sha.lower()
         if title is not None:
             hashes.cache().add_hash(title, os.path.getmtime(fn), resolved[fn])
+            hashes.mark_dirty()
             cached += 1
 
     log.info(f'CivitAI metadata: hashing files={len(todo)} size={sum(os.path.getsize(fn) for fn, _title in todo) / GIB:.1f}GB')
