@@ -1035,7 +1035,7 @@ def load_diffuser(checkpoint_info: CheckpointInfo | None = None, op='model', rev
         # load with custom loader
         if sd_model is None and not handled:
             sd_model, handled = load_diffuser_force(model_type, checkpoint_info, diffusers_load_config, op)
-            if sd_model is not None and not sd_model:
+            if sd_model is None and handled:
                 log.error(f'Load {op}: type="{model_type}" pipeline="{pipeline}" not loaded')
                 return
 

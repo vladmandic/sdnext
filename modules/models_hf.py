@@ -82,8 +82,12 @@ def hf_search(keyword):
 
 
 def hf_select(evt: gr.SelectData, df):
-    row = list(df.iloc[evt.index[0]])
-    log.debug(f'Huggingface: selected={row} index={evt.index}')
+    index = evt.index
+    if not isinstance(index, (tuple, list)) or len(index) == 0 or index[0] is None:
+        log.debug(f'Huggingface: selection ignored index={index}')
+        return ''
+    row = list(df.iloc[index[0]])
+    log.debug(f'Huggingface: selected={row} index={index}')
     return row[0] # repo_id only
 
 

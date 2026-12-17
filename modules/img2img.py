@@ -271,7 +271,7 @@ def img2img(id_task: str, state: str, mode: int,
         detailer_strength=detailer_strength,
         detailer_resolution=detailer_resolution,
         detailer_classes=detailer_classes,
-        init_images=[image],
+        init_images=[image] if image is not None else [],
         mask=mask,
         mask_blur=mask_blur,
         resize_mode=resize_mode,
@@ -340,7 +340,9 @@ def img2img(id_task: str, state: str, mode: int,
             processed = processing.process_images(p)
         processed = scripts_manager.scripts_img2img.after(p, processed, *args)
     p.close()
-    generation_info_js = processed.js() if processed is not None else ''
     if processed is None:
+        return [], '', '', 'Error: processing failed'
+    generation_info_js = processed.js()
+    if not processed.images:
         return [], generation_info_js, '', 'Error: no images'
     return processed.images, generation_info_js, processed.info, plaintext_to_html(processed.comments)
