@@ -1194,10 +1194,11 @@ def _validate_process_script_value(name: str, component, raw_value: Any):
 
     minimum = getattr(component, 'minimum', None)
     maximum = getattr(component, 'maximum', None)
-    if minimum is not None and value < minimum:
-        raise CommandError(f'{name} must be at least {minimum}')
-    if maximum is not None and value > maximum:
-        raise CommandError(f'{name} must be at most {maximum}')
+    if isinstance(value, (int, float)) and not isinstance(value, bool): # list values carry no numeric bounds
+        if minimum is not None and value < minimum:
+            raise CommandError(f'{name} must be at least {minimum}')
+        if maximum is not None and value > maximum:
+            raise CommandError(f'{name} must be at most {maximum}')
     return value
 
 

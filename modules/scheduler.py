@@ -240,10 +240,10 @@ def enqueue_video_request(surface, *args, **kwargs):
         encoded = _encode_value(named, image_blobs)
         parameters = {'video': {'surface': surface, 'arguments': encoded}}
         model_name = named.get('model') or named.get('variant')
-        if model_name:
-            parameters['model'] = str(model_name)
-        _capture_model_options(parameters)
-        parameters['model'] = str(model_name or parameters['model'])
+        if not model_name:
+            _capture_model_options(parameters)
+            model_name = parameters.get('model')
+        parameters['model'] = str(model_name) if model_name is not None else None
         task_id = scheduler_db.create_task(parameters, image_blobs=image_blobs, max_attempts=_task_max_attempts, mode=_task_mode('video', named))
         log.info(f'Scheduler: queued task=Video surface={surface} id={task_id}')
         debug_log(f'Scheduler: captured video task id={task_id} surface={surface} fields={len(named)} media={len(image_blobs)}')

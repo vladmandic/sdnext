@@ -334,6 +334,14 @@ def update_session(session_id, db_path=None, **fields):
         if not isinstance(selected_ids, list) or any(not isinstance(item, str) or not item for item in selected_ids):
             raise ValueError('selected_image_ids must be a list of image artifact IDs')
         selected_ids = list(dict.fromkeys(selected_ids))
+        with _connection(db_path) as connection: # verify image artifacts exist, same contract as set_selected_images
+            for artifact_id in selected_ids:
+                artifact = connection.execute(
+                    'SELECT 1 FROM artifacts WHERE id = ? AND session_id = ? AND media_type LIKE \'image/%\'',
+                    (artifact_id, session_id),
+                ).fetchone()
+                if artifact is None:
+                    raise ValueError('Image artifact not found in this session')
         fields['selected_image_ids'] = _dump(selected_ids)
         fields['selected_image_id'] = selected_ids[0] if selected_ids else None
     for field in ('drafts', 'last_generation_snapshot'):

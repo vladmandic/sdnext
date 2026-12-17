@@ -449,7 +449,7 @@ def retry_or_fail(task_id, error, retry_delay=60, db_path=None):
         if row['attempts'] < row['max_attempts']:
             due = _timestamp(dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=retry_delay))
             connection.execute(
-                "UPDATE tasks SET status = 'scheduled', retry_at = ?, last_error = ? WHERE id = ?",
+                "UPDATE tasks SET status = 'scheduled', retry_at = ?, execute_now = 0, last_error = ? WHERE id = ?",
                 (due, str(error), task_id),
             )
         else:
