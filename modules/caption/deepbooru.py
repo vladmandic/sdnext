@@ -5,7 +5,7 @@ import torch
 import numpy as np
 from PIL import Image
 from modules import modelloader, devices, shared, paths, sd_offload_aux
-from modules.logger import log, console
+from modules.logger import log
 
 re_special = re.compile(r'([\\()])')
 load_lock = threading.Lock()
@@ -209,65 +209,15 @@ def batch(
     Returns:
         Combined tag results
     """
-    import time
-    from pathlib import Path
-    import rich.progress as rp
+    from modules.caption import batch as caption_batch
 
     # Load model
     model.load()
 
-    # Collect image files
-    image_files = []
-    if batch_files is not None:
-        image_files += [f.name for f in batch_files]
-    if batch_folder is not None:
-        image_files += [f.name for f in batch_folder]
-    if batch_str is not None and len(batch_str) > 0 and os.path.exists(batch_str) and os.path.isdir(batch_str):
-        image_extensions = {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif'}
-        folder_path = Path(batch_str.strip())
-        for ext in image_extensions:
-            image_files.extend(str(p) for p in (folder_path.rglob(f'*{ext}') if recursive else folder_path.glob(f'*{ext}')))
-
-    if not image_files:
-        log.warning('DeepBooru batch: no images found')
-        return ''
-
-    t0 = time.time()
-    jobid = shared.state.begin('DeepBooru Batch')
-    log.info(f'DeepBooru batch: images={len(image_files)} write={save_output} append={save_append} recursive={recursive}')
-
-    results = []
-    model.start()
-
-    # Progress bar
-    pbar = rp.Progress(rp.TextColumn('[cyan]DeepBooru:'), rp.BarColumn(), rp.MofNCompleteColumn(), rp.TaskProgressColumn(), rp.TimeRemainingColumn(), rp.TimeElapsedColumn(), rp.TextColumn('[cyan]{task.description}'), console=console)
-
-    with pbar:
-        task = pbar.add_task(total=len(image_files), description='starting...')
-        for file in image_files:
-            file_name = os.path.basename(file)
-            pbar.update(task, advance=1, description=file_name)
-            try:
-                if shared.state.interrupted:
-                    log.info('DeepBooru batch: interrupted')
-                    break
-
-                image = Image.open(file)
-                tags_str = model.tag_multi(image, **kwargs)
-
-                if save_output:
-                    from modules.caption import tagger
-                    tagger.save_tags_to_file(Path(file), tags_str, save_append)
-
-                results.append(f'{file_name}: {tags_str[:100]}...' if len(tags_str) > 100 else f'{file_name}: {tags_str}')
-
-            except Exception as e:
-                log.error(f'DeepBooru batch: file="{file}" error={e}')
-                results.append(f'{file_name}: ERROR - {e}')
-
-    model.stop()
-    elapsed = time.time() - t0
-    log.info(f'DeepBooru batch: complete images={len(results)} time={elapsed:.1f}s')
-    shared.state.end(jobid)
-
-    return '\n'.join(results)
+    return caption_batch.batch_tag(
+        'DeepBooru',
+        lambda image, **tag_kwargs: model.tag_multi(image, **tag_kwargs),
+        batch_files, batch_folder, batch_str,
+        save_output=save_output, save_append=save_append, recursive=recursive,
+        kwargs=kwargs, start=model.start, stop=model.stop
+    )

@@ -756,6 +756,17 @@ def load_diffuser_folder(model_type: str, pipeline, checkpoint_info: CheckpointI
         if debug_load:
             errors.display(e, "Load StableDiffusionPipeline")
 
+    if sd_model is not None: # later attempts only run when prior ones failed, so the first success is the origin
+        if err0 is None:
+            origin = 'detected'
+        elif err1 is None:
+            origin = 'auto'
+        elif err2 is None:
+            origin = 'diffusion'
+        else:
+            origin = 'base'
+        log.info(f'Load {op}: fallback={origin} pipeline={getattr(sd_model, "model_type", type(sd_model).__name__)} path="{checkpoint_info.path}"')
+
     if sd_model is None:
         log.error(f'Load {op}: path="{checkpoint_info.path}" pipeline={pipeline.__class__.__name__} type="{model_type}"')
         log.error(f'Load {op}: attempt detected:  {err0}')

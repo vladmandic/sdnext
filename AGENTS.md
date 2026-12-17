@@ -50,13 +50,13 @@ This file contains general guidelines for contributing to the SD.Next codebase, 
 
 ## Checks
 
-- `pre-commit` hooks which checks line-endings and other formatting issues, configured in `.pre-commit-config.yaml` and executed with `pnpm precommit`.
-- `codespell` for checking spelling errors in code and documentation, executed via `pnpm codespell`.
-- `eslint` configured for both core and UI code and executed via `pnpm eslint:core`, `pnpm eslint:modernui` or `pnpm eslint:kanvas` (depending on module).
-- `ruff` for Python linting, with configurations in `pyproject.toml` and executed via `pnpm ruff`.
-- `pylint` for Python linting, with configurations in `pyproject.toml` and executed via `pnpm pylint`.
-- `ty` for Python type checking, with configurations in `pyproject.toml` and executed via `pnpm ty`.
-- `pyright` for Python type checking, with configurations in `pyproject.toml` and executed via `pnpm pyright`.
+- `pre-commit` hooks which checks line-endings and other formatting issues, configured in `.pre-commit-config.yaml` and executed with `pnpm lint:precomit`.
+- `codespell` for checking spelling errors in code and documentation, executed via `pnpm lint:codespell`.
+- `eslint` configured for both core and UI code and executed via `pnpm lint:ui`, `pnpm lint:modernui` or `pnpm lint:kanvas` (depending on module).
+- `ruff` for Python linting, with configurations in `pyproject.toml` and executed via `pnpm lint:ruff`.
+- `pylint` for Python linting, with configurations in `pyproject.toml` and executed via `pnpm lint:pylint`.
+- `ty` for Python type checking, with configurations in `pyproject.toml` and executed via `pnpm lint:ty`.
+- `pyright` for Python type checking, with configurations in `pyproject.toml` and executed via `pnpm lint:pyright`.
 
 Full linting and typechecking suite is executed using `test/lint.sh`.  
 SDNext initialization and startup is tested using `./webui.sh --test`.  
@@ -97,4 +97,4 @@ SDNext initialization and startup is tested using `./webui.sh --test`.
 
 ## Repo-Local Skills
 
-Repo-local skills are indexed in `skills/README.md`; use that file as the canonical list. Update the index when adding or changing a skill.
+Repo-local skills are indexed in `.github/skills/README.md`; use that file as the canonical list. Update the index when adding or changing a skill.

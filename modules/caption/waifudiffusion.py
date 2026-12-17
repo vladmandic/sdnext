@@ -8,7 +8,7 @@ import threading
 import numpy as np
 from PIL import Image
 from modules import shared, devices, errors, sd_offload_aux
-from modules.logger import log, console
+from modules.logger import log
 
 
 # Debug logging - enable with SD_CAPTION_DEBUG environment variable
@@ -427,7 +427,7 @@ def batch(
     Returns:
         Combined tag results
     """
-    from pathlib import Path
+    from modules.caption import batch as caption_batch
 
     # Load model
     if model_name:
@@ -435,58 +435,12 @@ def batch(
     elif tagger.session is None:
         tagger.load()
 
-    # Collect image files
-    image_files = []
-    if batch_files is not None:
-        image_files += [f.name for f in batch_files]
-    if batch_folder is not None:
-        image_files += [f.name for f in batch_folder]
-    if batch_str is not None and len(batch_str) > 0 and os.path.exists(batch_str) and os.path.isdir(batch_str):
-        image_extensions = {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif'}
-        folder_path = Path(batch_str.strip())
-        for ext in image_extensions:
-            image_files.extend(str(p) for p in (folder_path.rglob(f'*{ext}') if recursive else folder_path.glob(f'*{ext}')))
+    log.info(f'WaifuDiffusion batch: model="{tagger.model_name}" write={save_output} append={save_append} recursive={recursive}')
 
-    if not image_files:
-        log.warning('WaifuDiffusion batch: no images found')
-        return ''
-
-    t0 = time.time()
-    jobid = shared.state.begin('WaifuDiffusion Batch')
-    log.info(f'WaifuDiffusion batch: model="{tagger.model_name}" images={len(image_files)} write={save_output} append={save_append} recursive={recursive}')
-    debug_log(f'WaifuDiffusion batch: files={[str(f) for f in image_files[:5]]}{"..." if len(image_files) > 5 else ""}')
-
-    results = []
-
-    # Progress bar
-    import rich.progress as rp
-    pbar = rp.Progress(rp.TextColumn('[cyan]WaifuDiffusion:'), rp.BarColumn(), rp.MofNCompleteColumn(), rp.TaskProgressColumn(), rp.TimeRemainingColumn(), rp.TimeElapsedColumn(), rp.TextColumn('[cyan]{task.description}'), console=console)
-
-    with pbar:
-        task = pbar.add_task(total=len(image_files), description='starting...')
-        for file in image_files:
-            file_name = os.path.basename(file)
-            pbar.update(task, advance=1, description=file_name)
-            try:
-                if shared.state.interrupted:
-                    log.info('WaifuDiffusion batch: interrupted')
-                    break
-
-                image = Image.open(file)
-                tags_str = tagger.predict(image, **kwargs)
-
-                if save_output:
-                    from modules.caption import tagger as tagger_module
-                    tagger_module.save_tags_to_file(Path(file), tags_str, save_append)
-
-                results.append(f'{file_name}: {tags_str[:100]}...' if len(tags_str) > 100 else f'{file_name}: {tags_str}')
-
-            except Exception as e:
-                log.error(f'WaifuDiffusion batch: file="{file}" error={e}')
-                results.append(f'{file_name}: ERROR - {e}')
-
-    elapsed = time.time() - t0
-    log.info(f'WaifuDiffusion batch: complete images={len(results)} time={elapsed:.1f}s')
-    shared.state.end(jobid)
-
-    return '\n'.join(results)
+    return caption_batch.batch_tag(
+        'WaifuDiffusion',
+        lambda image, **tag_kwargs: tagger.predict(image, **tag_kwargs),
+        batch_files, batch_folder, batch_str,
+        save_output=save_output, save_append=save_append, recursive=recursive,
+        kwargs=kwargs
+    )

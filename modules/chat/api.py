@@ -264,14 +264,7 @@ def get_session(session_id: str):
         raise
 
 
-_CONTROL_IMPORT_FIELDS = {
-    'prompt', 'negative_prompt', 'styles', 'steps', 'sampler_name', 'seed',
-    'cfg_name', 'cfg_scale', 'cfg_image', 'cfg_rescale', 'cfg_start', 'cfg_stop', 'cfg_true', 'cfg_adaptive',
-    'clip_skip', 'vae_type', 'tiling', 'hidiffusion', 'denoising_strength',
-    'resize_mode_before', 'resize_name_before', 'resize_context_before', 'width_before', 'height_before', 'scale_by_before',
-    'resize_mode_after', 'resize_name_after', 'resize_context_after', 'width_after', 'height_after', 'scale_by_after',
-    'batch_count', 'batch_size',
-}
+_CONTROL_IMPORT_FIELDS = set(api_control.ReqControl.model_fields) # derive from the control request contract so the allowlist cannot drift
 
 
 def import_control_settings(
