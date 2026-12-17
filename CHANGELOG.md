@@ -6,7 +6,7 @@
 
 *What's new?*
 - New [SD.Next Home](https://vladmandic.github.io/sdnext/)  
-  *note*: also includes info such as latest supported and currently trending models  
+  *note*: also includes info on latest supported and currently trending models  
 - Models: **Ideogram-4.6**, **Ming-Image-0.2** and **Anima-1.2**  
   plus new upscaler **Kandinsky-ImageSR-2.0** and quite a few of new **LLM/VLM** models as well as **OpenAI** client  
 - Advanced image handling with better image quality and advanced formats
@@ -23,7 +23,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 ### Details for 2026-12-17
 
 - **Home**: New [SD.Next Home](https://vladmandic.github.io/sdnext/)
-  *note*: also includes info such as latest supported and currently trending models  
+  *note*: also includes info on latest supported and currently trending models  
 - **Update**
   due to change to commit history pointers, its recommended to either perform a clean install or manually reset existing installation  
   > git fetch origin  
