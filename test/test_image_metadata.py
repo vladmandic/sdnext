@@ -155,7 +155,7 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
         from types import SimpleNamespace
         from unittest.mock import patch
         from modules.image.save_max import save_image_max
-        from modules.image.helpers import image_to_float, scale_uint
+        from modules.image.save_helpers import image_to_float, scale_uint
 
         source = Image.fromarray(np.arange(16 * 16 * 3, dtype=np.uint8).reshape(16, 16, 3))
         formats = (
