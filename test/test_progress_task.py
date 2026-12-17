@@ -27,13 +27,13 @@ class TestProgressTask(unittest.TestCase):
         start.assert_called_once_with('task(test)', job_name='Test')
         finish.assert_called_once_with('task(test)')
 
-    def test_finish_task_logs_duration_to_three_decimal_places(self):
+    def test_finish_task_logs_duration_to_two_decimal_places(self):
         with patch.object(progress.time, 'time', side_effect=[1.0, 3.45678]), \
                 patch.object(progress.log, 'debug') as debug:
             progress.start_task('task(test-log)', job_name='Test')
             progress.finish_task('task(test-log)')
 
-        debug.assert_called_with('Task: end id=task(test-log) name="Test" time=2.457')
+        debug.assert_called_with('Task: end id=task(test-log) name="Test" time=2.46')
 
     def test_nested_tracked_task_reuses_outer_lifecycle(self):
         def nested():
