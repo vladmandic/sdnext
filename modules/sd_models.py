@@ -20,18 +20,12 @@ from modules.sd_offload import get_module_names, disable_offload, set_diffuser_o
 from modules.sd_models_utils import NoWatermark, get_signature, get_call, path_to_repo, apply_function_to_model, read_state_dict, get_state_dict_from_checkpoint # pylint: disable=unused-import
 
 
-model_dir = "Stable-diffusion"
-model_path = os.path.abspath(os.path.join(paths.models_path, model_dir))
-sd_metadata = None
-sd_metadata_pending = 0
-sd_metadata_timer = 0
+from modules.sd_checkpoint import model_dir, model_path # re-export: canonical copies live in sd_checkpoint # pylint: disable=unused-import
 loaded_te = None  # tracks the text-encoder selection currently loaded, to detect sd_text_encoder changes
 debug_move = log.trace if os.environ.get('SD_MOVE_DEBUG', None) is not None else lambda *args, **kwargs: None
 debug_load = os.environ.get('SD_LOAD_DEBUG', None)
 debug_process = log.trace if os.environ.get('SD_PROCESS_DEBUG', None) is not None else lambda *args, **kwargs: None
 diffusers_version = int(diffusers.__version__.split('.')[1])
-get_closet_checkpoint_match = get_closest_checkpoint_match # legacy compatibility
-checkpoint_tiles = checkpoint_titles # legacy compatibility
 allow_post_quant = None
 pipe_switch_task_exclude = [
     'AnimateDiffPipeline', 'AnimateDiffSDXLPipeline',

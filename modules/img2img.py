@@ -46,13 +46,12 @@ def process_batch(p, input_files, input_dir, output_dir, inpaint_mask_dir, args)
     p.do_not_save_samples = True
     p.default_prompt = p.prompt
     if p.n_iter > 1:
-        p.n_iter = 1
         log.warning(f'Process batch: batch_count={p.n_iter} forced to 1')
+        p.n_iter = 1
     shared.state.job_count = len(image_files) * p.n_iter
     if shared.opts.batch_frame_mode: # SBM Frame mode is on, process each image in batch with same seed
         window_size = p.batch_size
         btcrept = 1
-        p.seed = [p.seed] * window_size # SBM MONKEYPATCH: Need to change processing to support a fixed seed value.
         log.info(f"Process batch: inputs={len(image_files)} outputs={p.n_iter}x{len(image_files)} parallel={window_size}")
     else: # SBM Frame mode is off, standard operation of repeating same images with sequential seed.
         window_size = 1
@@ -65,34 +64,26 @@ def process_batch(p, input_files, input_dir, output_dir, inpaint_mask_dir, args)
             break
         batch_image_files = image_files[i:i+window_size]
         batch_images = []
+        batch_masks = None
         for image_file in batch_image_files:
             try:
                 img = Image.open(image_file)
                 img = ImageOps.exif_transpose(img)
                 batch_images.append(img)
-                # p.init()
-                p.width = int(img.width * p.scale_by)
-                p.height = int(img.height * p.scale_by)
                 caption_file = os.path.splitext(image_file)[0] + '.txt'
                 prompt_type='default'
                 if os.path.exists(caption_file):
                     with open(caption_file, encoding='utf8') as f:
-                        p.prompt = f.read()
+                        item_prompt = f.read()
                         prompt_type='file'
                 else:
-                    p.prompt = p.default_prompt
-                p.all_prompts = None
-                p.all_negative_prompts = None
-                p.all_seeds = None
+                    item_prompt = p.default_prompt
                 log.debug(f'Process batch: image="{image_file}" prompt={prompt_type} i={i+1}/{len(image_files)}')
             except UnidentifiedImageError as e:
                 log.error(f'Process batch: image="{image_file}" {e}')
         if len(batch_images) == 0:
             log.warning("Process batch: no images found in batch")
             continue
-        batch_images = batch_images * btcrept # Standard mode sends the same image per batchsize.
-        p.init_images = batch_images
-
         if is_inpaint_batch:
             # try to find corresponding mask for an image using simple filename matching
             batch_mask_images = []
@@ -104,7 +95,19 @@ def process_batch(p, input_files, input_dir, output_dir, inpaint_mask_dir, args)
                 mask_image = Image.open(mask_image_path)
                 batch_mask_images.append(mask_image)
             batch_mask_images = batch_mask_images * btcrept
-            p.image_mask = batch_mask_images
+            batch_masks = batch_mask_images
+
+        # reset per-item state so each batch iteration starts from a clean lifecycle
+        first_image = batch_images[0]
+        p.rebind_batch(
+            prompt=item_prompt,
+            width=int(first_image.width * p.scale_by),
+            height=int(first_image.height * p.scale_by),
+            init_images=batch_images * btcrept,
+            image_mask=batch_masks
+        )
+        if shared.opts.batch_frame_mode: # SBM monkeypatch: processing expects a list of seeds, duplicate the fixed one to cover the parallel window
+            p.seed = [p.seed] * window_size
 
         batch_image_files = batch_image_files * btcrept # List used for naming later.
 

@@ -642,6 +642,31 @@ class StableDiffusionProcessing:
         self.scripts_setup_complete = True
         self.scripts.setup_scripts()
 
+    def rebind_batch(self, prompt: str, width: int, height: int, init_images: list, image_mask=None):
+        """Reset per-item lifecycle state for reuse of this processing object across batch items.
+
+        Sets prompts, init/mask images, and target dimensions for the next iteration and clears
+        derived prompt/seed lists so the next processing pass rebuilds them.
+        """
+        self.prompts = []
+        self.negative_prompts = []
+        self.all_prompts = []
+        self.all_negative_prompts = []
+        self.all_templates = []
+        self.all_negative_templates = []
+        self.seeds = []
+        self.all_seeds = []
+        self.hr_prompt = ''
+        self.hr_negative_prompt = ''
+        self.all_hr_prompts = []
+        self.all_hr_negative_prompts = []
+        self.comments = {}
+        self.prompt = prompt
+        self.width = width
+        self.height = height
+        self.init_images = init_images
+        self.image_mask = image_mask
+
     def comment(self, text):
         self.comments[text] = 1
 

@@ -119,7 +119,6 @@ def list_checkpoint_titles():
         return []
 
 
-list_checkpoint_tiles = list_checkpoint_titles # alias for legacy typo
 default_sd_model_file = paths.default_sd_model_file
 default_checkpoint = list_checkpoint_titles()[0] if len(list_checkpoint_titles()) > 0 else "model.safetensors"
 
