@@ -16,6 +16,8 @@ from modules import paths
 
 loggedin = None
 last_mirror = 'None'
+mirror_checked = {} # repo_id -> last mirror probe result timestamp; avoids per-repo HEAD on repeat checks
+mirror_check_interval = 3600
 diffuser_repos = []
 debug = log.trace if os.environ.get('SD_DOWNLOAD_DEBUG', None) is not None else lambda *args, **kwargs: None
 pbar = None
@@ -36,6 +38,7 @@ def hf_login(token=None):
         mirror_url = 'https://hf-mirror.com' if mirror_opt == 'HF-Mirror' else 'https://huggingface.co'
         os.environ['HF_ENDPOINT'] = mirror_url
         last_mirror = mirror_opt
+        mirror_checked.clear() # endpoint changed; re-probe repos against the new host
         log.info(f'HF mirror: name="{shared.opts.huggingface_mirror.strip()}" url={mirror_url}')
 
     if token is None or len(token) <= 4:
@@ -246,6 +249,10 @@ def find_diffuser(name: str, full=False):
 
 
 def check_mirror(repo_id: str):
+    now = time.time()
+    if now - mirror_checked.get(repo_id, 0) < mirror_check_interval:
+        return # recently probed; skip blocking HEAD on repeat lookups
+    mirror_checked[repo_id] = now
     hf_login()
     if 'HF_ENDPOINT' not in os.environ:
         return

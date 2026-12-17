@@ -33,7 +33,7 @@ class StableDiffusionProcessing:
                  batch_size: int = 1,
                  n_iter: int = 1,
                  steps: int = 20,
-                 clip_skip: int = 1,
+                 clip_skip: float = 1.0,
                  width: int = 1024,
                  height: int = 1024,
                  # samplers
