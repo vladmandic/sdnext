@@ -11977,6 +11977,20 @@ function selectReference(name) {
   markSelectedCards([desiredCheckpointName], "model");
   setTimeout(requestProgress, 250);
 }
+function selectDropdownOption(elemId, value, attempts = 8) {
+  const el2 = gradioApp().getElementById(elemId);
+  const input = el2?.querySelector("input");
+  if (!el2 || !input || attempts === 0) return false;
+  input.focus();
+  const option = el2.querySelector(`ul.options li[data-value="${CSS.escape(value)}"]`);
+  if (option) {
+    option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    return true;
+  }
+  input.blur();
+  setTimeout(() => selectDropdownOption(elemId, value, attempts - 1), 250);
+  return false;
+}
 function selectVideoModel(engine2, model) {
   const tabName = getENActiveTab();
   const state = gradioApp().getElementById(`${tabName}_extra_video_model`);
@@ -11989,6 +12003,8 @@ function selectVideoModel(engine2, model) {
   input.value = JSON.stringify({ engine: engine2, model });
   updateInput2(input);
   button.click();
+  selectDropdownOption("video_engine", engine2);
+  selectDropdownOption("video_model", model);
   log(`selectVideoModel: engine="${engine2}" model="${model}"`);
   return false;
 }

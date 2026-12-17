@@ -126,6 +126,8 @@ def restore_state(p: processing.StableDiffusionProcessing):
 def process_pre(p: processing.StableDiffusionProcessing, phase: str | None = None):
     if not shared.sd_loaded:
         return
+    from modules.sd_offload import restore_idle_offload
+    restore_idle_offload(shared.sd_model) # idle offload parked the components on cpu; none mode and offload-excluded components have no hook to bring them back
     if is_modular(shared.sd_model):
         if modular.is_guider(shared.sd_model):
             from modules import modular_guiders

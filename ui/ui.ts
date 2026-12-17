@@ -773,6 +773,21 @@ export function selectReference(name) {
   setTimeout(requestProgress, 250);
 }
 
+function selectDropdownOption(elemId: string, value: string, attempts = 8) {
+  const el = gradioApp().getElementById(elemId);
+  const input = el?.querySelector('input') as HTMLInputElement | null;
+  if (!el || !input || attempts === 0) return false;
+  input.focus(); // gradio renders the option list only while the dropdown is open
+  const option = el.querySelector(`ul.options li[data-value="${CSS.escape(value)}"]`) as HTMLElement | null;
+  if (option) {
+    option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); // the option list selects on mousedown
+    return true;
+  }
+  input.blur();
+  setTimeout(() => selectDropdownOption(elemId, value, attempts - 1), 250); // the choices arrive with the backend's engine-change update
+  return false;
+}
+
 export function selectVideoModel(engine: string, model: string) {
   const tabName = getENActiveTab();
   const state = gradioApp().getElementById(`${tabName}_extra_video_model`);
@@ -785,6 +800,8 @@ export function selectVideoModel(engine: string, model: string) {
   input.value = JSON.stringify({ engine, model });
   updateInput(input);
   button.click();
+  selectDropdownOption('video_engine', engine); // generate reads the engine/model dropdowns, so keep them in sync with the card selection
+  selectDropdownOption('video_model', model);
   log(`selectVideoModel: engine="${engine}" model="${model}"`);
   return false;
 }

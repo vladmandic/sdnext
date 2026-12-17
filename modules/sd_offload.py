@@ -173,4 +173,19 @@ def offload_all(sd_model, reason=''):
                 if isinstance(module, torch.nn.Module) and id(module) not in moved:
                     module.to(devices.cpu)
                     moved.add(id(module))
+    sd_model.sdnext_idle_offloaded = True # none mode installs no onload hooks, so the next pass must re-place the components itself
     devices.torch_gc(reason=reason, force=True)
+
+
+def restore_idle_offload(sd_model):
+    """Re-place components that an idle offload moved to cpu; hooks in model/sequential modes return their own modules, but none mode and offload-excluded components need an explicit restore before reuse."""
+    if sd_model is None or not getattr(sd_model, 'sdnext_idle_offloaded', False):
+        return
+    sd_model.sdnext_idle_offloaded = False
+    log.info(f'Offload: op=idle restore mode={shared.opts.diffusers_offload_mode}')
+    set_diffuser_offload(sd_model, quiet=True)
+    for pipe in get_pipe_variants(sd_model):
+        for module_name in getattr(pipe, '_exclude_from_cpu_offload', []):
+            module = getattr(pipe, module_name, None)
+            if isinstance(module, torch.nn.Module):
+                sd_models.move_model(module, devices.device)
