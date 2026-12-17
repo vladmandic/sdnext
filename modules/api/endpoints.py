@@ -4,6 +4,8 @@ from modules import shared
 from modules.logger import log
 from modules.api import models, helpers
 
+_IMAGE_PATH_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif", ".tiff", ".jxl", ".avif", ".jp2")
+
 
 def _format_tags(raw_tags):
     if isinstance(raw_tags, dict):
@@ -360,7 +362,7 @@ def get_deletefile(file: str):
 def get_deleteimage(file: str):
     import os
     fn = helpers.validate_path(file)
-    if os.path.splitext(fn)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif", ".tiff"):
+    if os.path.splitext(fn)[1].lower() not in _IMAGE_PATH_EXTENSIONS:
         raise HTTPException(status_code=403, detail=f"file {fn}: not an image file")
     try:
         os.remove(fn)
@@ -376,7 +378,7 @@ def get_pnginfo(file: str):
     from PIL import Image
     from modules import images, infotext
     fn = helpers.validate_path(file)
-    if os.path.splitext(fn)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif", ".tiff"):
+    if os.path.splitext(fn)[1].lower() not in _IMAGE_PATH_EXTENSIONS:
         raise HTTPException(status_code=403, detail=f"file {fn}: not an image file")
     image = None
     try:
