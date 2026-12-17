@@ -48,7 +48,8 @@ class ExtraNetworksPageVideo(ui_extra_networks.ExtraNetworksPage):
     def setup_ui(self, tabname: str):
         model = gr.Textbox(value='{}', visible=False, elem_id=f'{tabname}_extra_video_model')
         load = gr.Button(visible=False, elem_id=f'{tabname}_extra_video_load')
-        load.click(fn=self.load_model, inputs=[model], outputs=[])
+        from modules import call_queue
+        load.click(fn=call_queue.wrap_queued_call(self.load_model), inputs=[model], outputs=[])
 
     def load_model(self, payload: str):
         try:
