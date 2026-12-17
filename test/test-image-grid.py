@@ -1,9 +1,10 @@
 #!/usr/bin/env python
 """
-Offline unit tests for image grid layout (modules/image/grid.py).
+Offline unit tests for image grid layout and tiling (modules/image/grid.py).
 
 Checks that an explicit rows/cols from the caller (XYZ grid, prompt matrix) is not mixed
 with the "Grid max rows/columns count" settings, while the batch grid still uses them.
+Checks RGB pixel identity after splitting and recombining tiles.
 
 No running server required. Tests core logic with synthetic inputs.
 
@@ -73,6 +74,19 @@ class TestImageGridSettings(unittest.TestCase):
         self.assertEqual(load_grid(n_cols=0)['get_grid_size'](cells), (0, 0))
         self.assertEqual(load_grid(n_cols=2)['get_grid_size'](cells), (4, 2))
         self.assertEqual(load_grid(n_cols=4)['get_grid_size'](cells), (2, 4))
+
+
+class TestImageGridTiling(unittest.TestCase):
+    def test_split_and_combine_preserve_rgb_pixels(self):
+        grid = load_grid()
+        rng = np.random.default_rng(7)
+        for width, height in ((500, 700), (700, 500), (500, 501), (448, 447), (64, 700), (700, 63), (1024, 768)):
+            with self.subTest(width=width, height=height):
+                pixels = rng.integers(0, 256, (height, width, 3), dtype=np.uint8)
+                tiles = grid['split_grid'](Image.fromarray(pixels), tile_w=512, tile_h=512, overlap=64)
+                result = grid['combine_grid'](tiles)
+                self.assertEqual(result.mode, 'RGB')
+                np.testing.assert_array_equal(np.asarray(result), pixels)
 
 
 if __name__ == '__main__':
