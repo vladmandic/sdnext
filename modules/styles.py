@@ -538,11 +538,16 @@ class StyleDatabase:
     def extract_comments(self, p):
         if not isinstance(p.prompt, str):
             return
-        match = re.search(r'/\*.*?\*/', p.prompt, flags=re.DOTALL)
-        if match:
-            comment = match.group()
-            p.prompt = p.prompt.replace(comment, '')
-            p.extra_generation_params['Comment'] = comment.replace('/*', '').replace('*/', '')
+        comments = []
+
+        def remove_comment(match):
+            comments.append(match.group().replace('/*', '').replace('*/', ''))
+            return ''
+
+        prompt = re.sub(r'/\*.*?\*/', remove_comment, p.prompt, flags=re.DOTALL)
+        if comments:
+            p.prompt = prompt
+            p.extra_generation_params['Comment'] = ', '.join(comments)
 
     def save_styles(self, path, verbose=False, *, overwrite=True):
         def already_migrated(filename, style):
