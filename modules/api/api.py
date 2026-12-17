@@ -18,6 +18,8 @@ class Api:
     def __init__(self, app: FastAPI, queue_lock: Lock):
         self.credentials = {}
         for auth in (shared.cmd_opts.auth or '').split(","):
+            if not auth.strip():
+                continue
             if ':' not in auth:
                 log.warning("API auth: ignoring malformed entry without separator")
                 continue
@@ -28,6 +30,8 @@ class Api:
         if shared.cmd_opts.auth_file:
             with open(shared.cmd_opts.auth_file, encoding="utf8") as file:
                 for i, line in enumerate(file.readlines()):
+                    if not auth.strip():
+                        continue
                     if ':' not in line:
                         log.warning(f"API auth file: ignoring malformed entry without separator: index={i}")
                         continue

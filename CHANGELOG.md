@@ -12,9 +12,10 @@
 - Advanced image handling with better image quality and advanced formats
 - Updates to offloading so SD.Next *plays nice* with other applications using the GPU when its not active
 - Native VAE and video model handling enabling more custom models
-- And more than usual number of updates & fixes...
 
-*Note*: Due to GitHub internal reference changes, its highly recommended to perform a clean install or see note about the update below
+*Notes*
+- Due to GitHub internal reference changes, its highly recommended to perform a clean install or see note about the update below
+- This release went through in-depth ai review and resulted in much larger number of fixes than usual
 
 See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
 
@@ -122,18 +123,39 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - remove experimental vae repa
   - remove experimental t5 remote encode
 - **Fixes**:
+  - api: cache remote motd content instead of fetching it on every request
+  - api: cache remote motd fetch instead of blocking every request
+  - api: check relative upload paths under the data directory, thanks @Jackmeson1s
+  - api: collapse newlines in client-supplied log entries
+  - api: collapse newlines in client-supplied log strings
+  - api: do not serve the secrets file through the file endpoint
   - api: enforce rate limits before request dispatch, thanks @Jackmeson1
+  - api: fix pickle fallback using wrong exception variable
+  - api: fix post-processing state handling and error propagation
+  - api: fix preprocess endpoint response model causing 500 errors
   - api: handle uploads asynchronously, thanks @Jackmeson1
   - api: list schedulers, thanks @Jackmeson1
+  - api: offload gallery thumbnail generation to threadpool with bounded cache
   - api: reject post requests with cross-site origin, thanks @musicurgy
+  - api: reject secrets file served via the file endpoint
+  - api: rename delete-image/delete-file handlers to match route semantics
   - api: report failed video encodes, thanks @Jackmeson1
   - api: return 400 for image decode input rejection, thanks @Sqhao-O
   - api: return 404 for missing extra network details, thanks @Jackmeson1
   - api: return 500 when the selected model fails to load, thanks @Jackmeson1
   - api: secure upload endpoint
-  - api: check relative upload paths under the data directory, thanks @Jackmeson1s
+  - api: serialize prompt enhancement under the queue lock
+  - api: serialize prompt enhancement under the queue lock
+  - api: tolerate malformed `--auth` and `--auth-file` entries at startup
+  - api: tolerate malformed `--auth` and auth-file entries at startup
+  - api: type sampler endpoint response with `ResSampler` model
+  - api: warn when starting server with listen param and no access credentials configured
   - caption: correct order of caption sources
+  - caption: guard batch caption against unset file list and non-numeric tab index
+  - caption: route caption operations through dispatch table
+  - caption: share batch-file collection and tag extensions between taggers
   - chat: accept advertised detailer model lists, thanks @Jackmeson1
+  - chat: align control import field detection with request model
   - chat: cancel ongoing operations correctly
   - chat: honor the current image format, thanks @Jackmeson1
   - chat: preserve concurrent edits during snapshot operations, thanks @Jackmeson1
@@ -143,18 +165,27 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - chat: show the newest operation when history timestamps tie, thanks @Jackmeson1
   - chat: stop scripts at bare ui settings imports, thanks @Jackmeson1
   - chat: stop scripts at session transitions, thanks @Jackmeson1
+  - chat: validate list values and session image artifacts when updating sessions
+  - chat: validate script values against numeric bounds only for numbers
+  - chat: verify selected image artifacts when updating a session
   - cloud: invalidate api keys on change
   - gallery: image metadata fetch/display/search
   - gallery: support advanced image formats
-  - git: parse full git version, thanks @samwancd
+  - installer: parse full git version, thanks @samwancd
   - grid: prefer override over settings, thanks @SajjadPSavoji
   - image: add exr loader
+  - image: consolidate supported image formats accross codebase
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - image: honor uppercase extensions when saving images, thanks @Jackmeson1
-  - image: save respect filesystem component limits, thanks @Jackmeson1
-  - image: respect exif text encodings, thanks @Jackmeson1
   - image: resolve the default image format at save time, thanks @Jackmeson1
+  - image: respect exif text encodings, thanks @Jackmeson1
+  - image: save respect filesystem component limits, thanks @Jackmeson1
+  - img2img: batch mode returns saved images
   - img2img: batch processing called after twice
+  - img2img: fix initial images list when batch mode has no input image
+  - img2img: single file-type sniff per batch input and set-based mask lookup
+  - img2img: skip corrupted batch images instead of aborting, close file handles
+  - img2img: tolerate corrupt batch files and return saved batch outputs instead of empty results
   - launch: fallback when uv is missing on Windows, thanks @whoashish115
   - lora: explain why native lora failed to load
   - metadata: metadata separate style text in template, thanks @Jackmeson1
@@ -162,21 +193,51 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - model: changing unet or vae do not trigger model load if not loaded
   - model: error handling when loading incompatible architecture
   - model: framepack fix layernorm imports
-  - model: load model from local diffusers-folder without online repo
   - model: invalidate cached hashes when file mtimes change, thanks @Jackmeson1
+  - model: load model from local diffusers-folder without online repo
+  - model: initialize token variable before conditional assignment
+  - models: accurate load fallback labeling and record checkpoint title only when load succeeds
+  - models: chunked model downloads with throttled progress and non-blocking cache checks
+  - models: fix hash cache not persisting updates on model downloads
+  - models: fix mirror availability check running on every request
+  - models: fix unguarded dataframe selection in huggingface browser
+  - models: route all sun-component loads to the huggingface cache instead of the diffusers folder
+  - models: use explicit weights_only on all torch.load paths
   - network: civitai metadata scan/refresh
   - offload: expose group execution device
+  - processing: correct clip_skip type annotation to float
+  - processing: dedup batch outputs and avoid redundant per-image work
+  - processing: linear output dedup, single infotext per image, resolve random seed base once per batch
+  - processing: reuse cached upcast vae across a job and force upcast on load when no_half_vae is set
+  - processing: single reference copy in color correction setup
   - prompt: parser preserve prompts containing parameter keywords, thanks @Jackmeson1
   - prompt: parser preserve separators around escaped brackets, thanks @Jackmeson1
   - requirements: guard against incompatible numexpr, thanks @samwancd
+  - samplers: default num_inference_steps in specialized rk schedulers for custom timesteps override
+  - samplers: fallback when an optional sampler constructor is unavailable
+  - scheduler: avoid storing literal None model name in video tasks
+  - scheduler: respect retry delay and pause state and fix video task model name
+  - scheduler/chat: respect retry delay for immediate tasks
+  - scripts: correct mixture-of-diffusers tile prompt index and validate prompt count
+  - scripts: image-to-video warn when the selected model is unavailable
+  - scripts: ipadapter refresh adapter settings per request to avoid stale values on reused batch objects
+  - scripts: nudenet slider minimum uses correct keyword
+  - scripts: prompt-enhance tolerate missing prompt component in custom layouts
+  - scripts: story-mode and instantir report script argument mismatches instead of failing with an unpack error
+  - sd_models: fix custom loader failure detection logic
+  - sd_models: remove dead globals and unused re-exports
+  - sd_models: skip memory-stats probe on routine model moves
+  - sd_models: update the checkpoint setting only when the load succeeds
   - settings: report frozen option writes as rejected, thanks @Jackmeson1
   - story: ignore the final newline in frame prompts, thanks @Jackmeson1
   - styles: avoid filename collisions during csv migration, thanks @Jackmeson1
   - styles: handle boolean values correctly, thanks @Jackmeson1
   - styles: match qualified wildcards from the wildcard root, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
+  - txt2img: properly handle processing failures and empty image lists
   - upscale: dcc correct size, thanks @Jackmeson1
   - upscale: return exact target dimensions, thanks @Jackmeson1
+  - vae: keep upcast dtype across a job instead of repeated casting
   - video: correct colour shifts in vp8 and three avi presets, thanks @Jackmeson1
   - video: fix minimax preview using stale shape
   - video: preserve stream display rotation in converted previews, thanks @Jackmeson1

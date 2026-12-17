@@ -435,7 +435,7 @@ class DiffusionSampler:
         self.sampler = None
 
         if constructor is None: # optional import failed at module load (e.g. trampoline/torchsde missing)
-            log.warning(f'Sampler: name="{name}" constructor unavailable')
+            log.warning(f'Sampler: name="{name}" constructor unavailable (optional dependency missing)')
             return
 
         if model is not None and getattr(model, "default_scheduler", None) is None and (model is not None): # sanity check
