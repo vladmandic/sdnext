@@ -69,6 +69,7 @@ class TestImageSave(unittest.TestCase):
                                 'image_max_hdr': False,
                                 'image_lossless': False,
                                 'image_quality': 85,
+                                'image_compression': 5,
                             }
                             values.update(overrides)
                             options = SimpleNamespace(**values)
