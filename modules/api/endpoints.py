@@ -344,7 +344,6 @@ def get_file(file: str):
 
 
 def delete_file(file: str):
-    import os
     fn = helpers.validate_path(file, allowed_folder=True)
     try:
         if os.path.isdir(fn):
@@ -362,7 +361,6 @@ def delete_file(file: str):
         raise HTTPException(status_code=500, detail=f"error deleting file {fn}: {str(e)}") from e
 
 def delete_image(file: str):
-    import os
     fn = helpers.validate_path(file)
     if os.path.splitext(fn)[1].lower() not in IMAGE_EXTENSIONS:
         raise HTTPException(status_code=403, detail=f"file {fn}: not an image file")
@@ -376,7 +374,6 @@ def delete_image(file: str):
 
 def get_pnginfo(file: str):
     """Extract generation parameters from a image file path. Returns raw info string and parsed parameters dict."""
-    import os
     from PIL import Image
     from modules import images, infotext
     fn = helpers.validate_path(file)

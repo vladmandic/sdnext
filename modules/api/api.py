@@ -30,7 +30,7 @@ class Api:
         if shared.cmd_opts.auth_file:
             with open(shared.cmd_opts.auth_file, encoding="utf8") as file:
                 for i, line in enumerate(file.readlines()):
-                    if not auth.strip():
+                    if not line.strip():
                         continue
                     if ':' not in line:
                         log.warning(f"API auth file: ignoring malformed entry without separator: index={i}")
