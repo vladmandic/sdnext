@@ -41,7 +41,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
     *note*: ming-image is LoRA-compatible and Z-Image  
   - [CircleStone Labs Anima](https://civitai.com/models/2458426/anima) new version *1.2*
     updated versions *1.0, 1.1, 1.2, 1.2b*  
-    in *Base, Aesthetic and Turbo* variants   
+    in *Base, Aesthetic and Turbo* variants  
     also available as pre-quantized `sdnq-uint4`  
   - [Kandinsky ImageSR 2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)  
     KandinskySR is a single-step flow-matching DiT 4B upscaling model with Flux.1 VAE  
@@ -662,7 +662,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - **openvino**: `torch==2.11.0+cpu` with `openvino==2026.4.1`
   - **zluda**: `torch==2.7.1+cu118` with `zluda==3.9.5`
   - **mps**: `torch==2.14.1`
- 
+
   notes:
   - sdnext only updates `torch` if its not already installed  
     for best experience use `--reinstall` flags to force updates or delete `venv` folder  
@@ -882,7 +882,7 @@ Plus inevitable bug-fixes...
     see [Caching docs](https://vladmandic.github.io/sdnext-docs/Caching) for details and usage instructions
   - implement progress and preview
   - intercept and profiling hooks
-  - on-demand convert standard model on-demand 
+  - on-demand convert standard model on-demand
 - **Cloud**
   - updated support for google models in text, image and video workflows  
     *note*: requires google api key  
@@ -1242,7 +1242,7 @@ And update to process tab, several quality-of-life improvements and bug-fixes
   - installer: handle detached branch on non-english setups
   - fs: faster stat
   - server-info: handle multiple gpus
-  - load: skip redundant model reload 
+  - load: skip redundant model reload
   - sdnq: fix hadamard on sdnq atten with sd15
   - download: improved progress tracking
   - gallery: delete image
@@ -1546,7 +1546,7 @@ For full details, see [ChangeLog](https://github.com/vladmandic/automatic/blob/m
     HiDream-O1 is based on a single custom *Qwen3-VL* 8.8B 35GB component  
     includes both **HiDream-O1-Image** *(base)* and **HiDream-O1-Image-Dev** *(distilled*)* variants  
     includes *sdnq-svd-dynamic-int8* pre-quantized variants for both base and dev models
-    includes *T2I* and *I2I edit* capabilities and resolutions up to 2048px   
+    includes *T2I* and *I2I edit* capabilities and resolutions up to 2048px
     *note*: use steps:50 for base and steps:28 for dev variants  
   - [JoyAI Image Edit](https://huggingface.co/jdopensource/JoyAI-Image-Edit-Diffusers) image-editing model support  
     includes multimodal conditioning using *Qwen3-VL* with a dedicated *JoyImageEdit* diffusion transformer  

@@ -502,3 +502,9 @@ unnecessary-type-conversion = "ignore"
 unsupported-operation = "ignore"
 untyped-import = "ignore"
 unbound-name = "ignore"
+
+[tool.markdownlint-cli2]
+noProgress = true
+
+[tool.markdownlint-cli2.config]
+MD007 = false
