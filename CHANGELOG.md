@@ -235,6 +235,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - styles: handle boolean values correctly, thanks @Jackmeson1
   - styles: match qualified wildcards from the wildcard root, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
+  - tag autocomplete: enable-disable switch
   - txt2img: properly handle processing failures and empty image lists
   - ui: defer set_theme on first page load
   - upscale: dcc correct size, thanks @Jackmeson1

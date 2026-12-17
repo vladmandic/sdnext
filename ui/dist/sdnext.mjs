@@ -15759,16 +15759,17 @@ var PROMPT_IDS = [
   "video_neg_prompt"
 ];
 function patchActiveButton() {
-  const buttons = [...gradioApp().querySelectorAll(".autocomplete-active")];
+  const buttons = [...gradioApp().querySelectorAll(".autocomplete-active, .autocomplete-inactive")];
   active = window.opts?.autocomplete_active || false;
   buttons.forEach((btn) => {
     btn.classList.toggle("autocomplete-active", active);
     btn.classList.toggle("autocomplete-inactive", !active);
     btn.parentElement.onclick = () => {
       active = !active;
-      window.opts.autocomplete_active = !active;
+      window.opts.autocomplete_active = active;
       btn.classList.toggle("autocomplete-active", active);
       btn.classList.toggle("autocomplete-inactive", !active);
+      if (active && engine.indices.size === 0) engine.loadEnabled();
     };
   });
 }
