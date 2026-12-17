@@ -5,6 +5,7 @@ import base64
 from secrets import compare_digest
 from urllib.parse import quote, unquote
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from starlette.websockets import WebSocket, WebSocketState
 from pydantic import BaseModel, Field # pylint: disable=no-name-in-module
 from PIL import Image
@@ -15,6 +16,9 @@ from modules.video_models.video_codecs import is_video_file
 
 
 debug = log.trace if os.environ.get('SD_BROWSER_DEBUG', None) is not None else lambda *args, **kwargs: None
+thumb_cache = {} # (path, mtime) -> content; bounded LRU to limit resident thumbnails
+thumb_cache_order = []
+thumb_cache_limit = 256
 OPTS_FOLDERS = [
     "outdir_samples",
     "outdir_txt2img_samples",
@@ -103,11 +107,30 @@ def register_api(api): # register api
             log.error(f'Gallery video: file="{filepath}" {e}')
             return {}
 
+    def cache_thumb(key, content):
+        thumb_cache[key] = content
+        thumb_cache_order.append(key)
+        while len(thumb_cache_order) > thumb_cache_limit:
+            old = thumb_cache_order.pop(0)
+            thumb_cache.pop(old, None)
+        return content
+
     def get_image_thumbnail(filepath, exif: bool = True):
         try:
             stat_size, stat_mtime = modelstats.stat(filepath)
             if stat_size < 1024:
                 return {}
+            key = (filepath, stat_mtime, bool(exif))
+            if key in thumb_cache: # reuse thumbnail; repeated gallery scrolls re-decode large images otherwise
+                return thumb_cache[key]
+            result = cache_thumb(key, _build_image_thumbnail(filepath, exif, stat_size, stat_mtime))
+            return result
+        except Exception as e:
+            log.error(f'Gallery image failed: file="{filepath}" | Error: {e}')
+            return {}
+
+    def _build_image_thumbnail(filepath, exif, stat_size, stat_mtime):
+        try:
             with Image.open(filepath) as image:
                 # 1. Grab original dimensions BEFORE draft mode alters them
                 width, height = image.width, image.height
@@ -230,9 +253,10 @@ def register_api(api): # register api
             from modules.api import helpers
             fn = helpers.validate_path(file, shared.demo.allowed_paths)
             if is_video_file(fn):
-                return JSONResponse(content=get_video_thumbnail(fn))
+                content = await run_in_threadpool(get_video_thumbnail, fn)
             else:
-                return JSONResponse(content=get_image_thumbnail(fn, exif))
+                content = await run_in_threadpool(get_image_thumbnail, fn, exif)
+            return JSONResponse(content=content)
         except Exception as e:
             log.error(f'Gallery: file="{file}" {e}')
             content = { 'error': str(e) }
@@ -244,7 +268,7 @@ def register_api(api): # register api
             t0 = time.time()
             from modules.api import helpers
             folder = helpers.validate_path(folder, allowed_folder=True)
-            files = files_cache.directory_files(folder, recursive=True)
+            files = await run_in_threadpool(files_cache.directory_files, folder, True)
             lines = []
             for f in files:
                 file = os.path.relpath(f, folder)

@@ -306,7 +306,7 @@ def do_openclip(image, req):
     try:
         caption = caption_image(image, clip_model=req.clip_model, blip_model=req.blip_model, mode=req.mode, overrides=clip_overrides)
     except Exception as e:
-        caption = str(e)
+        raise HTTPException(status_code=500, detail=str(e)) from e
     if not req.analyze:
         return caption, None, None, None, None, None
     results = analyze_image(image, clip_model=req.clip_model, blip_model=req.blip_model)

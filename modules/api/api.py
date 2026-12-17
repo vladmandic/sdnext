@@ -30,6 +30,8 @@ class Api:
         if shared.cmd_opts.docs:
             docs.create_docs(app)
             # docs.create_redocs(app)
+        if shared.cmd_opts.listen and not self.credentials:
+            log.warning('API server: listening on public address without auth')
         self.app = app
         self.queue_lock = queue_lock
         self.generate = generate.APIGenerate(queue_lock)

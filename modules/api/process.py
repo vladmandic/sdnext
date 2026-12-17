@@ -79,16 +79,18 @@ class APIProcess:
         if model not in processors_list:
             return JSONResponse(status_code=400, content={"error": f"Processor model not found: id={req.model}"})
         image = decode_base64_to_image(req.image)
-        if processor is None or processor.processor_id != model:
-            with self.queue_lock:
-                processor = processors.Processor(model)
         for k, v in (req.params or {}).items():
-            if k not in processors.config[processor.processor_id]['params']:
+            if k not in processors.config[model]['params']:
                 return JSONResponse(status_code=400, content={"error": f"Processor invalid parameter: id={req.model} {k}={v}"})
         jobid = shared.state.begin('API-PreProcess', api=True)
-        processed = processor(image, local_config=req.params)
+        try:
+            with self.queue_lock:
+                if processor is None or processor.processor_id != model:
+                    processor = processors.Processor(model)
+                processed = processor(image, local_config=req.params)
+        finally:
+            shared.state.end(jobid, api=False)
         image = encode_pil_to_base64(processed)
-        shared.state.end(jobid, api=False)
         return ResPreprocess(model=processor.processor_id, image=image)
 
     def get_mask(self):
