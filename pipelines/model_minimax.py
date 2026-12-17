@@ -52,7 +52,7 @@ def load_minimax(checkpoint_info, diffusers_load_config = None, workflow: str | 
 
     from pipelines.minimax.minimax_latents import unpack_latents
     pipe.custom_unpack_latents = unpack_latents # add a helper to unpack the video latents from the block state
-    devices.torch_gc()
+    devices.torch_gc(force=True, reason='load')
     return pipe
 
 

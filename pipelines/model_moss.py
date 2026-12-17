@@ -112,6 +112,9 @@ def load_moss_image(checkpoint_info, diffusers_load_config=None):
         scheduler=MOSSImageFlowMatchScheduler.from_pretrained(repo_id, subfolder='scheduler', cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode),
         **ref_components,
     )
+    pipe.task_args = {
+        'output_type': 'pil',
+    }
     if use_reference:
         pipe.sdnext_task_type = sd_models.DiffusersTaskType.TEXT_2_IMAGE
         pipe.max_condition_images = 1

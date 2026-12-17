@@ -1,6 +1,6 @@
 import transformers
 import diffusers
-from modules import shared, sd_models, devices, model_quant
+from modules import shared, sd_models, devices, model_quant, sd_hijack_te
 from modules.logger import log
 from pipelines import generic
 
@@ -38,7 +38,7 @@ def load_hunyuandit(checkpoint_info, diffusers_load_config=None):
 
     del text_encoder_2
     del transformer
-    # sd_hijack_te.init_hijack(pipe)
+    sd_hijack_te.init_hijack(pipe)
 
     devices.torch_gc(force=True, reason='load')
     return pipe

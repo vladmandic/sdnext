@@ -36,5 +36,5 @@ def load_prx_pixel(checkpoint_info, diffusers_load_config=None):
     del transformer
     sd_hijack_te.init_hijack(pipe)
 
-    devices.torch_gc()
+    devices.torch_gc(force=True, reason='load')
     return pipe

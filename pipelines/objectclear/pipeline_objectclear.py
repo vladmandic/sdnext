@@ -1601,6 +1601,7 @@ class ObjectClearPipeline(
             mask_image, height=height, width=width, resize_mode=resize_mode, crops_coords=crops_coords
         )
 
+        object_embeds = None
         if masked_image_latents is not None:
             masked_image = masked_image_latents
         elif init_image.shape[1] == 4:
@@ -1613,7 +1614,8 @@ class ObjectClearPipeline(
             obj_only = obj_only.to(device=device)
             object_embeds = self.image_prompt_encoder(obj_only)
 
-        prompt_embeds = self.postfuse_module(prompt_embeds, object_embeds, 5)
+        if object_embeds is not None: # object fuse is only possible from a pixel-space image
+            prompt_embeds = self.postfuse_module(prompt_embeds, object_embeds, 5)
 
         # 6. Prepare latent variables
         num_channels_latents = self.vae.config.latent_channels

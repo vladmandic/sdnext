@@ -1119,7 +1119,7 @@ class BooguImageTurboPipeline(DiffusionPipeline):
         self.maybe_free_model_hooks()
 
         if not return_dict:
-            return image
+            return (image,)
         else:
             return FMPipelineOutput(images=image)
 

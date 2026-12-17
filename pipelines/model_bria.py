@@ -75,7 +75,6 @@ def load_bria(checkpoint_info, diffusers_load_config=None):
         diffusers_load_config = {}
     repo_id = sd_models.path_to_repo(checkpoint_info)
     sd_models.hf_auth_check(checkpoint_info)
-
     repo_lc = repo_id.lower()
 
     # FIBO family is upstream diffusers-based, so use native classes directly.

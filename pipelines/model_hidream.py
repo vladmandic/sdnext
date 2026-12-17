@@ -88,6 +88,7 @@ def load_hidream_o1(checkpoint_info, diffusers_load_config=None):
 
     del processor
     del transformer
+    sd_hijack_te.init_hijack(pipe)
     diffusers.pipelines.auto_pipeline.AUTO_TEXT2IMAGE_PIPELINES_MAPPING["hidream-o1"] = HiDreamO1Pipeline
     diffusers.pipelines.auto_pipeline.AUTO_IMAGE2IMAGE_PIPELINES_MAPPING["hidream-o1"] = HiDreamO1ImagePipeline
 

@@ -1,6 +1,6 @@
 import diffusers
 import transformers
-from modules import shared, devices, sd_models, model_quant, sd_hijack_te
+from modules import shared, devices, sd_models, model_quant, sd_hijack_te, sd_hijack_vae
 from modules.logger import log
 from pipelines import generic
 
@@ -79,6 +79,7 @@ def load_flux(checkpoint_info, diffusers_load_config=None):
         apply_cache_on_pipe(pipe, residual_diff_threshold=0.12)
 
     sd_hijack_te.init_hijack(pipe)
+    sd_hijack_vae.init_hijack(pipe)
 
     devices.torch_gc(force=True, reason='load')
     return pipe

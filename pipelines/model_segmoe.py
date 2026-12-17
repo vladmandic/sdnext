@@ -17,8 +17,12 @@ def load_segmoe(checkpoint_info, diffusers_load_config=None):
     if repo_id is None or repo_id.lower() == 'none':
         return None
 
-    load_config = {**diffusers_load_config, **load_args}
+    load_config = {**diffusers_load_config, **load_args, 'device': devices.device}
     sd_model = SegMoEPipeline(checkpoint_info.path, cache_dir=shared.opts.diffusers_dir, **load_config)
     sd_model = sd_model.pipe # segmoe pipe does its stuff in __init__ and __call__ is the original pipeline
+
+    from modules import sd_hijack_te, sd_hijack_vae
+    sd_hijack_te.init_hijack(sd_model)
+    sd_hijack_vae.init_hijack(sd_model)
     devices.torch_gc(force=True, reason='load')
     return sd_model

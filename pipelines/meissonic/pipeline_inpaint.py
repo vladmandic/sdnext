@@ -214,6 +214,7 @@ class MeissonicInpaintPipeline(DiffusionPipeline):
         else:
             batch_size = prompt_embeds.shape[0]
 
+        prompt_batch_size = batch_size
         batch_size = batch_size * num_images_per_prompt
 
         if prompt_embeds is None:
@@ -235,10 +236,10 @@ class MeissonicInpaintPipeline(DiffusionPipeline):
         if guidance_scale > 1.0:
             if negative_prompt_embeds is None:
                 if negative_prompt is None:
-                    negative_prompt = [""] * len(prompt)
+                    negative_prompt = [""] * prompt_batch_size
 
                 if isinstance(negative_prompt, str):
-                    negative_prompt = [negative_prompt]
+                    negative_prompt = [negative_prompt] * prompt_batch_size
 
                 input_ids = self.tokenizer(
                     negative_prompt,

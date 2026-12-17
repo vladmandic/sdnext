@@ -31,6 +31,8 @@ def get_model_type(pipe):
         model_type = 'sd' # instaflow is compatible with sd
     elif "AnimateDiffPipeline" in name:
         model_type = 'sd' # animatediff is compatible with sd
+    elif "IFPipeline" in name:
+        model_type = 'deepfloyd' # IF is pixel-space and has no vae
     elif "Kandinsky5" in name and '2I' in name:
         model_type = 'kandinsky5'
     elif "Kandinsky5" in name and '2V' in name:
@@ -127,6 +129,8 @@ def get_model_type(pipe):
         model_type = 'x-omni'
     elif 'PRXPixel' in name:
         model_type = 'prxpixel'
+    elif 'PRX' in name:
+        model_type = 'prx'
     elif 'Photoroom' in name:
         model_type = 'prx'
     elif 'LongCat' in name:
@@ -151,7 +155,7 @@ def get_model_type(pipe):
         model_type = 'hunyuanimage3'
     elif 'HunyuanImage' in name:
         model_type = 'hunyuanimage'
-    elif 'sdxs-1b' in name:
+    elif 'sdxs-1b' in name or 'SDXS' in name:
         model_type = 'sdxs'
     elif 'SeFi' in name:
         model_type = 'sefi'

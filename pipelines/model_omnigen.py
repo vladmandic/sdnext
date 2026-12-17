@@ -24,9 +24,7 @@ def load_omnigen(checkpoint_info, diffusers_load_config=None): # pylint: disable
         **quant_config,
     )
 
-    load_config, quant_config = model_quant.get_dit_args(diffusers_load_config, allow_quant=False)
     load_config.pop('cache_dir', None)
-    quant_config.pop('cache_dir', None)
     pipe = diffusers.OmniGenPipeline.from_pretrained(
         repo_id,
         transformer=transformer,

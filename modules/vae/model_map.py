@@ -62,6 +62,7 @@ vae_map = {
     'hy': ['hunyuanimage'],
     None: ['allegrovideo',
            'cogvideo',
+           'deepfloyd',
            'glmimage',
            'hunyuanimage3',
            'hunyuanvideo',
