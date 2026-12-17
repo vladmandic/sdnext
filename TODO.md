@@ -14,8 +14,6 @@ None
 - Support cloud providers, @CalamitousFelicitousness
 - Automated testing and integrate models repo, @CalamitousFelicitousness
 - Video: unify execution path for ui and api
-- Video: support more finetunes
-- Video: use Networks/Reference instead of custom, @vladmandic
 - Video: implement LTX2DFRPipeline
 - Video: upscaling LTX-Upscaler
 - Video: upscaling [MiniMax-Upscaler](https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler)
