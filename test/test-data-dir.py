@@ -6,6 +6,7 @@ Covers:
 
 - ``config.json`` and ``secrets.json`` saved by the ``modules.shared`` import into a new data folder (``SD_DATADIR``)
 - the same with ``SD_CONFIG`` and ``SD_SECRETS`` in two other new folders
+- ``models_dir`` read by ``modules.paths`` from ``config.json`` in a relative data folder
 
 Each case imports in a fresh interpreter, since ``modules.paths`` resolves the folders once per process.
 
@@ -42,6 +43,13 @@ for _i in range(50): # Options.save writes from a thread
         break
     time.sleep(0.1)
 print("SAVED " + json.dumps({f: os.path.isfile(f) for f in files}))
+'''
+
+IMPORT_PATHS = '''
+import sys, json
+sys.argv = [sys.argv[0]]
+import modules.paths
+print("PATHS " + json.dumps({"config": modules.paths.config_path, "models": modules.paths.models_path}))
 '''
 
 
@@ -93,6 +101,18 @@ def import_shared(env_extra: dict) -> dict:
     return json.loads(saved)
 
 
+def import_paths(env_extra: dict) -> dict:
+    """Import modules.paths in a fresh interpreter, returning the config file it read and the models folder it resolved."""
+    env = {k: v for k, v in os.environ.items() if k not in ('SD_DATADIR', 'SD_CONFIG', 'SD_MODELSDIR')}
+    env.update(env_extra)
+    proc = subprocess.run([sys.executable, '-c', IMPORT_PATHS], cwd=script_dir, env=env, capture_output=True, text=True, timeout=60, check=False)
+    output = proc.stdout + proc.stderr
+    assert proc.returncode == 0, f'import failed: {output[-2000:]}'
+    found = next((line[len('PATHS '):] for line in proc.stdout.splitlines() if line.startswith('PATHS ')), None)
+    assert found is not None, f'no result: {output[-2000:]}'
+    return json.loads(found)
+
+
 def test_new_data_dir():
     """a data folder that does not exist yet receives config.json and secrets.json"""
     data_dir = os.path.join(work_dir, 'data-dir', 'data')
@@ -109,12 +129,31 @@ def test_new_config_folders():
     assert saved == {config: True, secrets: True}, f'saved: {saved}'
 
 
+def test_relative_data_dir_config():
+    """a data folder given as a relative path reads its own config.json, so models_dir set there is used"""
+    os.makedirs(os.path.join(script_dir, 'tmp'), exist_ok=True)
+    data_dir = tempfile.mkdtemp(prefix='sdnext-data-dir-', dir=os.path.join(script_dir, 'tmp'))
+    try:
+        models_dir = os.path.join(work_dir, 'models')
+        with open(os.path.join(data_dir, 'config.json'), 'w', encoding='utf8') as f:
+            json.dump({'models_dir': models_dir}, f)
+        found = import_paths({'SD_DATADIR': os.path.relpath(data_dir, script_dir)})
+        assert found['models'] == models_dir, f'paths: {found}'
+    finally:
+        shutil.rmtree(data_dir, ignore_errors=True)
+
+
 def run_all():
     log.warning('=== Data dir ===')
     cat = category('new folders')
     for fn in [
         test_new_data_dir,
         test_new_config_folders,
+    ]:
+        run_test(cat, fn)
+    cat = category('relative data dir')
+    for fn in [
+        test_relative_data_dir_config,
     ]:
         run_test(cat, fn)
 

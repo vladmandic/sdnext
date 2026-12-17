@@ -15,7 +15,7 @@ add_core_args(parser)
 cli = parser.parse_known_args(argv)[0]
 add_config_arg(parser, cli.data_dir)
 cli = parser.parse_known_args(argv)[0]
-config_path = cli.config if os.path.isabs(cli.config) else os.path.join(cli.data_dir, cli.config)
+config_path = cli.config # same file as shared.opts, the --config default already includes the data-dir
 
 try:
     with open(config_path, encoding='utf8') as f:
