@@ -294,8 +294,8 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
         source = Image.fromarray(np.arange(16 * 16 * 3, dtype=np.uint8).reshape(16, 16, 3))
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / 'ultrahdr.jpg'
-            with patch('modules.image.save_max.opts', SimpleNamespace(image_quality=85, image_lossless=False)):
-                save_image_max(source, str(path), 'JPEG', exifinfo='Steps: Ultra HDR test', hdr=True)
+            with patch('modules.image.save_max.opts', SimpleNamespace(image_quality=85, image_optimize=False, image_compression=5, image_max_depth=False, image_max_hdr=True)):
+                save_image_max(source, str(path), 'JPEG', exifinfo='Steps: Ultra HDR test')
             data = path.read_bytes()
             info = imagecodecs.ultrahdr_info(data)
             decoded = imagecodecs.ultrahdr_decode(data, dtype=np.float16)
