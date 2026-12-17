@@ -47,8 +47,9 @@ class ColorCorrectionRef:
 
 def setup_color_correction(image):
     debug("Calibrating color correction")
-    lab = cv2.cvtColor(np.asarray(image.copy()), cv2.COLOR_RGB2LAB)
-    return ColorCorrectionRef(lab, image.copy())
+    np_image = np.asarray(image).copy() # single copy: backs both the LAB template and the pixel reference below
+    lab = cv2.cvtColor(np_image, cv2.COLOR_RGB2LAB)
+    return ColorCorrectionRef(lab, Image.fromarray(np_image))
 
 
 def _apply_histogram(correction, original_image: Image.Image, visible: np.ndarray | None = None) -> Image.Image:
