@@ -80,8 +80,8 @@ def sha256_from_cache(filename: str, title: str, *, store: KnownHashStores | str
     if title not in hashes:
         return None
     cached = hashes[title]
-    ondisk_mtime = os.path.getmtime(filename) if os.path.isfile(filename) else 0
-    if ondisk_mtime > cached["mtime"] or not cached["sha256"]:
+    # Keep cache hits for UNet names in infotext and for Hub snapshot directories.
+    if not cached["sha256"] or (os.path.isfile(filename) and os.path.getmtime(filename) != cached["mtime"]):
         return None
     return cached["sha256"]
 
