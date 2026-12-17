@@ -23,7 +23,7 @@ INFO = 'a cat on a mat\nSteps: 20, Seed: 5'
 async def _image_routes():
     app = FastAPI()
     app.add_api_route(PNG_INFO_PATH, endpoints.get_pnginfo, methods=['GET'], response_model=models.ResImageInfo)
-    app.add_api_route(DELETE_IMAGE_PATH, endpoints.get_deleteimage, methods=['DELETE'])
+    app.add_api_route(DELETE_IMAGE_PATH, endpoints.delete_image, methods=['DELETE'])
     transport = httpx.ASGITransport(app=app)
 
     with tempfile.TemporaryDirectory(suffix='-image-paths') as directory, patch.dict(shared.opts.data, image_advanced=False):

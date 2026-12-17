@@ -95,21 +95,16 @@ class IPAdapterScript(scripts_manager.Script):
             return
         units = args.pop(0)
         unload = args.pop(0)
-        if getattr(p, 'ip_adapter_names', []) == []:
-            p.ip_adapter_names = args[:MAX_ADAPTERS][:units]
-        if getattr(p, 'ip_adapter_scales', [0.0]) == [0.0]:
-            p.ip_adapter_scales = args[MAX_ADAPTERS:MAX_ADAPTERS*2][:units]
-        if getattr(p, 'ip_adapter_images', []) == []:
-            p.ip_adapter_images = args[MAX_ADAPTERS*2:MAX_ADAPTERS*3][:units]
-        if getattr(p, 'ip_adapter_crops', []) == []:
-            p.ip_adapter_crops = args[MAX_ADAPTERS*3:MAX_ADAPTERS*4][:units]
-        if getattr(p, 'ip_adapter_starts', [0.0]) == [0.0]:
-            p.ip_adapter_starts = args[MAX_ADAPTERS*4:MAX_ADAPTERS*5][:units]
-        if getattr(p, 'ip_adapter_ends', [1.0]) == [1.0]:
-            p.ip_adapter_ends = args[MAX_ADAPTERS*5:MAX_ADAPTERS*6][:units]
-        if getattr(p, 'ip_adapter_masks', []) == []:
-            p.ip_adapter_masks = args[MAX_ADAPTERS*6:MAX_ADAPTERS*7][:units]
-            p.ip_adapter_masks = [x for x in p.ip_adapter_masks if x]
+        # assign unconditionally from this request so stale values from a previous run
+        # on a reused processing object do not leak into later generations
+        p.ip_adapter_names = args[:MAX_ADAPTERS][:units]
+        p.ip_adapter_scales = args[MAX_ADAPTERS:MAX_ADAPTERS*2][:units]
+        p.ip_adapter_images = args[MAX_ADAPTERS*2:MAX_ADAPTERS*3][:units]
+        p.ip_adapter_crops = args[MAX_ADAPTERS*3:MAX_ADAPTERS*4][:units]
+        p.ip_adapter_starts = args[MAX_ADAPTERS*4:MAX_ADAPTERS*5][:units]
+        p.ip_adapter_ends = args[MAX_ADAPTERS*5:MAX_ADAPTERS*6][:units]
+        p.ip_adapter_masks = args[MAX_ADAPTERS*6:MAX_ADAPTERS*7][:units]
+        p.ip_adapter_masks = [x for x in p.ip_adapter_masks if x]
         layers_active, layers = args[MAX_ADAPTERS*7:MAX_ADAPTERS*8]
         p.ip_adapter_unload = unload
         if layers_active and len(layers) > 0:

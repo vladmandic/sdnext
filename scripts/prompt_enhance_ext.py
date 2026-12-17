@@ -820,6 +820,9 @@ class PromptEnhanceScript(scripts_manager.Script):
             self.image.use_original = True
 
     def before_process(self, p: processing.StableDiffusionProcessing, *args, **kwargs): # pylint: disable=unused-argument
+        # prompt/image components can be dropped by the runner when no matching UI component is found;
+        # guard the fixed unpack so a missing control degrades instead of raising
+        args = list(args) + [None] * (25 - len(args))
         _self_prompt, self_image, apply_auto, llm_model, prompt_system, prompt_prefix, prompt_suffix, min_tokens, max_tokens, do_sample, temperature, repetition_penalty, top_k, top_p, thinking_mode, nsfw_mode, use_vision, prefill_text, keep_prefill, keep_thinking, custom_args, process_words, semantic_threshold, embedding_similarity, prompt_style = args
         if not apply_auto and not p.enhance_prompt:
             return

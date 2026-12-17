@@ -20,7 +20,7 @@ def create_ui(accordion=True):
             enabled = gr.Checkbox(label = 'NudeNet enabled', value = False)
         with gr.Group(visible=False) as gr_censor:
             with gr.Row():
-                score = gr.Slider(label = 'Sensitivity', value = 0.2, mininimum = 0, maximum = 1, step = 0.01, interactive=True)
+                score = gr.Slider(label = 'Sensitivity', value = 0.2, minimum = 0, maximum = 1, step = 0.01, interactive=True)
                 blocks = gr.Slider(label = 'Block size', value = 3, minimum = 1, maximum = 10, step = 1, interactive=True)
             with gr.Row():
                 censor = gr.Dropdown(label = 'Censor', value = [], choices = sorted(nudenet.labels), multiselect=True, interactive=True)

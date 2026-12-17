@@ -22,6 +22,7 @@ def load_objectclear(checkpoint_info, diffusers_load_config=None):
         apply_attention_guided_fusion=True,
         variant='fp16',
         cache_dir=shared.opts.diffusers_dir,
+        aux_cache_dir=shared.opts.hfcache_dir,
         **load_args,
     )
     pipe.task_args = {

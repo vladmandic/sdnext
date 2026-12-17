@@ -27,15 +27,15 @@ def get_samplers():
 def get_sampler():
     """Return the active scheduler's class name and configuration for the currently loaded model."""
     if not shared.sd_loaded or shared.sd_model is None:
-        return {}
+        return models.ResSampler()
     if hasattr(shared.sd_model, 'scheduler'):
         scheduler = shared.sd_model.scheduler
         config = {k: v for k, v in scheduler.config.items() if not k.startswith('_')}
-        return {
-            'name': scheduler.__class__.__name__,
-            'options': config
-        }
-    return {}
+        return models.ResSampler(
+            name=scheduler.__class__.__name__,
+            options=config,
+        )
+    return models.ResSampler()
 
 def get_sd_vaes():
     """List available VAE models with their filenames."""
@@ -341,7 +341,7 @@ def get_file(file: str):
     return FileResponse(fn, media_type='application/octet-stream', filename=fn)
 
 
-def get_deletefile(file: str):
+def delete_file(file: str):
     import os
     fn = helpers.validate_path(file, allowed_folder=True)
     try:
@@ -359,7 +359,7 @@ def get_deletefile(file: str):
         log.error(f'Delete: file="{fn}" error: {e}')
         raise HTTPException(status_code=500, detail=f"error deleting file {fn}: {str(e)}") from e
 
-def get_deleteimage(file: str):
+def delete_image(file: str):
     import os
     fn = helpers.validate_path(file)
     if os.path.splitext(fn)[1].lower() not in _IMAGE_PATH_EXTENSIONS:

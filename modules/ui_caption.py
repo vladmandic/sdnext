@@ -14,6 +14,7 @@ def caption_wrapper(tab, image,
                     wd_model, wd_general_threshold, wd_character_threshold, wd_include_rating, wd_exclude_tags, wd_max_tags, wd_sort_alpha, wd_use_spaces, wd_escape,
                    ):
     """Wrapper for vqa.caption, vqa.analysis, openclip.caption_image, tagger.tag."""
+    tab = int(tab) # getCaptionActiveTab replaces the -1 dummy; guard non-js fallbacks
     if tab <= 0:
         log.debug('Caption: mode="VLM Caption"')
         from modules.caption import vqa

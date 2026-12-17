@@ -27,7 +27,7 @@ def process_caption(mode, ii_input_files, ii_input_dir, ii_output_dir, *ii_singl
             return [gr.update(), None]
         return [caption(source), None]
     if mode == 5:
-        if len(ii_input_files) > 0:
+        if ii_input_files and len(ii_input_files) > 0:
             image_paths = [f.name for f in ii_input_files]
         else:
             if not os.path.isdir(ii_input_dir):

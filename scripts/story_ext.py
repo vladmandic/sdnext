@@ -66,6 +66,9 @@ class StoryScript(scripts_manager.Script):
         # called before actual processing and initializes all story mode related attributes
         if getattr(p, 'story_mode_processing', False):
             return
+        if len(args) != 8:
+            log.error(f'Story: script args mismatch: args={len(args)} required=8')
+            return
         enabled, slide_count, llm_model, use_enhance, use_captions, use_reference, frame_prompts, story_style = args
         if not enabled:
             return

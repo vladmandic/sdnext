@@ -344,10 +344,16 @@ class ObjectClearPipeline(
         torch_dtype=torch.float32,
         cache_dir=None,
         variant=None,
+        aux_cache_dir=None,
         **kwargs,
     ):
         from safetensors.torch import load_file
         from huggingface_hub import snapshot_download
+
+        # Auxiliary loads (repo snapshot and the CLIP image encoder) belong in the
+        # HF cache so they do not land in the diffusers model folder alongside
+        # scanned checkpoints; only the full pipeline load uses cache_dir.
+        aux_cache_dir = aux_cache_dir if aux_cache_dir is not None else cache_dir
 
         # Use the path directly if it is a local directory; otherwise download the
         # whole repo snapshot once and load every component from the local path,
@@ -364,13 +370,13 @@ class ObjectClearPipeline(
                 ignore_patterns = ["*.fp16.safetensors", "*.fp16.bin"]
             local_path = snapshot_download(
                 repo_id=pretrained_model_name_or_path,
-                cache_dir=cache_dir,
+                cache_dir=aux_cache_dir,
                 ignore_patterns=ignore_patterns,
             )
 
         image_prompt_encoder = CLIPImageEncoder.from_pretrained(
             local_path,
-            cache_dir=cache_dir,
+            cache_dir=aux_cache_dir,
             variant=variant,
         )
 

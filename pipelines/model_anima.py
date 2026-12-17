@@ -38,10 +38,10 @@ def _load_text_conditioner(repo_id: str, adapter_cls):
 def build_modular_pipeline(cls, repo_id: str, load_args: dict, **components):
     """Assemble the pipeline from a modular repo, which has no model_index.json for from_pretrained to read."""
     pipe = cls(
-        tokenizer=transformers.Qwen2Tokenizer.from_pretrained(repo_id, subfolder='tokenizer', cache_dir=shared.opts.diffusers_dir, local_files_only=shared.opts.offline_mode),
-        t5_tokenizer=transformers.T5Tokenizer.from_pretrained(repo_id, subfolder='t5_tokenizer', cache_dir=shared.opts.diffusers_dir, local_files_only=shared.opts.offline_mode),
-        vae=diffusers.AutoencoderKLWan.from_pretrained(repo_id, subfolder='vae', cache_dir=shared.opts.diffusers_dir, **load_args),
-        scheduler=diffusers.FlowMatchEulerDiscreteScheduler.from_pretrained(repo_id, subfolder='scheduler', cache_dir=shared.opts.diffusers_dir, local_files_only=shared.opts.offline_mode),
+        tokenizer=transformers.Qwen2Tokenizer.from_pretrained(repo_id, subfolder='tokenizer', cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode),
+        t5_tokenizer=transformers.T5Tokenizer.from_pretrained(repo_id, subfolder='t5_tokenizer', cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode),
+        vae=diffusers.AutoencoderKLWan.from_pretrained(repo_id, subfolder='vae', cache_dir=shared.opts.hfcache_dir, **load_args),
+        scheduler=diffusers.FlowMatchEulerDiscreteScheduler.from_pretrained(repo_id, subfolder='scheduler', cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode),
         **components,
     )
     pipe.register_to_config(_name_or_path=repo_id)
