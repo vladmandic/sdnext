@@ -39,7 +39,7 @@ def is_within_path(path: Path, parent: Path) -> bool:
 
 
 def check_file(filename, path, overwrite):
-    if len(path) > 0 and (os.path.isabs(path) or not os.path.isdir(path)):
+    if len(path) > 0 and os.path.isabs(path):
         raise HTTPException(status_code=400, detail="Invalid path")
     fn = os.path.basename(filename)
     if not fn or fn in {'.', '..'}:
@@ -49,6 +49,8 @@ def check_file(filename, path, overwrite):
     fn = namegen.sanitize(fn)
     if os.path.isabs(fn):
         raise HTTPException(status_code=400, detail="Absolute paths are not allowed")
+    if path and (Path(fn).anchor or Path(fn).parent != Path(path)):
+        raise HTTPException(status_code=400, detail="Invalid path")
     if Path(fn).parent == Path('.'): # just filename, no path
         fn = os.path.join(tempfile.gettempdir(), fn)
     else:
@@ -65,6 +67,8 @@ def check_file(filename, path, overwrite):
         raise HTTPException(status_code=400, detail="Uploads to executable folders are not allowed")
     from modules.api import helpers
     fn = helpers.validate_path(fn, allowed_file=True)
+    if path and (Path(fn).parent != target.parent or not os.path.isdir(target.parent)):
+        raise HTTPException(status_code=400, detail="Invalid path")
     if os.path.exists(fn) and len(overwrite) == 0:
         raise HTTPException(status_code=400, detail="File exists")
     return fn
