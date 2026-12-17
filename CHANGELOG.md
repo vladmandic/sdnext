@@ -174,7 +174,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - installer: parse full git version, thanks @samwancd
   - grid: prefer override over settings, thanks @SajjadPSavoji
   - image: add exr loader
-  - image: consolidate supported image formats accross codebase
+  - image: consolidate supported image formats across codebase
   - image: exr preserve chromaticities in saved images, thanks @Jackmeson1
   - image: honor uppercase extensions when saving images, thanks @Jackmeson1
   - image: resolve the default image format at save time, thanks @Jackmeson1
