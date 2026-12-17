@@ -270,8 +270,8 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
         expected = scale_uint(linear_srgb_to_bt2020_pq(sdr_to_hdr_linear(source)), 10)
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / 'hdr-lossless.avif'
-            with patch('modules.image.save_max.opts', SimpleNamespace(image_quality=85, image_lossless=True)):
-                save_image_max(source, str(path), 'AVIF', metadata=False, hdr=True)
+            with patch('modules.image.save_max.opts', SimpleNamespace(image_quality=85, image_optimize=False, image_compression=5, image_max_depth=False, image_max_hdr=True)):
+                save_image_max(source, str(path), 'AVIF', metadata=False, lossless=True)
             data = path.read_bytes()
             info = imagecodecs.avif_info(data)
             decoded = imagecodecs.avif_decode(data)
