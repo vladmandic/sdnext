@@ -197,10 +197,10 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / 'lossless.heif'
             with (
-                patch('modules.image.save_max.opts', SimpleNamespace(image_quality=85, image_lossless=True)),
+                patch('modules.image.save_max.opts', SimpleNamespace(image_quality=85, image_optimize=False, image_compression=5, image_max_depth=False, image_max_hdr=False)),
                 patch.object(imagecodecs, 'heif_encode', return_value=b'heif') as encode,
             ):
-                save_image_max(source, str(path), 'HEIF', metadata=False)
+                save_image_max(source, str(path), 'HEIF', metadata=False, lossless=True)
 
         samples = encode.call_args.args[0]
         self.assertIsNone(encode.call_args.kwargs['level'])
