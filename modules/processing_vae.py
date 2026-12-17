@@ -96,9 +96,12 @@ def full_vae_decode(latents, model, use_job=True):
     # sd_models.set_vae_options(model, vae=None, op='decode') # set during model load
     upcast = (model.vae.dtype in (torch.float16, torch.bfloat16)) and (getattr(model.vae.config, 'force_upcast', False) or shared.opts.no_half_vae)
     if upcast:
-        if hasattr(model, 'upcast_vae'): # this is done by diffusers automatically if output_type != 'latent'
+        if hasattr(model.vae, 'orig_dtype'): # already upcast by a preceding encode/decode in this job; reuse it instead of re-casting weights
+            pass
+        elif hasattr(model, 'upcast_vae'): # this is done by diffusers automatically if output_type != 'latent'
             model.upcast_vae()
-        else: # manual upcast and we restore it later
+            model.vae.orig_dtype = torch.float32 # marks the vae as upcast so later calls skip the double cast
+        else: # manual upcast and we restore it at end of job
             model.vae.orig_dtype = model.vae.dtype
             model.vae = model.vae.to(dtype=torch.float32)
     latents = latents.to(devices.device)
@@ -147,9 +150,9 @@ def full_vae_decode(latents, model, use_job=True):
             errors.display(e, 'VAE decode')
         decoded = []
 
-    if hasattr(model.vae, "orig_dtype"):
-        model.vae = model.vae.to(dtype=model.vae.orig_dtype)
-        del model.vae.orig_dtype
+    # upcast is kept for the rest of the job; repeated fp16<->fp32 casts per call cost more than the extra vram
+    if use_job and hasattr(model.vae, "orig_dtype") and model.vae.orig_dtype is not torch.float32:
+        log.debug(f'VAE decode: upcast kept dtype={model.vae.dtype} original={model.vae.orig_dtype}')
 
     # delete vae after OpenVINO compile
     if ('VAE' in shared.opts.cuda_compile) and getattr(shared.compiled_model_state, 'first_pass_vae', False) and (shared.opts.cuda_compile_backend == "openvino_fx" or shared.opts.cuda_compile_backend == "openvino"):
@@ -182,17 +185,16 @@ def full_vae_encode(image, model=None):
     sd_models.set_vae_options(model, vae=None, op='encode')
     upcast = (model.vae.dtype in (torch.float16, torch.bfloat16)) and (getattr(model.vae.config, 'force_upcast', False) or shared.opts.no_half_vae)
     if upcast:
-        if hasattr(model, 'upcast_vae'): # this is done by diffusers automatically if output_type != 'latent'
+        if hasattr(model.vae, 'orig_dtype'): # already upcast by a preceding decode/encode in this job; reuse it
+            pass
+        elif hasattr(model, 'upcast_vae'): # this is done by diffusers automatically if output_type != 'latent'
             model.upcast_vae()
-        else: # manual upcast and we restore it later
+            model.vae.orig_dtype = torch.float32 # marks the vae as upcast so later calls skip the double cast
+        else: # manual upcast and we keep it for the rest of the job
             model.vae.orig_dtype = model.vae.dtype
             model.vae = model.vae.to(dtype=torch.float32)
 
     encoded = model.vae.encode(image.to(model.vae.device, model.vae.dtype)).latent_dist.sample()
-
-    if hasattr(model.vae, "orig_dtype"):
-        model.vae = model.vae.to(dtype=model.vae.orig_dtype)
-        del model.vae.orig_dtype
 
     t1 = time.time()
     log.debug(f'Encode: vae="{vae_name}" upcast={upcast} slicing={getattr(model.vae, "use_slicing", None)} tiling={getattr(model.vae, "use_tiling", None)} latents={encoded.shape}:{encoded.device}:{encoded.dtype} time={t1-t0:.3f}')

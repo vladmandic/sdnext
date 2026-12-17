@@ -311,8 +311,9 @@ def move_model(model, device=None, force=False):
         t1 = timer.now()
         log.warning(f'Model move: device={device} {e1}')
     if os.environ.get('SD_MOVE_DEBUG', None) is not None or (t1-t0) > 2:
-        log.debug(f'Model move: device={device} class={model.__class__.__name__} accelerate={getattr(model, "has_accelerate", False)} fn={fn} time={t1-t0:.2f}') # pylint: disable=protected-access
-    devices.torch_gc()
+        log.debug(f'Model move: device={device} class={model.__class__.__name__} accelerator={getattr(model, "has_accelerate", False)} fn={fn} time={t1-t0:.2f}') # pylint: disable=protected-access
+    if (t1-t0) > 2 or os.environ.get('SD_MOVE_DEBUG', None) is not None: # only costly moves warrant the memory-stats probe; routine no-op moves skip it
+        devices.torch_gc()
 
 
 def move_base(model, device):
@@ -1712,12 +1713,15 @@ def reload_model_weights(sd_model=None, info: CheckpointInfo | None = None, op='
         sd_model = None
         load_diffuser(checkpoint_info, op=op, revision=revision)
         shared.state.end(jobid)
-        if op == 'model':
-            shared.opts.data["sd_model_checkpoint"] = checkpoint_info.title
-            return model_data.sd_model
+        loaded = model_data.sd_model if op == 'model' else model_data.sd_refiner
+        if loaded is not None: # record the title only when the load actually produced an active model
+            if op == 'model':
+                shared.opts.data["sd_model_checkpoint"] = checkpoint_info.title
+            else:
+                shared.opts.data["sd_model_refiner"] = checkpoint_info.title
         else:
-            shared.opts.data["sd_model_refiner"] = checkpoint_info.title
-            return model_data.sd_refiner
+            log.warning(f'Load: op="{op}" repo="{checkpoint_info.title}" failed; setting not updated')
+        return loaded
     shared.state.end(jobid)
     return None # should not be here
 
