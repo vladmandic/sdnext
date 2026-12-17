@@ -111,12 +111,19 @@ class APIProcess:
         for k, v in (req.params or {}).items():
             if not hasattr(masking.opts, k):
                 return JSONResponse(status_code=400, content={"error": f"Mask invalid parameter: {k}={v}"})
-            else:
+        original_opts = {k: getattr(masking.opts, k) for k in (req.params or {})}
+        try:
+            for k, v in (req.params or {}).items():
                 setattr(masking.opts, k, v)
-        jobid = shared.state.begin('API-Mask', api=True)
-        with self.queue_lock:
-            processed = masking.run_mask(input_image=image, input_mask=mask, return_type=req.type)
-        shared.state.end(jobid, api=False)
+            jobid = shared.state.begin('API-Mask', api=True)
+            try:
+                with self.queue_lock:
+                    processed = masking.run_mask(input_image=image, input_mask=mask, return_type=req.type)
+            finally:
+                shared.state.end(jobid, api=False)
+        finally:
+            for k, v in original_opts.items():
+                setattr(masking.opts, k, v)
         if processed is None:
             return JSONResponse(status_code=400, content={"error": "Mask is none"})
         image = encode_pil_to_base64(processed)

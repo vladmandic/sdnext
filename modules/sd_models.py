@@ -726,7 +726,7 @@ def load_diffuser_folder(model_type: str, pipeline, checkpoint_info: CheckpointI
                 diffusers_load_config.pop('variant', None)
                 sd_model = diffusers.AutoPipelineForText2Image.from_pretrained(checkpoint_info.path, cache_dir=shared.opts.diffusers_dir, **diffusers_load_config)
                 sd_model.model_type = sd_model.__class__.__name__
-            elif 'safetensors found in directory' in str(err1):
+            elif 'safetensors found in directory' in str(e):
                 log.warning(f'Load {op}: type=pickle')
                 diffusers_load_config['use_safetensors'] = False
                 sd_model = diffusers.AutoPipelineForText2Image.from_pretrained(checkpoint_info.path, cache_dir=shared.opts.diffusers_dir, **diffusers_load_config)
@@ -776,7 +776,7 @@ def load_diffuser_file(model_type: str, pipeline, checkpoint_info: CheckpointInf
     try:
         if model_type.startswith('Stable Diffusion'):
             if shared.opts.diffusers_force_zeros:
-                diffusers_load_config['force_zeros_for_empty_prompt '] = shared.opts.diffusers_force_zeros
+                diffusers_load_config['force_zeros_for_empty_prompt'] = shared.opts.diffusers_force_zeros
             else:
                 model_config = sd_detect.get_load_config(checkpoint_info.path, model_type, config_type='json')
                 if model_config is not None:

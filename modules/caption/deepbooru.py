@@ -30,7 +30,7 @@ class DeepDanbooru:
 
             from modules.caption.deepbooru_model import DeepDanbooruModel
             self.model = DeepDanbooruModel()
-            self.model.load_state_dict(torch.load(files[0], map_location="cpu"))
+            self.model.load_state_dict(torch.load(files[0], map_location="cpu", weights_only=True))
             self.model.eval()  # required: loaded via torch.load + load_state_dict
             self.model.to(devices.cpu, devices.dtype)
             sd_offload_aux.register_aux('deepbooru', self.model, unload_callback=self.unload)

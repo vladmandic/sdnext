@@ -62,6 +62,7 @@ def hf_login(token=None):
             status = False
             text += str(e)
         text = (stdout.getvalue() or '') + (stderr.getvalue() or '')
+        new_token = token
         try:
             new_token = hf.get_token()
             os.environ['HF_TOKEN'] = new_token

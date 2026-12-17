@@ -14,6 +14,7 @@ from modules.logger import log
 from modules import timer
 import modules.errors
 import modules.loader
+import modules.safe
 import modules.hashes
 import modules.paths
 import modules.devices
