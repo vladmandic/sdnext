@@ -91,10 +91,6 @@ def create_infotext(p: StableDiffusionProcessing, all_prompts=None, all_seeds=No
         args["VAE"] = 'TAESD'
     elif p.vae_type == 'Micro':
         args["VAE"] = 'Micro'
-    elif p.vae_type == 'REPA-E':
-        args["VAE"] = 'REPA-E'
-    elif p.vae_type == 'Remote':
-        args["VAE"] = 'Remote'
     if grid is None and (p.n_iter > 1 or p.batch_size > 1) and index >= 0:
         args['Index'] = f'{p.iteration + 1}x{index + 1}'
     if grid is not None:

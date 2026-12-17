@@ -87,9 +87,6 @@ def task_specific_kwargs(p, model):
                 model.register_to_config(requires_aesthetics_score = False)
         if 'hires' not in p.ops:
             p.ops.append('img2img')
-        if p.vae_type == 'Remote':
-            from modules.vae.sd_vae_remote import remote_encode
-            p.init_images = remote_encode(p.init_images)
         task_args = {
             'image': p.init_images,
             'strength': p.denoising_strength,
@@ -138,10 +135,6 @@ def task_specific_kwargs(p, model):
         else:
             p.ops.append('inpaint')
         mask_image = p.task_args.get('image_mask', None) or getattr(p, 'image_mask', None) or getattr(p, 'mask', None)
-        if p.vae_type == 'Remote':
-            from modules.vae.sd_vae_remote import remote_encode
-            p.init_images = remote_encode(p.init_images)
-            # mask_image = remote_encode(mask_image)
         task_args = {
             'image': p.init_images,
             'mask_image': mask_image,

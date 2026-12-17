@@ -1,11 +1,12 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-16
+## Update for 2026-12-17
 
-### Highlights for 2026-12-16
+### Highlights for 2026-12-17
 
 *What's new?*
-- New [SD.Next Home](https://vladmandic.github.io/sdnext/)
+- New [SD.Next Home](https://vladmandic.github.io/sdnext/)  
+  *note*: also includes info such as latest supported and currently trending models  
 - Models: **Ideogram-4.6**, **Ming-Image-0.2** and **Anima-1.2**  
   plus new upscaler **Kandinsky-ImageSR-2.0** and quite a few of new **LLM/VLM** models as well as **OpenAI** client  
 - Advanced image handling with better image quality and advanced formats
@@ -13,15 +14,20 @@
 - Native VAE and video model handling enabling more custom models
 - And more than usual number of updates & fixes...
 
-*Note*: Due to GitHub internal reference changes, its highly recommended to perform a clean install
+*Note*: Due to GitHub internal reference changes, its highly recommended to perform a clean install or see note about the update below
 
 See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
 
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
-### Details for 2026-12-16
+### Details for 2026-12-17
 
 - **Home**: New [SD.Next Home](https://vladmandic.github.io/sdnext/)
+  *note*: also includes info such as latest supported and currently trending models  
+- **Update**
+  due to change to commit history pointers, its recommended to either perform a clean install or manually reset existing installation  
+  > git fetch origin  
+  > git reset --hard origin/master  
 - **Models**:
   - [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
     text-to-image and image editing with reference-image conditioning  
@@ -112,6 +118,9 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - refactor **caption** load/unload/offload logic
   - remove internal openai server
   - remove nvvfx upscaler
+  - remove remote vae as deprecated
+  - remove experimental vae repa
+  - remove experimental t5 remote encode
 - **Fixes**:
   - api: enforce rate limits before request dispatch, thanks @Jackmeson1
   - api: handle uploads asynchronously, thanks @Jackmeson1
@@ -122,6 +131,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - api: return 404 for missing extra network details, thanks @Jackmeson1
   - api: return 500 when the selected model fails to load, thanks @Jackmeson1
   - api: secure upload endpoint
+  - api: check relative upload paths under the data directory, thanks @Jackmeson1s
   - caption: correct order of caption sources
   - chat: accept advertised detailer model lists, thanks @Jackmeson1
   - chat: cancel ongoing operations correctly
@@ -143,6 +153,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - image: honor uppercase extensions when saving images, thanks @Jackmeson1
   - image: save respect filesystem component limits, thanks @Jackmeson1
   - image: respect exif text encodings, thanks @Jackmeson1
+  - image: resolve the default image format at save time, thanks @Jackmeson1
   - img2img: batch processing called after twice
   - launch: fallback when uv is missing on Windows, thanks @whoashish115
   - lora: explain why native lora failed to load
@@ -152,6 +163,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - model: error handling when loading incompatible architecture
   - model: framepack fix layernorm imports
   - model: load model from local diffusers-folder without online repo
+  - model: invalidate cached hashes when file mtimes change, thanks @Jackmeson1
   - network: civitai metadata scan/refresh
   - offload: expose group execution device
   - prompt: parser preserve prompts containing parameter keywords, thanks @Jackmeson1

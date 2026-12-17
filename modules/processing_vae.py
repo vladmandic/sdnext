@@ -314,23 +314,6 @@ def vae_decode(latents, model, output_type='np', vae_type='Full', width=None, he
         log.error('VAE not found in model')
         return []
 
-    if vae_type == 'Remote':
-        if use_job:
-            jobid = shared.state.begin('Remote VAE')
-        from modules.vae.sd_vae_remote import remote_decode
-        tensors = remote_decode(latents=latents, width=width, height=height)
-        if use_job:
-            shared.state.end(jobid)
-        if tensors is not None and len(tensors) > 0:
-            return vae_postprocess(tensors, model, output_type)
-
-    if vae_type == 'Repa':
-        from modules.vae.sd_vae_repa import repa_load
-        vae = repa_load(latents)
-        vae_type = 'Full'
-        if vae is not None:
-            model.vae = vae
-
     if use_job:
         jobid = shared.state.begin('VAE Decode')
     if hasattr(model, '_unpack_latents') and hasattr(model, 'transformer_spatial_patch_size') and frames is not None: # LTX
