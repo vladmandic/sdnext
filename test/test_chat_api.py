@@ -921,7 +921,7 @@ class TestChatApiRegistration(unittest.TestCase):
             preview_job='',
             id_live_preview=-1,
         )
-        with patch.object(progress, 'current_task', None), \
+        with patch.object(progress, 'task_id', None), \
                 patch.dict(progress.pending_tasks, {task_id: 0}), \
                 patch.object(progress, 'finished_tasks', []), \
                 patch.object(shared, 'state', state):
