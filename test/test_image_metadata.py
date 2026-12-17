@@ -85,7 +85,7 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
         expected = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / 'raw-image.exr'
-            with patch.object(save.shared, 'opts', SimpleNamespace(image_max_depth=False, image_max_hdr=False)):
+            with patch.dict(save.shared.opts.data, image_advanced=False, image_lossless=False, image_max_depth=False, image_max_hdr=False):
                 save.save_image_to_file(image, str(path), 'EXR', raw=image)
             pixel_type = Imath.PixelType(Imath.PixelType.FLOAT)
             with closing(OpenEXR.InputFile(str(path))) as exr:
