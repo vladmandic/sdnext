@@ -44,8 +44,13 @@ class XAIGrokPipeline():
         return args
 
     def __call__(self, question, image, model, instructions, prefill, thinking, kwargs):
-        if self.api_key != shared.opts.xai_api_key:
-            self.get_args()
+        if getattr(self, 'client', None) is None or self.api_key != shared.opts.xai_api_key:
+            self.client = None
+            args = self.get_args()
+            if not args:
+                return 'Error: API key not provided'
+            from openai import OpenAI # pylint: disable=no-name-in-module
+            self.client = OpenAI(**args)
         question = question.replace('<', '').replace('>', '').replace('_', ' ')
         if prefill:
             question += prefill
