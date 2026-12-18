@@ -177,6 +177,10 @@ class Api:
         from modules.api import nudenet
         nudenet.register_api(self)
 
+        # dlss api
+        from modules.api import dlss
+        dlss.register_api(self)
+
         # xyz-grid api
         from modules.api import xyz_grid
         xyz_grid.register_api(self)

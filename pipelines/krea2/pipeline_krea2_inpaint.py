@@ -107,7 +107,8 @@ class Krea2InpaintPipeline(Krea2Img2ImgPipeline):
             if cur_latents is not None:
                 sigma_next = pipe.scheduler.sigmas[i + 1].item() if i + 1 < len(pipe.scheduler.sigmas) else 0.0
                 init_at_t = sigma_next * noise + (1.0 - sigma_next) * init_latents
-                blended = mask_latent * cur_latents + (1.0 - mask_latent) * init_at_t.to(cur_latents.dtype)
+                blend_mask = mask_latent.to(cur_latents.dtype) # keep the blend in the latent dtype; float32 mask would promote latents and break the transformer call on the next step
+                blended = blend_mask * cur_latents + (1.0 - blend_mask) * init_at_t.to(cur_latents.dtype)
                 callback_kwargs["latents"] = blended
             if user_callback is not None:
                 callback_kwargs = user_callback(pipe, i, t, callback_kwargs)

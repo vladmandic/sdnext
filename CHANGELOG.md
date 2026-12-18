@@ -7,7 +7,7 @@
 *What's new?*
 - New [SD.Next Home](https://vladmandic.github.io/sdnext/)  
   *note*: also includes info on latest supported and currently trending models  
-- Models: **Ideogram-4.6**, **Ming-Image-0.2** and **Anima-1.2**  
+- New models: **Ideogram-4.6**, **Ming-Image-0.2** and **Anima-1.2**  
   plus new upscaler **Kandinsky-ImageSR-2.0** and quite a few of new **LLM/VLM** models as well as **OpenAI** client  
 - Advanced image handling with better image quality and advanced formats
 - Updates to offloading so SD.Next *plays nice* with other applications using the GPU when its not active
@@ -15,7 +15,7 @@
 
 *Notes*
 - Due to GitHub internal reference changes, its recommended to perform a clean install or see note about the update below
-- This release went through in-depth ai review and resulted in much larger number of fixes than usual
+- This release went through in-depth AI review and resulted in much larger number of fixes than usual
 
 See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
 
@@ -108,6 +108,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 - **Coding**  
   expanded AI/ML instructions and skills: try using your favorite AI assistant to contribute to SD.Next development!  
   see [instructions](https://github.com/vladmandic/sdnext/blob/dev/AGENTS.md) and [skills](https://github.com/vladmandic/sdnext/blob/dev/.github/skills/README.md) for details  
+  added AL/ML [agents](https://github.com/vladmandic/sdnext/tree/dev/.github/agents)!  
 - **Internal**:
   - improve `python==3.14` experimental support  
     *note*: some packages do not exist as pre-built wheels, so building from source may be required  
@@ -122,6 +123,8 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - remove remote vae as deprecated
   - remove experimental vae repa
   - remove experimental t5 remote encode
+- **API**:
+  - add separate `/dlss` endpoint for DLSS operations
 - **Fixes**:
   - api: cache remote motd content instead of fetching it on every request
   - api: cache remote motd fetch instead of blocking every request
@@ -192,6 +195,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - lora: key cached hashes by file path, thanks @Jackmeson1
   - metadata: metadata separate style text in template, thanks @Jackmeson1
   - metadata: restore clip skip from metadata, thanks @Jackmeson1
+  - model: blend callback dtype handling for masks
   - model: changing unet or vae do not trigger model load if not loaded
   - model: error handling when loading incompatible architecture
   - model: framepack fix layernorm imports
