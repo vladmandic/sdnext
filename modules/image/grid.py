@@ -98,8 +98,8 @@ def split_grid(image: Image.Image, tile_w=512, tile_h=512, overlap=64):
     h = image.height
     non_overlap_width = tile_w - overlap
     non_overlap_height = tile_h - overlap
-    cols = math.ceil((w - overlap) / non_overlap_width)
-    rows = math.ceil((h - overlap) / non_overlap_height)
+    cols = math.ceil((max(w, tile_w) - overlap) / non_overlap_width)
+    rows = math.ceil((max(h, tile_h) - overlap) / non_overlap_height)
     dx = (w - tile_w) / (cols - 1) if cols > 1 else 0
     dy = (h - tile_h) / (rows - 1) if rows > 1 else 0
     grid = Grid([], tile_w, tile_h, w, h, overlap)
@@ -130,13 +130,13 @@ def combine_grid(grid: Grid):
     for y, h, row in grid.tiles:
         combined_row = Image.new("RGB", (grid.image_w, h))
         for x, w, tile in row:
-            if x == 0:
-                combined_row.paste(tile, (0, 0))
+            if x <= 0:
+                combined_row.paste(tile, (x, 0))
                 continue
             combined_row.paste(tile.crop((0, 0, grid.overlap, h)), (x, 0), mask=mask_w)
             combined_row.paste(tile.crop((grid.overlap, 0, w, h)), (x + grid.overlap, 0))
-        if y == 0:
-            combined_image.paste(combined_row, (0, 0))
+        if y <= 0:
+            combined_image.paste(combined_row, (0, y))
             continue
         combined_image.paste(combined_row.crop((0, 0, combined_row.width, grid.overlap)), (0, y), mask=mask_h)
         combined_image.paste(combined_row.crop((0, grid.overlap, combined_row.width, h)), (0, y + grid.overlap))
