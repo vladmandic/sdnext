@@ -37,7 +37,7 @@ def validate_sampler_name(name):
     raise HTTPException(status_code=404, detail="Sampler not found")
 
 
-def decode_base64_to_image(encoding, quiet=False, keep_alpha=False, preserve_mode=False, convert=True):
+def decode_base64_to_image(encoding, quiet=False, keep_alpha=False, preserve_mode=False, convert=True, *, preserve_transparency=False):
     if encoding is None:
         return None
     if isinstance(encoding, str) and encoding.startswith("upload:"):
@@ -72,7 +72,9 @@ def decode_base64_to_image(encoding, quiet=False, keep_alpha=False, preserve_mod
             if preserve_mode:
                 image.load()
                 return image.copy()
-            return image.convert('RGBA') if keep_alpha else image.convert('RGB')
+            if keep_alpha or (preserve_transparency and image.has_transparency_data):
+                return image.convert('RGBA')
+            return image.convert('RGB')
         except (UnidentifiedImageError, Image.DecompressionBombError):
             status_code = 400 # clear input rejection: unidentifiable image or active pixel limit; keep ambiguous Pillow/decoder errors at 500
             raise
