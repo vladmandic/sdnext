@@ -1,8 +1,10 @@
+import os
 from fastapi.exceptions import HTTPException
 from fastapi.responses import Response
 from modules import shared
 from modules.logger import log
 from modules.api import models, helpers
+from modules.image import IMAGE_EXTENSIONS
 
 
 def _format_tags(raw_tags):
@@ -25,15 +27,15 @@ def get_samplers():
 def get_sampler():
     """Return the active scheduler's class name and configuration for the currently loaded model."""
     if not shared.sd_loaded or shared.sd_model is None:
-        return {}
+        return models.ResSampler()
     if hasattr(shared.sd_model, 'scheduler'):
         scheduler = shared.sd_model.scheduler
         config = {k: v for k, v in scheduler.config.items() if not k.startswith('_')}
-        return {
-            'name': scheduler.__class__.__name__,
-            'options': config
-        }
-    return {}
+        return models.ResSampler(
+            name=scheduler.__class__.__name__,
+            options=config,
+        )
+    return models.ResSampler()
 
 def get_sd_vaes():
     """List available VAE models with their filenames."""
@@ -157,7 +159,7 @@ def get_extra_network_detail(page: str, name: str):
                 'description': item.get('description', None),
                 'info': item.get('info', None) if isinstance(item.get('info'), dict) else None,
             }
-    return {}
+    raise HTTPException(status_code=404, detail=f"Extra network '{name}' not found on page '{page}'")
 
 def get_extra_network_details(page: str | None = None, name: str | None = None, filename: str | None = None, title: str | None = None, fullname: str | None = None, hash: str | None = None, offset: int = 0, limit: int = 50): # pylint: disable=redefined-builtin
     """Batch-fetch full detail for extra network items with optional filtering and pagination."""
@@ -208,15 +210,14 @@ def get_extra_network_details(page: str | None = None, name: str | None = None, 
 
 def get_schedulers():
     """List all available schedulers with their class names and options."""
-    from modules.sd_samplers import list_samplers
-    all_schedulers = list_samplers()
+    from modules import sd_samplers_diffusers
     return [
         {
             'name': scheduler.name,
-            'cls': scheduler.constructor.__name__ if scheduler.constructor is not None else None,
+            'cls': scheduler.constructor.__name__,
             'options': scheduler.options,
         }
-        for scheduler in all_schedulers
+        for scheduler in sd_samplers_diffusers.samplers_data_diffusers if scheduler.constructor is not None
     ]
 
 def post_unload_checkpoint():
@@ -337,11 +338,12 @@ def get_extensions_list():
 def get_file(file: str):
     from starlette.responses import FileResponse
     fn = helpers.validate_path(file)
+    if os.path.abspath(fn) == os.path.abspath(shared.secrets_filename): # secrets file holds provider tokens, never served raw
+        raise HTTPException(status_code=403, detail=f"file not allowed: {os.path.basename(fn)}")
     return FileResponse(fn, media_type='application/octet-stream', filename=fn)
 
 
-def get_deletefile(file: str):
-    import os
+def delete_file(file: str):
     fn = helpers.validate_path(file, allowed_folder=True)
     try:
         if os.path.isdir(fn):
@@ -358,10 +360,9 @@ def get_deletefile(file: str):
         log.error(f'Delete: file="{fn}" error: {e}')
         raise HTTPException(status_code=500, detail=f"error deleting file {fn}: {str(e)}") from e
 
-def get_deleteimage(file: str):
-    import os
+def delete_image(file: str):
     fn = helpers.validate_path(file)
-    if os.path.splitext(fn)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif", ".tiff"):
+    if os.path.splitext(fn)[1].lower() not in IMAGE_EXTENSIONS:
         raise HTTPException(status_code=403, detail=f"file {fn}: not an image file")
     try:
         os.remove(fn)
@@ -373,11 +374,10 @@ def get_deleteimage(file: str):
 
 def get_pnginfo(file: str):
     """Extract generation parameters from a image file path. Returns raw info string and parsed parameters dict."""
-    import os
     from PIL import Image
     from modules import images, infotext
     fn = helpers.validate_path(file)
-    if os.path.splitext(fn)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif", ".tiff"):
+    if os.path.splitext(fn)[1].lower() not in IMAGE_EXTENSIONS:
         raise HTTPException(status_code=403, detail=f"file {fn}: not an image file")
     image = None
     try:
@@ -398,7 +398,7 @@ def post_pnginfo(req: models.ReqImageInfo):
     from modules import images, script_callbacks, infotext
     if not req.image.strip():
         return models.ResImageInfo(info="", items={}, parameters={})
-    image = helpers.decode_base64_to_image(req.image.strip())
+    image = helpers.decode_base64_to_image(req.image.strip(), convert=False)
     if image is None:
         return models.ResImageInfo(info="", items={}, parameters={})
     geninfo, items = images.read_info_from_image(image)

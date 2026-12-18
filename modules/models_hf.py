@@ -46,18 +46,19 @@ def hf_init():
 def hf_check_cache():
     t0 = time.time()
     from modules.modelstats import stat
-    prev_default = os.environ.get("SD_HFCACHEDIR", None) or os.path.join(os.path.expanduser('~'), '.cache', 'huggingface', 'hub')
-    if opts.hfcache_dir != prev_default:
-        size, _mtime = stat(prev_default)
-        if size // 1024 // 1024 > 99:
-            log.warning(f'Huggingface cache changed: type=huggingface unused="{prev_default}" size={size//1024//1024} MB')
-    prev_default = os.path.join(os.path.expanduser('~'), '.cache', 'huggingface', 'xet')
-    if opts.xetcache_dir != prev_default:
-        size, _mtime = stat(prev_default)
-        if size // 1024 // 1024 > 99:
-            log.warning(f'Huggingface cache changed: type=xet unused="{prev_default}" size={size//1024//1024} MB')
 
     def check_thread():
+        # move the old-default-cache walks off the caller thread; they can be large directories
+        prev_default = os.environ.get("SD_HFCACHEDIR", None) or os.path.join(os.path.expanduser('~'), '.cache', 'huggingface', 'hub')
+        if opts.hfcache_dir != prev_default:
+            size, _mtime = stat(prev_default)
+            if size // 1024 // 1024 > 99:
+                log.warning(f'Huggingface cache changed: type=huggingface unused="{prev_default}" size={size//1024//1024} MB')
+        prev_default = os.path.join(os.path.expanduser('~'), '.cache', 'huggingface', 'xet')
+        if opts.xetcache_dir != prev_default:
+            size, _mtime = stat(prev_default)
+            if size // 1024 // 1024 > 99:
+                log.warning(f'Huggingface cache changed: type=xet unused="{prev_default}" size={size//1024//1024} MB')
         hf_size, _mtime = stat(opts.hfcache_dir)
         xet_size, _mtime = stat(opts.xetcache_dir)
         t1 = time.time()
@@ -81,8 +82,12 @@ def hf_search(keyword):
 
 
 def hf_select(evt: gr.SelectData, df):
-    row = list(df.iloc[evt.index[0]])
-    log.debug(f'Huggingface: selected={row} index={evt.index}')
+    index = evt.index
+    if not isinstance(index, (tuple, list)) or len(index) == 0 or index[0] is None:
+        log.debug(f'Huggingface: selection ignored index={index}')
+        return ''
+    row = list(df.iloc[index[0]])
+    log.debug(f'Huggingface: selected={row} index={index}')
     return row[0] # repo_id only
 
 

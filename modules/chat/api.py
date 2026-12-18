@@ -255,7 +255,7 @@ def get_session(session_id: str):
     try:
         return ResSessionDetail(
             session=session,
-            messages=db.list_messages(session_id),
+            messages=db.list_messages(session_id, recent=True),
             operations=db.list_operations(session_id),
             artifacts=_public_artifacts(session_id),
         )
@@ -264,14 +264,7 @@ def get_session(session_id: str):
         raise
 
 
-_CONTROL_IMPORT_FIELDS = {
-    'prompt', 'negative_prompt', 'styles', 'steps', 'sampler_name', 'seed',
-    'cfg_name', 'cfg_scale', 'cfg_image', 'cfg_rescale', 'cfg_start', 'cfg_stop', 'cfg_true', 'cfg_adaptive',
-    'clip_skip', 'vae_type', 'tiling', 'hidiffusion', 'denoising_strength',
-    'resize_mode_before', 'resize_name_before', 'resize_context_before', 'width_before', 'height_before', 'scale_by_before',
-    'resize_mode_after', 'resize_name_after', 'resize_context_after', 'width_after', 'height_after', 'scale_by_after',
-    'batch_count', 'batch_size',
-}
+_CONTROL_IMPORT_FIELDS = set(api_control.ReqControl.model_fields) # derive from the control request contract so the allowlist cannot drift
 
 
 def import_control_settings(
@@ -303,11 +296,6 @@ def import_control_settings(
         name: value for name, value in validated.items()
         if value != defaults.get(name, api_control.ReqControl.model_fields[name].default)
     }
-    drafts = dict(session.get('drafts') or {})
-    image_draft = dict(drafts.get('image') or {})
-    previous_revision = db.get_settings_revision(session_id, session.get('active_settings_revision_id')) \
-        if session.get('active_settings_revision_id') is not None else None
-    previous_snapshot = (previous_revision or {}).get('snapshot')
     snapshot = {
         'schema_version': 1,
         'context': 'image',
@@ -316,9 +304,9 @@ def import_control_settings(
         'parameters': jsonable_encoder(parameters),
         'extras': jsonable_encoder(normalized_extras),
     }
-    image_draft = _apply_control_settings_snapshot(image_draft, snapshot, previous_snapshot)
-    drafts['image'] = image_draft
-    created = db.create_settings_revision(session_id, snapshot, drafts)
+    created = db.create_settings_revision(
+        session_id, snapshot, edit_drafts=lambda drafts, previous: _apply_control_settings_snapshot(drafts, snapshot, previous),
+    )
     return {
         'session': created['session'],
         'imported': sorted(parameters),
@@ -335,8 +323,7 @@ def save_chat_settings_revision(session_id: str):
     if session['context'] != 'image':
         raise commands.CommandError(f'Not yet implemented for {session["context"]} context')
 
-    drafts = dict(session.get('drafts') or {})
-    image_draft = dict(drafts.get('image') or {})
+    image_draft = dict((session.get('drafts') or {}).get('image') or {})
     values = {name: image_draft[name] for name in _CONTROL_IMPORT_FIELDS if name in image_draft}
     try:
         validated = api_control.ReqControl.model_validate(values).model_dump(mode='json', exclude_unset=True)
@@ -356,7 +343,7 @@ def save_chat_settings_revision(session_id: str):
         'parameters': jsonable_encoder(parameters),
         'extras': jsonable_encoder(extras),
     }
-    return db.create_settings_revision(session_id, snapshot, drafts)
+    return db.create_settings_revision(session_id, snapshot)
 
 
 def _validate_control_settings_revision(snapshot: Any) -> dict[str, Any]:
@@ -386,8 +373,8 @@ def _validate_control_settings_revision(snapshot: Any) -> dict[str, Any]:
     return {**snapshot, 'parameters': parameters, 'extras': normalized_extras}
 
 
-def _apply_control_settings_snapshot(draft: dict[str, Any], snapshot: dict[str, Any], previous: Any = None):
-    updated = dict(draft)
+def _apply_control_settings_snapshot(drafts: dict[str, Any], snapshot: dict[str, Any], previous: Any):
+    updated = dict(drafts.get('image') or {})
     previous_parameters = previous.get('parameters', {}) if isinstance(previous, dict) else {}
     if not isinstance(previous_parameters, dict):
         previous_parameters = {}
@@ -403,7 +390,7 @@ def _apply_control_settings_snapshot(draft: dict[str, Any], snapshot: dict[str, 
         updated['control_extras'] = new_extras
     elif old_extras:
         updated.pop('control_extras', None)
-    return updated
+    drafts['image'] = updated
 
 
 def restore_control_settings_revision(session_id: str, revision_id: int):
@@ -418,17 +405,9 @@ def restore_control_settings_revision(session_id: str, revision_id: int):
     if revision is None:
         raise commands.CommandError(f'No Control settings snapshot with ID {revision_id}')
     snapshot = _validate_control_settings_revision(revision['snapshot'])
-    active_revision_id = session.get('active_settings_revision_id')
-    previous_revision = db.get_settings_revision(session_id, active_revision_id) if active_revision_id is not None else None
-    drafts = dict(session.get('drafts') or {})
-    image_draft = dict(drafts.get('image') or {})
-    image_draft = _apply_control_settings_snapshot(
-        image_draft,
-        snapshot,
-        (previous_revision or {}).get('snapshot'),
+    activated = db.activate_settings_revision(
+        session_id, revision_id, edit_drafts=lambda drafts, previous: _apply_control_settings_snapshot(drafts, snapshot, previous),
     )
-    drafts['image'] = image_draft
-    activated = db.activate_settings_revision(session_id, revision_id, drafts)
     if activated is None:
         raise commands.CommandError(f'Could not activate Control settings snapshot {revision_id}')
     return activated
@@ -480,7 +459,7 @@ def restore_session(session_id: str):
             # _log_chat_error(f'restore session={session_id} {error}')
     return ResSessionDetail(
         session=db.get_session(session_id),
-        messages=db.list_messages(session_id),
+        messages=db.list_messages(session_id, recent=True),
         operations=db.list_operations(session_id),
         artifacts=_public_artifacts(session_id),
         restore_errors=restore_errors,
@@ -547,6 +526,8 @@ def _execute_chat_operation(session_id: str, user_message: dict[str, Any], resul
                 response_error = getattr(response, 'error', None)
                 if response_error:
                     errors.append(f'Run {run_index + 1}: {response_error}')
+                if response_error == 'interrupted':
+                    break
             if not responses:
                 if run_count == 1 and first_exception is not None:
                     raise first_exception
@@ -559,10 +540,10 @@ def _execute_chat_operation(session_id: str, user_message: dict[str, Any], resul
             stored_artifacts = _store_image_results(
                 session_id, user_message['id'], images, saved_images, session.get('selected_image_id'),
             )
-            completion_text = f'<span class="chat-processed">Generated {len(images)} image(s)</span>'
             error = '\n'.join(errors)
+            completion_text = f'<span class="chat-processed">Generated {len(images)} image(s)</span>'
             if error:
-                completion_text += f'\nError: {error}'
+                completion_text += f'\n<span class="chat-error">Error: {escape(error)}</span>'
             if info:
                 completion_text += f'\n{info}'
             if stats:
@@ -780,6 +761,10 @@ def _import_staged_file(session_id: str, user_message: dict[str, Any], imported:
                     line_result = _execute_import_endpoint(line_result)
                 except Exception as exc:
                     line_result = {'kind': 'error', 'text': f'Endpoint command failed: {exc}', 'data': {}}
+            elif line_result.get('kind') == 'session':
+                line_result = {'kind': 'error', 'text': 'Session operations require interactive chat', 'data': {}}
+            elif line_result.get('kind') == 'import-control':
+                line_result = {'kind': 'error', 'text': 'Control settings import requires interactive chat', 'data': {}}
             line_text = str(line_result.get('text') or '')
             if line_result.get('kind') == 'error':
                 failed = True

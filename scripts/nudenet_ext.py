@@ -20,7 +20,7 @@ def create_ui(accordion=True):
             enabled = gr.Checkbox(label = 'NudeNet enabled', value = False)
         with gr.Group(visible=False) as gr_censor:
             with gr.Row():
-                score = gr.Slider(label = 'Sensitivity', value = 0.2, mininimum = 0, maximum = 1, step = 0.01, interactive=True)
+                score = gr.Slider(label = 'Sensitivity', value = 0.2, minimum = 0, maximum = 1, step = 0.01, interactive=True)
                 blocks = gr.Slider(label = 'Block size', value = 3, minimum = 1, maximum = 10, step = 1, interactive=True)
             with gr.Row():
                 censor = gr.Dropdown(label = 'Censor', value = [], choices = sorted(nudenet.labels), multiselect=True, interactive=True)
@@ -172,4 +172,12 @@ class ScriptPostprocessingNudeNet(scripts_postprocessing.ScriptPostprocessing):
 
     # triggered by callback
     def process(self, pp: scripts_postprocessing.PostprocessedImage, enabled, lang, policy, banned, metadata, copy, score, blocks, censor, method, overlay, allowed, alphabet, words, policy_model, policy_text): # pylint: disable=arguments-differ
-        process(None, pp, enabled, lang, policy, banned, metadata, copy, score, blocks, censor, method, overlay, allowed, alphabet, words, policy_model, policy_text)
+        if pp is None or pp.image is None or not (enabled or policy):
+            process(None, pp, enabled, lang, policy, banned, metadata, copy, score, blocks, censor, method, overlay, allowed, alphabet, words, policy_model, policy_text)
+            return
+        from modules import shared
+        jobid = shared.state.begin(self.name)
+        try:
+            process(None, pp, enabled, lang, policy, banned, metadata, copy, score, blocks, censor, method, overlay, allowed, alphabet, words, policy_model, policy_text)
+        finally:
+            shared.state.end(jobid)

@@ -52,7 +52,7 @@ def load_minimax(checkpoint_info, diffusers_load_config = None, workflow: str | 
 
     from pipelines.minimax.minimax_latents import unpack_latents
     pipe.custom_unpack_latents = unpack_latents # add a helper to unpack the video latents from the block state
-    devices.torch_gc()
+    devices.torch_gc(force=True, reason='load')
     return pipe
 
 
@@ -60,11 +60,11 @@ def load_minimax_image(checkpoint_info, diffusers_load_config = None):
     from modules.modular_load import load_modular_pipe
     repo_id = sd_models.path_to_repo(checkpoint_info)
     sd_models.hf_auth_check(checkpoint_info)
-    if repo_id is None or repo_id.lower() == 'none':
-        return None
 
     offline_args = {'local_files_only': True} if shared.opts.offline_mode else {}
     log.debug(f'Load model: type=MiniMaxH3Image repo="{repo_id}" offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype}')
+    if repo_id is None or repo_id.lower() == 'none':
+        return None
     sd_models.warn_group_offload(min_vram=20)
     pipe = load_modular_pipe(
         diffusers.MiniMaxH3ImageModularPipeline,
@@ -90,11 +90,12 @@ def load_p_h3_image(checkpoint_info, diffusers_load_config = None):
     from modules.modular_load import load_modular_pipe, modular_cache_dir
     repo_id = sd_models.path_to_repo(checkpoint_info)
     sd_models.hf_auth_check(checkpoint_info)
-    if repo_id is None or repo_id.lower() == 'none':
-        return None
 
     offline_args = {'local_files_only': True} if shared.opts.offline_mode else {}
-    log.debug(f'Load model: type=PH3Image repo="{repo_id}" offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype}')
+    repo_cls = getattr(diffusers, 'PImageOSSModularPipeline', None) or getattr(diffusers, 'PH3ImageModularPipeline', None)
+    log.debug(f'Load model: type=PH3Image repo="{repo_id}" cls={repo_cls} offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype}')
+    if repo_id is None or repo_id.lower() == 'none':
+        return None
     repo_cls = getattr(diffusers, 'PImageOSSModularPipeline', None) or getattr(diffusers, 'PH3ImageModularPipeline', None)
     if repo_cls is None:
         log.error(f'Load model: type=PH3Image repo="{repo_id}" pipeline class not found: diffusers too old')

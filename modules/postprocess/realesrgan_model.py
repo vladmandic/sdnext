@@ -34,41 +34,49 @@ class UpscalerRealESRGAN(Upscaler):
             # else:
             #     log.error(f"Upscaler unrecognized model: type={self.name} model={scaler.name}")
 
-    def load_model(self, path): # pylint: disable=unused-argument
-        pass
+    def load_model(self, path):
+        model = self.find_model(path)
+        if (model is None) or (model.model is None) or (not os.path.exists(model.local_data_path)):
+            return None
+        if self.models.get(model.local_data_path) is not None:
+            return self.models[model.local_data_path]
+        try:
+            from modules.postprocess.realesrgan_model_arch import RealESRGANer
+        except Exception as e:
+            log.error(f"Error importing Real-ESRGAN: {e}")
+            return None
+        kwargs = {
+            'name': model.name,
+            'scale': model.scale,
+            'model_path': model.local_data_path,
+            'model': model.model(),
+            'half': not opts.no_half and not opts.upcast_sampling,
+            'tile': opts.upscaler_tile_size,
+            'tile_pad': opts.upscaler_tile_overlap,
+            'device': device,
+        }
+        upsampler = RealESRGANer(**kwargs)
+        self.models[model.local_data_path] = upsampler
+        return upsampler
+
+    def unload_model(self, path):
+        model = self.find_model(path, download=False)
+        if model is not None:
+            upsampler = self.models.pop(model.local_data_path, None)
+            if upsampler is not None:
+                upsampler.model.to(devices.cpu)
+                devices.torch_gc(force=True)
 
     def do_upscale(self, img, selected_model): # pylint: disable=arguments-differ
         if not self.enable:
             return img
-        try:
-            from modules.postprocess.realesrgan_model_arch import RealESRGANer
-        except Exception:
-            log.error("Error importing Real-ESRGAN:")
-            return img
         model = self.find_model(selected_model)
         if (model is None) or (model.model is None) or (not os.path.exists(model.local_data_path)):
             return img
-        if self.models.get(model.local_data_path, None) is not None:
-            log.debug(f"Upscaler cached: type={self.name} model={model.local_data_path}")
-            upsampler=self.models[model.local_data_path]
-        else:
-            kwargs = {
-                'name': model.name,
-                'scale': model.scale,
-                'model_path': model.local_data_path,
-                'model': model.model(),
-                'half': not opts.no_half and not opts.upcast_sampling,
-                'tile': opts.upscaler_tile_size,
-                'tile_pad': opts.upscaler_tile_overlap,
-                'device': device,
-            }
-            upsampler = RealESRGANer(**kwargs)
-            self.models[model.local_data_path] = upsampler
+        upsampler = self.load_model(selected_model)
+        if upsampler is None:
+            return img
         upsampled = upsampler.enhance(np.array(img), outscale=model.scale)[0]
-        if opts.upscaler_unload and model.local_data_path in self.models:
-            del self.models[model.local_data_path]
-            log.debug(f"Upscaler unloaded: type={self.name} model={selected_model}")
-            devices.torch_gc(force=True)
 
         image = Image.fromarray(upsampled)
         return image

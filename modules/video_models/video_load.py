@@ -19,6 +19,13 @@ def _loader(component):
     return 'runai' if shared.opts.runai_streamer_transformers else 'default'
 
 
+def _native_transformer_spec(cls, subfolder):
+    if cls is None or cls.__name__ != 'LTX2VideoTransformer3DModel':
+        return None
+    from pipelines.ltx2.native_transformer import get_ltx2_spec
+    return get_ltx2_spec(cls, subfolder)
+
+
 loaded_model = None
 
 
@@ -115,6 +122,7 @@ def load_model(selected: models_def.Model):
                     cls_name=selected.dit_cls,
                     subfolder=dit_folder,
                     revision=selected.dit_revision or selected.repo_revision,
+                    native_spec=_native_transformer_spec(selected.dit_cls, dit_folder),
                 )
             else:
                 log.debug(f'Load video: module=transformer repo="{selected.dit or selected.repo}" module="{dit_kwarg}" folder="{dit_folder}" cls={selected.dit_cls.__name__} loader={_loader("diffusers")} skip')
@@ -201,6 +209,13 @@ def load_model(selected: models_def.Model):
         shared.sd_model.set_progress_bar_config(bar_format='Progress {rate_fmt}{postfix} {bar:15} {percentage:3.0f}% {n_fmt}/{total_fmt} {elapsed} {remaining} ' + '\x1b[38;5;71m', ncols=120, colour='#327fba')
 
     shared.sd_model = model_quant.do_post_load_quant(shared.sd_model, allow=False)
+    if cls_name.startswith('LTX2'):
+        dit_folder = selected.dit_folder
+        if isinstance(dit_folder, (list, tuple)):
+            dit_folder = dit_folder[0] if len(dit_folder) == 1 else None
+        shared.sd_model.sdnext_transformer_repo = selected.dit or selected.repo
+        shared.sd_model.sdnext_transformer_subfolder = dit_folder or 'transformer'
+    shared.opts.sd_model_checkpoint = selected.repo
     sd_models.set_diffuser_offload(shared.sd_model)
     if modular_load.is_modular(shared.sd_model):
         sd_hijack_modular.install_state_hook(shared.sd_model)
@@ -211,6 +226,46 @@ def load_model(selected: models_def.Model):
     log.debug(f'Video hijacks: decode={decode} text={text} image={image} slicing={slicing} tiling={tiling} framewise={framewise}')
     shared.state.end(jobid)
     return msg
+
+
+def load_transformer_override(model, use_override=True):
+    if not model.__class__.__name__.startswith('LTX2') or getattr(model, 'transformer', None) is None:
+        return None
+
+    from pipelines.generic_transformer import load_transformer
+
+    repo_id = getattr(model, 'sdnext_transformer_repo', None)
+    subfolder = getattr(model, 'sdnext_transformer_subfolder', None)
+    if repo_id is None or subfolder is None:
+        log.error(f'Load video: transformer override metadata unavailable cls={model.__class__.__name__}')
+        return False
+
+    transformer = model.transformer
+    try:
+        sd_models.disable_offload(model)
+        sd_models.move_model(transformer, devices.cpu, force=True)
+        replacement = load_transformer(
+            repo_id,
+            cls_name=transformer.__class__,
+            subfolder=subfolder,
+            use_override=use_override,
+            single_file_config=repo_id if use_override else None,
+            native_spec=_native_transformer_spec(transformer.__class__, subfolder),
+        )
+        if replacement is None:
+            log.error(f'Load video: transformer override failed cls={model.__class__.__name__}')
+            return False
+        model.transformer = replacement
+        transformer = None
+        sd_models.clear_caches(full=True)
+        if shared.compiled_model_state is not None:
+            shared.compiled_model_state.compiled_cache.clear()
+            shared.compiled_model_state.req_cache.clear()
+            shared.compiled_model_state.partitioned_modules.clear()
+        return True
+    finally:
+        sd_models.set_diffuser_offload(model)
+        devices.torch_gc()
 
 
 def load_upscale_vae():

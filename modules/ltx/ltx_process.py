@@ -724,15 +724,22 @@ def run_ltx(task_id,
     # gradio adapter around run(): the signature is frozen since external callers bind to it by keyword
     progress.add_task_to_queue(task_id)
     with call_queue.get_lock():
-        progress.start_task(task_id)
-        memstats.reset_stats()
-        timer.process.reset()
-        yield None, 'LTX: Loading...'
-        videojob = shared.state.begin('Video', task_id=task_id)
-        shared.state.job_count = 1
-        err = None
-        res = None
-        t0 = time.time()
+        videojob = None
+        try:
+            progress.start_task(task_id, job_name='LTX')
+            memstats.reset_stats()
+            timer.process.reset()
+            yield None, 'LTX: Loading...'
+            videojob = shared.state.begin('Video', task_id=task_id)
+            shared.state.job_count = 1
+            err = None
+            res = None
+            t0 = time.time()
+        except (Exception, GeneratorExit):
+            progress.finish_task(task_id)
+            if videojob is not None:
+                shared.state.end(videojob)
+            raise
         try:
             res = run(model,
                       prompt=prompt,

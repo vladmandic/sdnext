@@ -83,6 +83,7 @@ declare global {
     selected_gallery_files?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     send_to_kanvas?: (gallery: { data?: string }[]) => void; // ui/ui.ts
     submit?: (...args: unknown[]) => unknown[]; // ui/ui.ts
+    submit_caption?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     submit_control?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     submit_scheduler?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     submit_framepack?: (...args: unknown[]) => unknown[]; // ui/ui.ts
@@ -95,6 +96,7 @@ declare global {
     submit_video_schedule_wrapper?: (...args: unknown[]) => void; // ui/ui.ts
     submit_video_wrapper?: (...args: unknown[]) => void; // ui/ui.ts
     currentImageResolutionimg2img?: (...args: unknown[]) => unknown[]; // ui/ui.ts
+    currentImageResolutiontxt2img?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     currentImageResolutioncontrol?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     switch_to_txt2img?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     switch_to_img2img_tab?: (...args: unknown[]) => void; // ui/ui.ts
@@ -115,8 +117,9 @@ declare global {
     create_submit_args?: (args: unknown[]) => unknown[]; // ui/ui.ts
     selectCheckpoint?: (name: string) => void; // ui/ui.ts
     selectVAE?: (name: string) => void; // ui/ui.ts
-    selectUNet?: (name: string) => void; // ui/ui.ts
+    selectUNet?: (name: string, forcePrimary?: boolean) => void; // ui/ui.ts
     selectReference?: (name: string) => void; // ui/ui.ts
+    selectVideoModel?: (engine: string, model: string) => boolean; // ui/ui.ts
     consumeDesiredVAEName?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     consumeDesiredUNetName?: (...args: unknown[]) => unknown[]; // ui/ui.ts
     getDesiredCheckpointName?: () => string | null; // ui/ui.ts
@@ -145,6 +148,8 @@ declare global {
     showCardDetails?: (event: Event) => void; // ui/extraNetworks.ts
     sortExtraNetworks?: (fixed?: string) => string; // ui/extraNetworks.ts
     selectStyle?: (name: string) => void; // ui/extraNetworks.ts
+    clearAllLora?: () => void; // ui/extraNetworks.ts
+    clearAllStyles?: () => void; // ui/extraNetworks.ts
     getGallerySelectedUrl?: () => string | null; // ui/gallery.ts
     getGallerySelection?: () => { index: number; files: { name?: string; title?: string; src?: string }[] }; // ui/gallery.ts
     gallerySendImage?: (images: unknown) => (string | null)[]; // ui/gallery.ts

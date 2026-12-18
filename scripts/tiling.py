@@ -46,7 +46,7 @@ class TilingScript(scripts_manager.Script):
             numy = gr.Slider(label="Repeat y-axis", value=1, minimum=1, maximum=10, step=1)
         return [tilex, numx, tiley, numy]
 
-    def run(self, p: processing.StableDiffusionProcessing, tilex:bool=False, numx:int=1, tiley:bool=False, numy:int=1): # pylint: disable=arguments-differ, unused-argument
+    def run(self, p: processing.StableDiffusionProcessing, tilex:str='constant', numx:int=1, tiley:str='constant', numy:int=1): # pylint: disable=arguments-differ, unused-argument
         global modex, modey # pylint: disable=global-statement
         supported_model_list = ['sd', 'sdxl']
         if shared.sd_model_type not in supported_model_list:
@@ -74,7 +74,7 @@ class TilingScript(scripts_manager.Script):
         log.info(f'Tiling: x={tilex}:{numx} y={tiley}:{numy}')
         return None
 
-    def after(self, p: processing.StableDiffusionProcessing, processed: processing.Processed, tilex:bool=False, numx:int=1, tiley:bool=False, numy:int=1): # pylint: disable=arguments-differ, unused-argument
+    def after(self, p: processing.StableDiffusionProcessing, processed: processing.Processed, tilex:str='constant', numx:int=1, tiley:str='constant', numy:int=1): # pylint: disable=arguments-differ, unused-argument
         if len(self.conv_layers) == 0:
             return processed
         for cl in self.conv_layers:

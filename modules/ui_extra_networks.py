@@ -18,6 +18,7 @@ from starlette.responses import FileResponse, JSONResponse
 from modules import paths, shared, devices, files_cache, errors, infotext, ui_symbols, ui_components, modelstats
 from modules.logger import log
 from modules.json_helpers import writefile
+from modules.image import IMAGE_EXTENSIONS
 
 
 allowed_dirs = []
@@ -27,7 +28,7 @@ debug = log.trace if os.environ.get('SD_EN_DEBUG', None) is not None else lambda
 
 card_empty = '<div class="card"></div>'
 card_full = '''
-    <div class='card' onclick={card_click} title='{name}' data-page='{page}' data-name='{name}' data-filename='{filename}' data-short='{short}' data-tags='{tags}' data-mtime='{mtime}' data-size='{size}' data-search='{search}' data-version='{version}' style='--data-color: {color}'>
+    <div class='card' onclick={card_click} title='{name}' data-page='{page}' data-name='{name}' data-filename='{filename}' data-short='{short}' data-tags='{tags}' data-mtime='{mtime}' data-size='{size}' data-search='{search}' data-version='{version}' data-pinned='{pinned}' style='--data-color: {color}'>
         <div class='overlay'>
             <div class='name {reference}'>{title}</div>
         </div>
@@ -41,7 +42,7 @@ card_full = '''
     </div>
 '''
 card_list = '''
-    <div class='card card-list' onclick={card_click} title='{name}' data-page='{page}' data-name='{name}' data-filename='{filename}' data-short='{short}' data-tags='{tags}' data-mtime='{mtime}' data-version='{version}' data-size='{size}' data-search='{search}'>
+    <div class='card card-list' onclick={card_click} title='{name}' data-page='{page}' data-name='{name}' data-filename='{filename}' data-short='{short}' data-tags='{tags}' data-mtime='{mtime}' data-version='{version}' data-size='{size}' data-search='{search}' data-pinned='{pinned}'>
         <div style='display: flex'>
             <span class='details' title="Get details" onclick="showCardDetails(event)">&#x1f6c8;</span>&nbsp;
             <div class='name {reference}' style='flex-flow: column'>{title}&nbsp;
@@ -87,7 +88,7 @@ def init_api():
             return FileResponse('ui/assets/missing.png', headers={"Accept-Ranges": "bytes"})
         if fn.startswith('html/') or fn.startswith('models/') or fn.startswith('data/') or fn.startswith('ui/'):
             return FileResponse(fn, headers={"Accept-Ranges": "bytes"})
-        if os.path.splitext(fn)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+        if os.path.splitext(fn)[1].lower() not in IMAGE_EXTENSIONS:
             return JSONResponse({"error": f"file {fn}: not an image file"}, status_code=403)
         return FileResponse(fn, headers={"Accept-Ranges": "bytes"})
 
@@ -188,6 +189,9 @@ class ExtraNetworksPage:
             shared.opts.save()
 
     def refresh(self):
+        pass
+
+    def setup_ui(self, tabname: str):
         pass
 
     def has_file(self, path: str):
@@ -432,21 +436,24 @@ class ExtraNetworksPage:
         self.create_xyz_grid()
         htmls = []
 
-        if len(self.items) > 0 and self.items[0].get('mtime', None) is not None:
+        pinned_items = [item for item in self.items if item.get('pinned')]
+        regular_items = [item for item in self.items if not item.get('pinned')]
+        if len(regular_items) > 0 and regular_items[0].get('mtime', None) is not None:
             if shared.opts.extra_networks_sort == 'Default':
                 pass
             elif shared.opts.extra_networks_sort == 'Name [A-Z]':
-                self.items.sort(key=lambda x: x["name"])
+                regular_items.sort(key=lambda x: x["name"])
             elif shared.opts.extra_networks_sort == 'Name [Z-A]':
-                self.items.sort(key=lambda x: x["name"], reverse=True)
+                regular_items.sort(key=lambda x: x["name"], reverse=True)
             elif shared.opts.extra_networks_sort == 'Date [Newest]':
-                self.items.sort(key=lambda x: x["mtime"], reverse=True)
+                regular_items.sort(key=lambda x: x["mtime"], reverse=True)
             elif shared.opts.extra_networks_sort == 'Date [Oldest]':
-                self.items.sort(key=lambda x: x["mtime"])
+                regular_items.sort(key=lambda x: x["mtime"])
             elif shared.opts.extra_networks_sort == 'Size [Largest]':
-                self.items.sort(key=lambda x: x["size"], reverse=True)
+                regular_items.sort(key=lambda x: x["size"], reverse=True)
             elif shared.opts.extra_networks_sort == 'Size [Smallest]':
-                self.items.sort(key=lambda x: x["size"])
+                regular_items.sort(key=lambda x: x["size"])
+        self.items = pinned_items + regular_items
 
         for item in self.items:
             htmls.append(self.create_html(item, tabname))
@@ -473,6 +480,16 @@ class ExtraNetworksPage:
                 break
         title = basename.replace('_', ' ').strip()
         return title
+
+    def create_action_item(self, name: str, action: str):
+        return {
+            "type": self.title,
+            "name": name,
+            "filename": "",
+            "preview": self.link_preview('ui/assets/clear.png'),
+            "pinned": True,
+            "onclick": '"' + html.escape(action) + '"',
+        }
 
     def create_html(self, item, tabname: str):
         def random_bright_color():
@@ -506,6 +523,7 @@ class ExtraNetworksPage:
                 "search": item.get("search_term", ""),
                 "description": item.get("description") or "",
                 "card_click": item.get("onclick", '"' + html.escape(onclick) + '"'),
+                "pinned": 'true' if item.get('pinned') else '',
                 "mtime": item.get("mtime", 0),
                 "size": item.get("size", 0),
                 "version": item.get("version", ''),
@@ -530,7 +548,7 @@ class ExtraNetworksPage:
             if shared.cmd_opts.test and not os.path.exists(path):
                 log.warning(f'Networks: missing-preview type="{self.name}" fn="{path}"')
             return path
-        exts = ["jpg", "jpeg", "png", "webp", "tiff", "jp2", "jxl"]
+        exts = [ext.lstrip('.') for ext in IMAGE_EXTENSIONS]
         reference_path = os.path.abspath(os.path.join('models', 'Reference'))
         files = list(files_cache.list_files(reference_path, ext_filter=exts, recursive=False))
         if shared.opts.diffusers_dir in path:
@@ -561,7 +579,7 @@ class ExtraNetworksPage:
         t0 = time.time()
         reference_path = os.path.abspath(os.path.join('models', 'Reference'))
         possible_paths = list(set([os.path.dirname(item['filename']) for item in items] + [reference_path]))
-        exts = ["jpg", "jpeg", "png", "webp", "tiff", "jp2", "jxl"]
+        exts = [ext.lstrip('.') for ext in IMAGE_EXTENSIONS]
         all_previews = list(files_cache.list_files(*possible_paths, ext_filter=exts, recursive=False))
         all_previews_fn = [os.path.basename(x) for x in all_previews]
         for item in items:
@@ -690,6 +708,8 @@ def register_pages():
     register_page(ExtraNetworksPageWildcards())
     from modules.ui_extra_networks_unet import ExtraNetworksPageUNets
     register_page(ExtraNetworksPageUNets())
+    from modules.ui_extra_networks_video import ExtraNetworksPageVideo
+    register_page(ExtraNetworksPageVideo())
     if shared.opts.latent_history > 0:
         from modules.ui_extra_networks_history import ExtraNetworksPageHistory
         register_page(ExtraNetworksPageHistory())
@@ -704,7 +724,7 @@ def get_pages(title: str | None = None):
     visible = shared.opts.extra_networks
     pages: list[ExtraNetworksPage] = []
     if 'All' in visible or visible == []: # default en sort order
-        visible = ['Model', 'Lora', 'Finetune', 'Style', 'Wildcards', 'Embedding', 'VAE', 'History', 'Hypernetwork']
+        visible = ['Model', 'Video', 'Lora', 'Finetune', 'Style', 'Wildcards', 'Embedding', 'VAE', 'History', 'Hypernetwork']
 
     titles = [page.title for page in shared.extra_networks]
     if title is None:
@@ -881,6 +901,7 @@ def create_ui(container, button_parent: gr.Button, tabname: str, skip_indexing =
             with gr.Tab(page.title, id=page.title.lower().replace(" ", "_"), elem_classes="extra-networks-tab") as tab:
                 page_html = gr.HTML(page.patch(page.html, tabname), elem_id=f'{tabname}{page.name}_extra_page', elem_classes="extra-networks-page")
                 ui.pages.append(page_html)
+                page.setup_ui(tabname)
                 tab.select(ui_tab_change, _js="getENActivePage", inputs=[ui.button_details], outputs=[ui.button_scan, ui.button_save, ui.button_model])
 
     def fn_save_img(image):
@@ -910,7 +931,7 @@ def create_ui(container, button_parent: gr.Button, tabname: str, skip_indexing =
         return image
 
     def fn_delete_img(_image):
-        preview_extensions = ["jpg", "jpeg", "png", "webp", "tiff", "jp2", "jxl"]
+        preview_extensions = [ext.lstrip('.') for ext in IMAGE_EXTENSIONS]
         fn = os.path.splitext(ui.last_item.filename)[0]
         for file in [f'{fn}{mid}{ext}' for ext in preview_extensions for mid in ['.thumb.', '.preview.', '.']]:
             if os.path.exists(file):
@@ -935,7 +956,7 @@ def create_ui(container, button_parent: gr.Button, tabname: str, skip_indexing =
         if ui.last_item is None:
             return desc
         basename = os.path.splitext(ui.last_item.filename)[0]
-        extensions = ['.safetensors', '.ckpt', '.txt', '.json', '.thumb.jpg', '.jpg', '.jpeg', '.png', '.webp', '.tiff', '.jp2', '.jxl', '.heif', '.heic', '.gif']
+        extensions = ['.safetensors', '.ckpt', '.txt', '.json', '.thumb.jpg', *IMAGE_EXTENSIONS]
         candidates = []
         for ext in extensions:
             fn = basename + ext

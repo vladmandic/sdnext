@@ -36,7 +36,7 @@ if ["%VENV_DIR%"] == ["-"] goto :skip_venv
 if ["%SKIP_VENV%"] == ["1"] goto :skip_venv
 if "%use_uv%" == "1" (
     where uv >nul 2>&1
-    if %ERRORLEVEL% neq 0 (
+    if errorlevel 1 (
         echo Warning: uv is not installed, falling back to python venv
         set use_uv=0
     )
@@ -94,7 +94,7 @@ type tmp\stdout.txt
 
 :show_stderr
 for /f %%i in ("tmp\stderr.txt") do set size=%%~zi
-if %size% equ 0 goto :show_stderr
+if %size% equ 0 goto :endofscript
 echo.
 echo stderr:
 type tmp\stderr.txt

@@ -41,6 +41,7 @@ class GoogleOmniVideoPipeline:
     def __init__(self, model_name: str):
         self.model = model_name
         self.client = None
+        self.api_key = None
         google_requirements()
         log.debug(f'Load model: type=GoogleOmni model="{model_name}"')
 
@@ -56,6 +57,8 @@ class GoogleOmniVideoPipeline:
         has_project = project_id and len(project_id) > 0
         has_location = location_id and len(location_id) > 0
 
+        if has_api_key:
+            self.api_key = api_key
         if use_vertexai:
             if has_api_key and (has_project or has_location):
                 # Invalid: can't have both api_key AND project/location
@@ -87,7 +90,8 @@ class GoogleOmniVideoPipeline:
     def __call__(self, prompt: list[str], width: int, height: int, image: Image.Image = None):
         if isinstance(prompt, list) and len(prompt) > 0:
             prompt = prompt[0]
-        if self.client is None:
+        from modules.shared import opts
+        if (self.client is None) or (opts.google_api_key != self.api_key):
             args = self.get_args()
             if args is None:
                 return None

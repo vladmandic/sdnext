@@ -236,9 +236,11 @@ def save_files(js_data, files, html_info, index):
                     image = Image.open(fullfn)
                     info, _ = images.read_info_from_image(image)
                     filename_txt = f"{os.path.splitext(tgt_filename)[0]}.txt"
-                    with open(filename_txt, "w", encoding="utf8") as file:
+                    with open(filename_txt, "x", encoding="utf8") as file:
                         file.write(f"{info}\n")
                     log.debug(f'Save: text="{filename_txt}"')
+                except FileExistsError:
+                    log.warning(f'Save: text="{filename_txt}" already exists, skipping write')
                 except Exception as e:
                     log.warning(f'Image description save failed: {filename_txt} {e}')
             script_callbacks.image_save_btn_callback(tgt_filename)

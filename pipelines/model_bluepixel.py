@@ -10,12 +10,11 @@ def load_bluepixel(checkpoint_info, diffusers_load_config=None):
     if diffusers_load_config is None:
         diffusers_load_config = {}
     repo_id = sd_models.path_to_repo(checkpoint_info)
-    if repo_id is None or repo_id.lower() == 'none':
-        return None
     sd_models.hf_auth_check(checkpoint_info)
-
     load_args, _quant_args = model_quant.get_dit_args(diffusers_load_config)
     log.debug(f'Load model: type=BluePixel repo="{repo_id}" config={diffusers_load_config} offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype} args={load_args}')
+    if repo_id is None or repo_id.lower() == 'none':
+        return None
 
     from pipelines import bluepixel
     from pipelines.flux2_klein import FLUX2_KLEIN_SPEC

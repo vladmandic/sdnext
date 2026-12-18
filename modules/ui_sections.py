@@ -82,6 +82,8 @@ def create_toprow(
                 styles_btn_select.click(_js="applyStyles", fn=parse_style, inputs=[styles], outputs=[styles], show_progress='hidden')
                 styles_btn_apply.click(fn=apply_styles, inputs=[prompt, negative_prompt, styles], outputs=[prompt, negative_prompt, styles], show_progress='hidden')
                 styles_btn_save.click(fn=lambda: None, _js='() => quickSaveStyle()', inputs=[], outputs=[], show_progress='hidden')
+                styles_btn_clear = gr.Button(visible=False, elem_id=f"{id_part}_styles_clear")
+                styles_btn_clear.click(fn=lambda: gr.Dropdown.update(value=[]), inputs=[], outputs=[styles], show_progress='hidden')
     return prompt, styles, negative_prompt, submit, reprocess, button_paste, button_extra, token_counter, token_button, negative_token_counter, negative_token_button, schedule
 
 
@@ -146,7 +148,7 @@ def create_advanced_inputs(tab):
             with gr.Row():
                 clip_skip = gr.Slider(label='CLiP skip', value=1, minimum=0, maximum=12, step=0.1, elem_id=f"{tab}_clip_skip", interactive=shared.opts.clip_skip_enabled)
             with gr.Row(elem_id=f"{tab}_vae_options"):
-                vae_type = gr.Dropdown(label='VAE type', choices=['Full', 'Tiny', 'Remote'], value='Full', elem_id=f"{tab}_vae_type")
+                vae_type = gr.Dropdown(label='VAE type', choices=['Full', 'Tiny'], value='Full', elem_id=f"{tab}_vae_type")
             with gr.Row(elem_id=f"{tab}_advanced_options"):
                 tiling = gr.Checkbox(label='Texture tiling', value=False, elem_id=f"{tab}_tiling")
                 hidiffusion = gr.Checkbox(label='HiDiffusion', value=False, elem_id=f"{tab}_hidiffusion")

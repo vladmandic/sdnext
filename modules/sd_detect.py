@@ -137,8 +137,6 @@ def guess_by_name(fn, current_guess):
         new_guess = 'Qwen21'
     elif 'qwen' in fn.lower() or 'firered' in fn.lower() or 'unipic3' in fn.lower():
         new_guess = 'Qwen'
-    elif 'nextstep' in fn.lower():
-        new_guess = 'NextStep'
     elif 'kandinsky-2-1' in fn.lower():
         new_guess = 'Kandinsky21'
     elif 'kandinsky-2-2' in fn.lower():
@@ -175,6 +173,8 @@ def guess_by_name(fn, current_guess):
         new_guess = 'ZImage'
     elif 'krea-2' in fn.lower() or 'krea2' in fn.lower():
         new_guess = 'Krea2'
+    elif 'ideogram-4.6' in fn.lower() or 'ideogram46' in fn.lower() or 'ideogram_4_6' in fn.lower():
+        new_guess = 'Ideogram46'
     elif 'ideogram' in fn.lower():
         new_guess = 'Ideogram4'
     elif 'longcat-image' in fn.lower():

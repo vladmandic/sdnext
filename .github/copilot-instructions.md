@@ -30,8 +30,16 @@ This file contains general guidelines for contributing to the SD.Next codebase, 
 1. Verify the user instruction against relevant guidelines in this file and linked instruction files before proceeding.
 2. If the instruction conflicts with any guideline, do not proceed. Explain which guideline(s) it conflicts with and how to adjust the instruction to comply.
 3. Ask a follow-up only when unresolved ambiguity materially affects behavior, scope, or safety; otherwise make a reasonable assumption and state it.
-4. When giving feedback, name the applicable guideline(s) and explain how each one applies.
-5. If the instruction is clear and compliant, proceed and keep resulting changes aligned with project coding style, conventions, and structure.
+4. Before starting a change expected to be large in scope (for example, broad multi-file edits, a refactor, or work likely to touch hundreds or thousands of lines), warn the user and ask for confirmation. Do not begin the large change until the user confirms.
+5. When giving feedback, name the applicable guideline(s) and explain how each one applies.
+6. If the instruction is clear and compliant, proceed and keep resulting changes aligned with project coding style, conventions, and structure.
+
+## Task Execution
+
+- Treat audits, scans, reviews, and report requests as read-only unless the user explicitly authorizes implementation. Deliver the requested findings before making fixes or moving to a later phase.
+- For a requested fix, change only what is necessary to address it. Do not add collateral documentation, assets, renames, or refactors unless requested or required for the fix.
+- Verify behavior from the target-specific implementation, supplied examples, or authoritative contract before coding. Do not infer formats or lifecycle semantics from analogous components without checking; preserve explicitly stated edge cases and ask when behavior is unclear.
+- When given an error, start with the matching tool and narrow command. Use the repository environment and relevant checker (for example, the venv for Python or the appropriate ESLint target for UI); do not run unrelated lint suites or install a tool before confirming it is unavailable in that environment.
 
 ## Language Guidelines
 
@@ -49,13 +57,13 @@ This file contains general guidelines for contributing to the SD.Next codebase, 
 
 ## Checks
 
-- `pre-commit` hooks which checks line-endings and other formatting issues, configured in `.pre-commit-config.yaml` and executed with `pnpm precommit`.
-- `codespell` for checking spelling errors in code and documentation, executed via `pnpm codespell`.
-- `eslint` configured for both core and UI code and executed via `pnpm eslint:core`, `pnpm eslint:modernui` or `pnpm eslint:kanvas` (depending on module).
-- `ruff` for Python linting, with configurations in `pyproject.toml` and executed via `pnpm ruff`.
-- `pylint` for Python linting, with configurations in `pyproject.toml` and executed via `pnpm pylint`.
-- `ty` for Python type checking, with configurations in `pyproject.toml` and executed via `pnpm ty`.
-- `pyright` for Python type checking, with configurations in `pyproject.toml` and executed via `pnpm pyright`.
+- `pre-commit` hooks which checks line-endings and other formatting issues, configured in `.pre-commit-config.yaml` and executed with `pnpm lint:precomit`.
+- `codespell` for checking spelling errors in code and documentation, executed via `pnpm lint:codespell`.
+- `eslint` configured for both core and UI code and executed via `pnpm lint:ui`, `pnpm lint:modernui` or `pnpm lint:kanvas` (depending on module).
+- `ruff` for Python linting, with configurations in `pyproject.toml` and executed via `pnpm lint:ruff`.
+- `pylint` for Python linting, with configurations in `pyproject.toml` and executed via `pnpm lint:pylint`.
+- `ty` for Python type checking, with configurations in `pyproject.toml` and executed via `pnpm lint:ty`.
+- `pyright` for Python type checking, with configurations in `pyproject.toml` and executed via `pnpm lint:pyright`.
 
 Full linting and typechecking suite is executed using `test/lint.sh`.  
 SDNext initialization and startup is tested using `./webui.sh --test`.  
@@ -96,4 +104,4 @@ SDNext initialization and startup is tested using `./webui.sh --test`.
 
 ## Repo-Local Skills
 
-Repo-local skills are indexed in `skills/README.md`; use that file as the canonical list. Update the index when adding or changing a skill.
+Repo-local skills are indexed in `.github/skills/README.md`; use that file as the canonical list. Update the index when adding or changing a skill.

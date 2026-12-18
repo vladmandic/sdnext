@@ -8,13 +8,12 @@ None
 
 ### Roadmap
 
-- OpenAI API interface for image generation, @vladmandic
+- OpenAI API image interface for control, @vladmandic
+- OpenAI API completion interface for chat, @vladmandic
 - Integrate natural language image search: [ImageDB](https://github.com/vladmandic/imagedb), @vladmandic
 - Support cloud providers, @CalamitousFelicitousness
 - Automated testing and integrate models repo, @CalamitousFelicitousness
 - Video: unify execution path for ui and api
-- Video: support finetunes
-- Video: use Networks/Reference instead of custom, @vladmandic
 - Video: implement LTX2DFRPipeline
 - Video: upscaling LTX-Upscaler
 - Video: upscaling [MiniMax-Upscaler](https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler)
@@ -24,8 +23,6 @@ None
 
 ### OnHold
 
-- LoRA add OMI format support for SD35/FLUX.1
-- Remote Text-Encoder support, sidelined for the moment
 - Auto handle scheduler `prediction_type`
 - Multi-user support
 - Settings profile manager
@@ -37,8 +34,6 @@ None
 ## New models / Pipelines
 
 ### Image
-
-- [Nemotron-Labs-Image-30B-A3B](https://huggingface.co/nvidia/Nemotron-Labs-Image-30B-A3B)
 
 ### Video
 
@@ -109,10 +104,11 @@ None
 
 ### Rejected
 
-- [Mugen](https://huggingface.co/CabalResearch/Mugen) (sdxl with flux vae experiment, not clean)
-- [Liquid](https://github.com/FoundationVision/Liquid) (autoregressive, not clean)
-- [SenseNova-U1.5](https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT) (custom multi-modal)
-- [Iris-3B](https://huggingface.co/speridlabs/iris-3b)
+- [Nemotron-Labs-Image-30B-A3B](https://huggingface.co/nvidia/Nemotron-Labs-Image-30B-A3B): requires vllm
+- [Mugen](https://huggingface.co/CabalResearch/Mugen): sdxl with flux vae experiment, not clean
+- [Liquid](https://github.com/FoundationVision/Liquid): autoregressive, not clean
+- [SenseNova-U1.5](https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT): custom multi-modal
+- [Iris-3B](https://huggingface.co/speridlabs/iris-3b): custom pixel-space with custom sampling loop
 
 ## Code TODO
 
@@ -127,5 +123,4 @@ modules/sd_hijack_hypertile.py:TODO hypertile: vae breaks when using non-standar
 modules/sd_samplers_diffusers.py:TODO enso-required
 modules/ui_models_load.py:TODO loader: load receipe
 modules/ui_models_load.py:TODO loader: save receipe
-pipelines/objectclear/pipeline_objectclear.py:TODO: Logic should ideally just be moved out of the pipeline
 ```

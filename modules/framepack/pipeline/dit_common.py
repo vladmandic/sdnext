@@ -1,7 +1,12 @@
 import torch
 import accelerate.accelerator
 
-from diffusers.models.normalization import RMSNorm, LayerNorm, FP32LayerNorm, AdaLayerNormContinuous
+from diffusers.models.normalization import RMSNorm, FP32LayerNorm, AdaLayerNormContinuous
+
+try:
+    from diffusers.models.normalization import LayerNorm
+except ImportError:
+    LayerNorm = torch.nn.LayerNorm
 
 
 accelerate.accelerator.convert_outputs_to_fp32 = lambda x: x

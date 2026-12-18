@@ -262,7 +262,12 @@ class Krea2Pipeline(DiffusionPipeline, FromSingleFileMixin):
                     cb_kwargs = {}
                     if "latents" in (callback_on_step_end_tensor_inputs or ["latents"]):
                         cb_kwargs["latents"] = rearrange(img, "b (h w) (c ph pw) -> b c (h ph) (w pw)", h=grid_h, w=grid_w, ph=self.patch, pw=self.patch)
-                    callback_on_step_end(self, i, t, cb_kwargs)
+                    cb_out = callback_on_step_end(self, i, t, cb_kwargs)
+                    if cb_out is None:
+                        cb_out = cb_kwargs
+                    if "latents" in cb_out and cb_out["latents"] is not None:
+                        # apply callback modifications (e.g. inpaint mask blending) back to the packed tokens
+                        img = rearrange(cb_out["latents"], "b c (h ph) (w pw) -> b (h w) (c ph pw)", h=grid_h, w=grid_w, ph=self.patch, pw=self.patch)
                 progress_bar.update()
 
         latent = rearrange(img, "b (h w) (c ph pw) -> b c (h ph) (w pw)", h=grid_h, w=grid_w, ph=self.patch, pw=self.patch)

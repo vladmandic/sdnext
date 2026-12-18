@@ -1,12 +1,13 @@
 import os
 import sys
 import json
+import time
 import queue
 import datetime as dt
 import threading
-import numpy as np
-import piexif.helper
-from PIL import Image, PngImagePlugin, ImageCms
+import unicodedata
+from pathlib import Path
+from PIL import Image
 from modules import shared, script_callbacks, errors, paths
 from modules.logger import log
 from modules.image.grid import check_grid_size
@@ -16,7 +17,6 @@ from modules.image.namegen import FilenameGenerator
 debug = log.trace if os.environ.get('SD_PATH_DEBUG', None) is not None else lambda *args, **kwargs: None
 debug_enabled = os.environ.get('SD_SAVE_DEBUG', None) is not None
 debug_save = log.trace if os.environ.get('SD_SAVE_DEBUG', None) is not None else lambda *args, **kwargs: None
-capabilities = {}
 
 
 # monkey-patch pil so it works with lru_cache
@@ -70,157 +70,21 @@ def append_save_log(filename: str, exifinfo: str):
     log.info(f'Save: json="{fn}" records={idx + 1}')
 
 
-def save_image_to_file(image, fn, image_format, exifinfo='', pnginfo=None, metadata=True, raw=None):
+def save_image_to_file(image, fn, image_format, exifinfo='', pnginfo=None, metadata=True, raw=None, lossless:bool|None=None):
     fmt = (image_format or 'PNG').upper()
     if fmt == 'JPG':
         fmt = 'JPEG'
     elif fmt == 'JPEG2000':
         fmt = 'JP2'
+    lossless = shared.opts.image_lossless if lossless is None else lossless
 
-    exifinfo_dump = piexif.helper.UserComment.dump(exifinfo or '', encoding="unicode")
-    exif_bytes = piexif.dump({"Exif": {piexif.ExifIFD.UserComment: exifinfo_dump}}) if metadata else None
-    save_args = {}
-    saved = False
-
-    if shared.opts.image_max_depth or shared.opts.image_max_hdr:
-        global capabilities # pylint: disable=global-statement
-        if not capabilities:
-            try:
-                from modules.image.save_max import check_imagecodecs_capabilities
-                ver, capabilities = check_imagecodecs_capabilities()
-                log.debug(f"Save: imagecodecs={ver} capabilities={capabilities}")
-            except Exception as e:
-                log.warning(f"Save: {e}")
-                if debug_enabled:
-                    errors.display(e, 'save')
-        if debug_enabled:
-            log.debug(f"Save: fmt={fmt} capabilities={capabilities.get(fmt, False)}")
-        if capabilities.get(fmt, False):
-            try:
-                from modules.image.save_max import save_image_max
-                save_image_max(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, hdr=shared.opts.image_max_hdr)
-                saved = True
-            except Exception as e:
-                capabilities[fmt] = False
-                log.warning(f"Save: {e}")
-                if debug_enabled:
-                    if raw is not None:
-                        log.warning(f'Save: shape={raw.shape} dtype={raw.dtype} fmt={fmt}')
-                    errors.display(e, 'save')
-
-    if fmt == 'PNG':
-        pnginfo_data = PngImagePlugin.PngInfo()
-        for key, value in (pnginfo or {}).items():
-            if key not in {'icc_profile', 'exif'}:
-                pnginfo_data.add_text(key, str(value))
-        save_args = {
-            'compress_level': 6,
-            'pnginfo': pnginfo_data if metadata else None,
-        }
-    elif fmt == 'JPEG':
-        if image.mode == 'RGBA':
-            log.warning('Save: removing alpha channel')
-            image = image.convert("RGB")
-        elif image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("L")
-        elif image.mode not in {'RGB', 'L'}:
-            image = image.convert("RGB")
-        save_args = {
-            'optimize': True,
-            'quality': shared.opts.jpeg_quality,
-        }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
-    elif fmt == 'WEBP':
-        if image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("RGB")
-        elif image.mode not in {'RGB', 'RGBA', 'L', 'LA'}:
-            image = image.convert("RGB")
-        save_args = {
-            'optimize': True,
-            'quality': shared.opts.jpeg_quality,
-            'lossless': shared.opts.webp_lossless,
-        }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
-    elif fmt == 'TIFF':
-        if image.mode == 'P':
-            image = image.convert("RGB")
-        save_args = {
-            'compression': 'tiff_adobe_deflate',
-        }
-        if metadata and exifinfo:
-            from PIL.TiffImagePlugin import ImageFileDirectory_v2
-            tiffinfo = ImageFileDirectory_v2()
-            tiffinfo[270] = str(exifinfo)
-            save_args['tiffinfo'] = tiffinfo
-    elif fmt == 'JP2':
-        fmt = 'JPEG2000'
-        if image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("RGB")
-        elif image.mode not in {'RGB', 'RGBA', 'L'}:
-            image = image.convert("RGB")
-        if shared.opts.webp_lossless or shared.opts.jpeg_quality >= 100:
-            save_args = {
-                'irreversible': False,
-            }
-        else:
-            # Map quality 1..99 to compression ratio ~100..1
-            rate = max(1.0, (100 - shared.opts.jpeg_quality) * 0.5)
-            save_args = {
-                'irreversible': True,
-                'quality_mode': 'rates',
-                'quality_layers': [rate],
-            }
-    elif fmt == 'JXL':
-        if image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("RGB")
-        if image.mode not in {'RGB', 'RGBA'}:
-            image = image.convert("RGBA")
-        save_args = {
-            'quality': shared.opts.jpeg_quality,
-            'lossless': shared.opts.webp_lossless,
-        }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
-    elif fmt == 'HEIF':
-        if image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("RGB")
-        if image.mode not in {'RGB', 'RGBA'}:
-            image = image.convert("RGB")
-        save_args = {
-            'quality': -1 if shared.opts.webp_lossless else shared.opts.jpeg_quality,
-        }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
-    elif fmt == 'AVIF':
-        if image.mode == 'I;16':
-            image = image.point(lambda p: p * 0.0038910505836576).convert("RGB")
-        if image.mode not in {'RGB', 'RGBA'}:
-            image = image.convert("RGB")
-        srgb_profile = ImageCms.createProfile("sRGB")
-        icc_profile = ImageCms.ImageCmsProfile(srgb_profile).tobytes()
-        save_args = {
-            'quality': shared.opts.jpeg_quality,
-            'range': 'full',
-            'subsampling': '4:2:0',
-            'speed': 4,
-            'icc_profile': icc_profile,
-        }
-        if exif_bytes:
-            save_args['exif'] = exif_bytes
-    elif fmt == 'EXR':
-        from modules.image.exr import save_exr
-        rgb = raw if raw is not None else np.asarray(image.convert('RGB'), dtype=np.float32) / 255.0
-        linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-        save_exr(fn, linear, 'rec.709')
-        saved = True
+    if shared.opts.image_advanced:
+        from modules.image.save_max import save_image_max
+        save_image_max(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, lossless=lossless)
     else:
-        save_args = {'quality': shared.opts.jpeg_quality}
+        from modules.image.save_std import save_image_std
+        save_image_std(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, lossless=lossless)
 
-    if not saved:
-        debug_save(f'Save args: {save_args}')
-        image.save(fn, format=fmt, **save_args)
     return image
 
 
@@ -239,7 +103,7 @@ def atomically_save_image():
             if extension[0] != '.': # add dot if missing
                 extension = '.' + extension
             try:
-                image_format = 'EXR' if extension.lower() == '.exr' else Image.registered_extensions()[extension]
+                image_format = 'EXR' if extension.lower() == '.exr' else Image.registered_extensions()[extension.lower()]
             except Exception:
                 log.warning(f'Save: unknown image format: {extension}')
                 image_format = 'JPEG'
@@ -247,28 +111,37 @@ def atomically_save_image():
             # additional metadata saved in files
             if shared.opts.save_txt and len(exifinfo) > 0:
                 try:
-                    with open(filename_txt, "w", encoding="utf8") as file:
+                    with open(filename_txt, "x", encoding="utf8") as file:
                         file.write(f"{exifinfo}\n")
                     log.info(f'Save: text="{filename_txt}" len={len(exifinfo)}')
+                except FileExistsError:
+                    log.warning(f'Save: text="{filename_txt}" already exists, skipping write')
                 except Exception as e:
                     log.warning(f'Save failed: description={filename_txt} {e}')
 
             # actual save
+            image = None
+            t = time.time()
             try:
                 image = save_image_to_file(params.image, fn, image_format, exifinfo=exifinfo, pnginfo=params.pnginfo, metadata=shared.opts.image_metadata, raw=params.raw)
             except Exception as e:
                 log.error(f'Save failed: file="{fn}" format={image_format} {e}')
                 errors.display(e, 'Image save')
-            size = os.path.getsize(fn) if os.path.exists(fn) else 0
-            what = 'grid' if is_grid else 'image'
-            log.info(f'Save: {what}="{fn}" type={image_format} width={image.width} height={image.height} size={size} max={shared.opts.image_max_depth} hdr={shared.opts.image_max_hdr} quality={shared.opts.jpeg_quality}')
-            savejob.outputs.append(fn)
+            if image is None:
+                log.error(f'Save failed: file="{fn}" format={image_format} image is None')
+            else:
+                t = time.time() - t
+                size = os.path.getsize(fn) if os.path.exists(fn) else 0
+                what = 'grid' if is_grid else 'image'
+                method = 'imagecodecs' if shared.opts.image_advanced else 'pil'
+                log.info(f'Save: {what}="{fn}" type={image_format} width={image.width} height={image.height} size={size} depth={shared.opts.image_max_depth} hdr={shared.opts.image_max_hdr} lossless={shared.opts.image_lossless} quality={shared.opts.image_quality} compression={shared.opts.image_compression} method={method} time={t:.3f}')
+                savejob.outputs.append(fn)
 
-            if shared.opts.save_log_fn != '' and len(exifinfo) > 0:
-                try:
-                    append_save_log(filename, exifinfo)
-                except Exception as e:
-                    log.error(f'Save failed: json="{shared.opts.save_log_fn}" {e}')
+                if shared.opts.save_log_fn != '' and len(exifinfo) > 0:
+                    try:
+                        append_save_log(filename, exifinfo)
+                    except Exception as e:
+                        log.error(f'Save failed: json="{shared.opts.save_log_fn}" {e}')
         except Exception as e: # one failed save must not stop the thread every later save waits on
             log.error(f'Save failed: file="{filename}{extension}" {e}')
             errors.display(e, 'Image save')
@@ -287,7 +160,7 @@ def save_image(image,
                basename='',
                seed=None,
                prompt=None,
-               extension=shared.opts.samples_format,
+               extension=None,
                info=None,
                grid=False,
                pnginfo_section_name='parameters',
@@ -315,27 +188,23 @@ def save_image(image,
     namegen = FilenameGenerator(p, seed, prompt, image, grid=grid)
     suffix = suffix if suffix is not None else ''
     basename = '' if basename is None else basename
+    dirname = ''
     if save_to_dirs is not None and isinstance(save_to_dirs, str) and len(save_to_dirs) > 0:
         dirname = save_to_dirs
-        path = os.path.join(path, dirname)
     elif shared.opts.save_to_dirs:
         dirname = namegen.apply(shared.opts.directories_filename_pattern or "[prompt_words]")
-        path = os.path.join(path, dirname)
     if forced_filename is None:
-        if shared.opts.samples_filename_pattern and len(shared.opts.samples_filename_pattern) > 0:
-            file_decoration = shared.opts.samples_filename_pattern
-        else:
-            file_decoration = "[seq]-[prompt_words]"
-        file_decoration = namegen.apply(file_decoration)
-        file_decoration += suffix
-        if file_decoration.startswith(basename):
-            basename = ''
-        filename = os.path.join(path, f"{file_decoration}.{extension}") if basename == '' else os.path.join(path, f"{basename}-{file_decoration}.{extension}")
-    else:
-        forced_filename += suffix
-        if forced_filename.startswith(basename):
-            basename = ''
-        filename = os.path.join(path, f"{forced_filename}.{extension}") if basename == '' else os.path.join(path, f"{basename}-{forced_filename}.{extension}")
+        pattern = shared.opts.samples_filename_pattern or "[seq]-[prompt_words]"
+        forced_filename = namegen.apply(pattern)
+    decoration = forced_filename + suffix
+    if basename and not decoration.startswith(basename):
+        decoration = f"{basename}-{decoration}"
+    subdir, stem = os.path.split(unicodedata.normalize('NFKC', decoration))
+    folders = (Path(unicodedata.normalize('NFKC', dirname)), Path(subdir))
+    directories = tuple(part for folder in folders for part in folder.parts[bool(folder.anchor):])
+    extension = shared.opts.samples_format if extension is None else extension
+    extension = unicodedata.normalize('NFKC', f'.{extension}').strip()
+    filename = namegen.image_path(base, directories, stem, extension)
     pnginfo = existing_info or {}
     if info is None:
         info = image.info.get(pnginfo_section_name, '')
@@ -343,20 +212,18 @@ def save_image(image,
         pnginfo[pnginfo_section_name] = info
 
     params = script_callbacks.ImageSaveParams(image, p, filename, pnginfo, raw=raw)
-    params.filename = namegen.sanitize(filename, base=base)
     dirname = os.path.dirname(params.filename)
     if dirname is not None and len(dirname) > 0:
         os.makedirs(dirname, exist_ok=True)
-    params.filename = namegen.sequence(params.filename)
-    params.filename = namegen.sanitize(params.filename, base=base)
     # callbacks
     script_callbacks.before_image_saved_callback(params)
     exifinfo = params.pnginfo.get('UserComment', '')
     exifinfo = exifinfo + ', ' if len(exifinfo) > 0 else ''
     exifinfo += params.pnginfo.get(pnginfo_section_name, '')
-    filename, extension = os.path.splitext(params.filename)
-    filename_txt = f"{filename}.txt" if shared.opts.save_txt and len(exifinfo) > 0 else None
-    save_queue.put((params, filename, extension, exifinfo, filename_txt, grid)) # actual save is executed in a thread that polls data from queue
+    _, file_ext = os.path.splitext(os.path.basename(params.filename))
+    extension = extension if os.fspath(params.filename) == filename and filename.endswith(extension) else file_ext
+    filename_txt = f"{os.fspath(params.filename).removesuffix(file_ext)}.txt" if shared.opts.save_txt and len(exifinfo) > 0 else None
+    save_queue.put((params, os.fspath(params.filename).removesuffix(extension), extension, exifinfo, filename_txt, grid)) # actual save is executed in a thread that polls data from queue
     save_queue.join()
     if not hasattr(params.image, 'already_saved_as'):
         debug(f'Image marked: "{params.filename}"')

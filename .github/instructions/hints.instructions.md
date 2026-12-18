@@ -46,5 +46,5 @@ Hint strings render as HTML. Use this small set of inline tags to keep hints sca
 ## Validation
 
 1. Validate JSON syntax with `jq empty ui/locale/locale_en.json`.
-2. Lint with `pnpm eslint -- ui/locale/locale_en.json` (silent success).
-3. See `wiki/Hints.md` for the wiki-facing version of these rules.
+2. Lint with `pnpm exec eslint -- ui/locale/locale_en.json` (silent success).
+3. See `wiki/Dev-Hints.md` for the wiki-facing version of these rules.

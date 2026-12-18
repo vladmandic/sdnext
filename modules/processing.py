@@ -138,6 +138,7 @@ def process_images(p: StableDiffusionProcessing) -> Processed | None:
     debug(f'Process images: class={p.__class__.__name__} {vars(p)}')
     if shared.sd_model is None:
         log.warning('Aborted: op=process model not loaded')
+        shared.state.fail('model not loaded')
         return None
     if not hasattr(shared.sd_model, 'sd_checkpoint_info'):
         log.error('Aborted: op=process incomplete model')
@@ -172,9 +173,6 @@ def process_images(p: StableDiffusionProcessing) -> Processed | None:
         if p.override_settings.get('sd_vae', None) is not None:
             if p.override_settings.get('sd_vae', None) == 'TAESD':
                 p.vae_type = 'Tiny'
-                p.override_settings.pop('sd_vae', None)
-            if p.override_settings.get('sd_vae', None) == 'REPA-E':
-                p.vae_type = 'Repa'
                 p.override_settings.pop('sd_vae', None)
         if p.override_settings.get('Hires upscaler', None) is not None:
             p.enable_hr = True
@@ -276,9 +274,9 @@ def process_init(p: StableDiffusionProcessing):
             else:
                 p.all_seeds = []
                 if p.all_prompts is not None:
+                    random_seed = get_fixed_seed(p.seed) # resolve the random base once so batch items derive from it deterministically
                     for i in range(len(p.all_prompts)):
-                        seed = get_fixed_seed(p.seed)
-                        p.all_seeds.append(int(seed) + i)
+                        p.all_seeds.append(int(random_seed) + i)
     if reset_prompts:
         if not hasattr(p, 'keep_prompts'):
             p.all_prompts, p.all_negative_prompts = shared.prompt_styles.apply_styles_to_prompts(p.all_prompts, p.all_negative_prompts, p.styles, p.all_seeds, p=p)
@@ -306,6 +304,7 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
     """Finish a batch of samples: detailer, corrections, script hooks, grading, resize, infotext and save; `save_only` is for images that already went through it once."""
     out_images = []
     out_infotexts = []
+    info_cache = {}
     if not isinstance(samples, list):
         return samples, []
     for i, sample in enumerate(samples):
@@ -323,14 +322,19 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
                 log.warning(f'Processing: images={image} contains multiple images using first one only')
             image = image[0]
 
+        def get_info(idx): # infotext depends only on prompts/seeds/index and is built at most once per image
+            if idx not in info_cache:
+                info_cache[idx] = create_infotext(p, p.prompts, p.seeds, index=idx)
+            return info_cache[idx]
+
         if not shared.state.interrupted and not shared.state.skipped and not save_only:
 
             if p.detailer_enabled:
                 p.ops.append('detailer')
                 if not p.do_not_save_samples and get_opt(p, 'save_images_before_detailer'):
-                    info = create_infotext(p, p.prompts, p.seeds, index=i)
+                    info = get_info(i)
                     images.save_image(image, path=p.outpath_samples, basename="", seed=p.seeds[i], prompt=p.prompts[i], extension=get_opt(p, 'samples_format'), info=info, p=p, suffix="-before-detailer")
-                sample = shared.detailer.restore(sample, p)
+                sample, detailer_raw = shared.detailer.restore(sample, p, raw_image=samples[i])
                 if isinstance(sample, list):
                     if len(sample) > 0:
                         image = sample[0] if isinstance(sample[0], Image.Image) else Image.fromarray(sample[0])
@@ -340,12 +344,14 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
                         out_infotexts.append("Detailer annotations")
                 elif sample is not None:
                     image = sample if isinstance(sample, Image.Image) else Image.fromarray(sample)
+                if detailer_raw is not None:
+                    samples[i] = detailer_raw
 
             if p.color_corrections is not None and i < len(p.color_corrections):
                 p.ops.append('color')
                 if not p.do_not_save_samples and get_opt(p, 'save_images_before_color_correction'):
                     image_without_cc = apply_overlay(image, p.paste_to, i, p.overlay_images)
-                    info = create_infotext(p, p.prompts, p.seeds, index=i)
+                    info = get_info(i)
                     images.save_image(image_without_cc, path=p.outpath_samples, basename="", seed=p.seeds[i], prompt=p.prompts[i], extension=get_opt(p, 'samples_format'), info=info, p=p, suffix="-before-color-correct")
                 method = p.color_correction_method if p.color_correction_method is not None else getattr(shared.opts, 'color_correction_method', 'histogram')
                 image = apply_color_correction(p.color_corrections[i], image, method=method)
@@ -405,7 +411,7 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
             if _inc_mask is None:
                 _inc_mask = shared.opts.include_mask
             if _inc_mask:
-                info = create_infotext(p, p.prompts, p.seeds, index=i)
+                info = get_info(i)
                 if _overlay and p.overlay_images is not None and len(p.overlay_images) > 0:
                     p.image_mask = create_binary_mask(p.overlay_images[0])
                     p.image_mask = ImageOps.invert(p.image_mask)
@@ -424,7 +430,7 @@ def process_samples(p: StableDiffusionProcessing, samples, skip_postprocess_imag
             if p.resize_mode_after != 0 and p.resize_name_after != 'None':
                 image = images.resize_image(p.resize_mode_after, image, p.width_after, p.height_after, p.resize_name_after, context=p.resize_context_after)
 
-        info = create_infotext(p, p.prompts, p.seeds, index=i)
+        info = get_info(i)
         if get_opt(p, 'samples_save') and not p.do_not_save_samples and p.outpath_samples is not None:
             saved_path, _, _ = images.save_image(image, p.outpath_samples, "", p.seeds[i], p.prompts[i], get_opt(p, 'samples_format'), info=info, p=p, raw=samples[i]) # main save image
             if saved_path:
@@ -471,6 +477,7 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
     comments = {}
     infotexts = []
     output_images = []
+    seen_image_ids = set()
     output_binary = None
     audio = None
 
@@ -561,7 +568,8 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
             else:
                 batch_images, batch_infotexts = process_samples(p, samples)
                 for batch_image, batch_infotext in zip(batch_images, batch_infotexts, strict=False):
-                    if batch_image is not None and batch_image not in output_images:
+                    if batch_image is not None and id(batch_image) not in seen_image_ids: # identity set keeps dedup linear instead of list-scan
+                        seen_image_ids.add(id(batch_image))
                         output_images.append(batch_image)
                         infotexts.append(batch_infotext)
 

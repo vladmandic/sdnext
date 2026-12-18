@@ -66,6 +66,9 @@ class StoryScript(scripts_manager.Script):
         # called before actual processing and initializes all story mode related attributes
         if getattr(p, 'story_mode_processing', False):
             return
+        if len(args) != 8:
+            log.error(f'Story: script args mismatch: args={len(args)} required=8')
+            return
         enabled, slide_count, llm_model, use_enhance, use_captions, use_reference, frame_prompts, story_style = args
         if not enabled:
             return
@@ -92,7 +95,7 @@ class StoryScript(scripts_manager.Script):
             if enhancer is None:
                 raise RuntimeError('Story: Prompt enhance script is unavailable')
 
-            frame_prompts = [fp.strip() for fp in frame_prompts.split('\n')]
+            frame_prompts = [fp.strip() for fp in frame_prompts.splitlines()]
             frame_networks = [[match.group(0) for match in extra_networks.re_extra_net.finditer(fp)] for fp in frame_prompts]
             frame_prompts = [extra_networks.re_extra_net.sub('', fp).strip(', ') for fp in frame_prompts]
 

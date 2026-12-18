@@ -22,6 +22,8 @@ def load_transformer(
         use_safetensors=True,
         native_spec=None,
         override_slot='primary',
+        use_override=True,
+        single_file_config=None,
         trust_remote_code=False,
         **kwargs):
     """Load a DiT transformer from the base repo, or from a user-selected
@@ -34,7 +36,8 @@ def load_transformer(
 
     With ``native_spec`` set and a .safetensors override selected, dispatches
     to :func:`pipelines.native_transformer.load`. Without a spec, a single-file
-    override falls back to ``from_single_file``.
+    override falls back to ``from_single_file``. ``single_file_config`` selects
+    the Diffusers component config used to load a finetune override.
     """
     if repo_id is None or repo_id.lower() == 'none':
         return None
@@ -54,7 +57,14 @@ def load_transformer(
     offline_args = {'local_files_only': True} if shared.opts.offline_mode else {}
     jobid = shared.state.begin('Load DiT')
     try:
-        load_args, quant_args = model_quant.get_dit_args(load_config, module='Model', device_map=True, allow_quant=allow_quant, modules_to_not_convert=modules_to_not_convert, modules_dtype_dict=modules_dtype_dict)
+        load_args, quant_args = model_quant.get_dit_args(
+            load_config,
+            module='Model',
+            device_map=True,
+            allow_quant=allow_quant,
+            modules_to_not_convert=modules_to_not_convert,
+            modules_dtype_dict=modules_dtype_dict,
+        )
         quant_type = model_quant.get_quant_type(quant_args)
         dtype = dtype or devices.dtype
 
@@ -99,7 +109,7 @@ def load_transformer(
         else:
             raise ValueError(f'load_transformer: unknown override_slot={override_slot}')
         selected = getattr(shared.opts, override_opt, None)
-        if selected is not None and selected != 'Default':
+        if use_override and selected is not None and selected != 'Default':
             if selected not in list(sd_unet.unet_dict):
                 log.error(f'Load module: type=transformer slot={override_slot} file="{selected}" not found')
             elif os.path.exists(sd_unet.unet_dict[selected]):
@@ -114,11 +124,46 @@ def load_transformer(
                 repo_id = transformers_map.get(cls_name.__name__, repo_id)
                 log.warning(f'Load model: transformer="{repo_id}" repo="{repo_id}" attempting to load...')
             else:
+                shared.state.end(jobid)
                 return None
             fallback = False
 
+        def load_single_file(loader, load_kwargs):
+            if single_file_config is not None:
+                load_kwargs = {**load_kwargs, 'config': single_file_config, 'subfolder': subfolder}
+            try:
+                return loader(local_file, cache_dir=shared.opts.hfcache_dir, **load_kwargs)
+            except OSError as e:
+                log.error(f'Load: repo="{repo_id}" cls={cls_name.__name__} override="{override_name}"')
+                log.error(f'Load: fn="{local_file}" may belong to another architecture')
+                if override_name is None or 'does not appear to have a file named config.json' not in str(e):
+                    raise
+            return None
+
+        # 0. handle comfy prequants
+        if (local_file is not None) and local_file.lower().endswith('.safetensors') and ('convrot' in local_file.lower()) and shared.opts.convrot_native:
+            comfy_ver = '0.2.42'
+            from installer import install
+            install(f'comfy-kitchen=={comfy_ver}', 'comfy-kitchen')
+            import importlib
+            import diffusers.utils.import_utils # pylint: disable=W0611,C0411
+            import diffusers.quantizers.comfy.comfy_quantizer # pylint: disable=W0611,C0411
+            diffusers.utils.import_utils._comfy_kitchen_available = True # pylint: disable=protected-access
+            diffusers.utils.import_utils._comfy_kitchen_version = comfy_ver # pylint: disable=protected-access
+            importlib.reload(diffusers.quantizers.comfy.comfy_quantizer)
+            from diffusers import ComfyQuantizationConfig
+            quant_args = { 'quantization_config': ComfyQuantizationConfig(compute_dtype=dtype) }
+            quant_type = model_quant.get_quant_type(quant_args)
+            if dtype is not None:
+                load_args['torch_dtype'] = dtype
+            load_args.pop('device_map', None) # single-file uses different syntax
+            loader = cls_name.from_single_file if hasattr(cls_name, 'from_single_file') else cls_name.from_pretrained
+            log.debug(f'Load model: transformer="{local_file}" cls={cls_name.__name__} quant="{quant_type}" loader={get_loader("diffusers")} method={loader.__name__} kitchen={comfy_ver} args={load_args}')
+            load_kwargs = {**load_args, **quant_args, **offline_args, **kwargs}
+            transformer = load_single_file(loader, load_kwargs)
+
         # 1. load gguf
-        if local_file is not None and local_file.lower().endswith('.gguf'):
+        elif (local_file is not None) and local_file.lower().endswith('.gguf'):
             log.debug(f'Load model: transformer="{local_file}" cls={cls_name.__name__} quant="{quant_type}" loader={get_loader("diffusers")} args={load_args}')
             from modules import ggml
             transformer = ggml.load_gguf_diffusers(local_file, cls=cls_name, compute_dtype=dtype, config=repo_id, subfolder=subfolder, variant=variant)
@@ -128,6 +173,9 @@ def load_transformer(
         elif (local_file is not None) and local_file.lower().endswith('.safetensors') and (native_spec is not None):
             from pipelines import native_transformer
             log.debug(f'Load model: transformer="{local_file}" cls={cls_name.__name__} quant="{quant_type}" loader=native args={load_args}')
+            native_kwargs = kwargs
+            if cls_name.__name__ == 'AutoModel':
+                native_kwargs = {**kwargs, 'trust_remote_code': trust_remote_code, 'subfolder': subfolder}
             try:
                 transformer, _ = native_transformer.load(
                     local_file,
@@ -140,7 +188,7 @@ def load_transformer(
                     modules_dtype_dict=modules_dtype_dict,
                     quant_args=quant_args,
                     quant_type=quant_type,
-                    **kwargs,
+                    **native_kwargs,
                 )
             except native_transformer.OverrideArchMismatch as e:
                 log.warning(f'Load model: transformer="{local_file}" override incompatible with cls={cls_name.__name__} ({e})')
@@ -158,11 +206,7 @@ def load_transformer(
             loader = cls_name.from_single_file if hasattr(cls_name, 'from_single_file') else cls_name.from_pretrained
             log.debug(f'Load model: transformer="{local_file}" cls={cls_name.__name__} quant="{quant_type}" loader={get_loader("diffusers")} method={loader.__name__} args={load_args}')
             load_kwargs = {**load_args, **quant_args, **offline_args, **kwargs}
-            transformer = loader(
-                local_file,
-                cache_dir=shared.opts.hfcache_dir,
-                **load_kwargs,
-            )
+            transformer = load_single_file(loader, load_kwargs)
 
         # 4. default loading from diffusers repo (also the fallback when an incompatible override is dropped above)
         else:
@@ -188,6 +232,7 @@ def load_transformer(
 
     except Exception as e:
         log.error(f'Load model: transformer="{repo_id}" cls={cls_name.__name__} {e}')
+        shared.state.end(jobid)
         errors.display(e, 'Load')
         raise
 
@@ -195,8 +240,14 @@ def load_transformer(
     shared.state.end(jobid)
 
     if transformer is not None:
-        module_size, param_num = sd_offload.get_module_size(transformer)
-        module_memory = sd_offload.get_module_memory(transformer)
+        try:
+            module_size, param_num = sd_offload.get_module_size(transformer)
+        except Exception:
+            module_size, param_num = 0, 0
+        try:
+            module_memory = sd_offload.get_module_memory(transformer)
+        except Exception:
+            module_memory = 0
         t1 = timer.now()
         log.debug(f'Load model: transformer="{repo_id}" quant="{quant_type}" size={module_size:.3f} params={param_num:.3f} memory={module_memory} time={t1-t0:.3f}')
         timer.load.add('transformer', t1-t0, include_total=False)

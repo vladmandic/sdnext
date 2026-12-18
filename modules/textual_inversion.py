@@ -46,7 +46,7 @@ def open_embeddings(filename):
                     for k in f.keys():
                         embedding.vec.append(f.get_tensor(k))
             else:  # fallback for sd1.5 pt embeddings
-                vectors = torch.load(fullname, map_location=devices.device)["string_to_param"]["*"]
+                vectors = torch.load(fullname, map_location=devices.device, weights_only=True)["string_to_param"]["*"]
                 embedding.vec.append(vectors)
             embedding.tokens = [embedding.name if i == 0 else f"{embedding.name}_{i}" for i in range(len(embedding.vec[0]))]
         except Exception as e:

@@ -1,3 +1,4 @@
+import asyncio
 import os
 import tempfile
 from pathlib import Path
@@ -31,8 +32,14 @@ class ResUpload(BaseModel):
     overwrite: bool
 
 
+def is_within_path(path: Path, parent: Path) -> bool:
+    path_parts = tuple(part.casefold() for part in path.parts)
+    parent_parts = tuple(part.casefold() for part in parent.parts)
+    return len(path_parts) >= len(parent_parts) and path_parts[:len(parent_parts)] == parent_parts
+
+
 def check_file(filename, path, overwrite):
-    if len(path) > 0 and (os.path.isabs(path) or not os.path.isdir(path)):
+    if len(path) > 0 and os.path.isabs(path):
         raise HTTPException(status_code=400, detail="Invalid path")
     fn = os.path.basename(filename)
     if not fn or fn in {'.', '..'}:
@@ -42,28 +49,40 @@ def check_file(filename, path, overwrite):
     fn = namegen.sanitize(fn)
     if os.path.isabs(fn):
         raise HTTPException(status_code=400, detail="Absolute paths are not allowed")
+    if path and (Path(fn).anchor or Path(fn).parent != Path(path)):
+        raise HTTPException(status_code=400, detail="Invalid path")
     if Path(fn).parent == Path('.'): # just filename, no path
         fn = os.path.join(tempfile.gettempdir(), fn)
     else:
         fn = os.path.join(paths.data_path, fn)
+    target = Path(fn).resolve()
+    protected_folders = {'extensions', 'extensions-builtin', 'scripts', 'modules', 'pipelines'}
+    protected_paths = (
+        (Path(root) / folder).resolve()
+        for root in (paths.script_path, paths.data_path)
+        for folder in protected_folders
+    )
+    protected_paths = (*protected_paths, Path(paths.extensions_dir).resolve())
+    if any(is_within_path(target, folder) for folder in protected_paths):
+        raise HTTPException(status_code=400, detail="Uploads to executable folders are not allowed")
     from modules.api import helpers
     fn = helpers.validate_path(fn, allowed_file=True)
+    if path and (Path(fn).parent != target.parent or not os.path.isdir(target.parent)):
+        raise HTTPException(status_code=400, detail="Invalid path")
     if os.path.exists(fn) and len(overwrite) == 0:
         raise HTTPException(status_code=400, detail="File exists")
     return fn
 
-def put_upload(request: Request,
-               filename: str = Header(''),
-               filetype: str = Header('application/octet-stream'),
-               overwrite: str = Header(''),
-               path: str = Header('')
-              ) -> ResUpload:
-    fn = check_file(filename, path, overwrite)
+async def put_upload(request: Request,
+                     filename: str = Header(''),
+                     filetype: str = Header('application/octet-stream'),
+                     overwrite: str = Header(''),
+                     path: str = Header('')
+                    ) -> ResUpload:
+    fn = await asyncio.to_thread(check_file, filename, path, overwrite)
     try:
-        from asyncio import run
-        content = run(request.body())
-        with open(fn, 'wb') as f:
-            f.write(content)
+        content = await request.body()
+        await asyncio.to_thread(Path(fn).write_bytes, content)
         res = ResUpload(input=filename, output=fn, mime=filetype, size=len(content), overwrite=len(overwrite) > 0)
         log.trace(f'API upload: {res.dict()}')
         return res
@@ -82,7 +101,9 @@ def post_upload(file: UploadFile, overwrite: str = Form(''), path: str = Form(''
     except Exception as e:
         raise HTTPException(status_code=400, detail="Upload failed") from e
 
-def register_api():
-    from modules.shared import api
+def register_api(api=None):
+    if api is None: # fallback for callers relying on the shared global
+        from modules.shared import api as shared_api
+        api = shared_api
     api.add_api_route("/sdapi/v1/upload", post_upload, methods=["POST"], response_model=ResUpload, tags=["Upload"])
     api.add_api_route("/sdapi/v1/upload", put_upload, methods=["PUT"], response_model=ResUpload, tags=["Upload"])

@@ -107,7 +107,7 @@ class SpecializedRKScheduler(SchedulerMixin, ConfigMixin):
 
     def set_timesteps(
         self,
-        num_inference_steps: int,
+        num_inference_steps: int | None = None,
         device: str | torch.device = None, timesteps: list[int] | None = None, sigmas: list[float] | None = None,
         mu: float | None = None, dtype: torch.dtype = torch.float32):
         from .scheduler_utils import prepare_res4lyf_timesteps_and_sigmas

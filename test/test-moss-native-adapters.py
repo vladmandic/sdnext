@@ -577,6 +577,18 @@ def test_chain_refuses_mismatch():
     return True
 
 
+def test_unrecognized_model_weights_explain_format():
+    """Plain model weights are identified as a checkpoint, not an adapter."""
+    reason = native_adapter.unsupported_format_reason({
+        'layers.0.proj.qkv.weight': torch.empty(1),
+    })
+    assert reason is not None and 'full model checkpoint, not a LoRA' in reason, reason
+    assert native_adapter.unsupported_format_reason(
+        lora_sd('diffusion_model.layers.0.proj.o', *lora_factors(*shape('layers.0.proj.o')))
+    ) is None
+    return True
+
+
 # ============================================================
 # Test runner
 # ============================================================
@@ -614,6 +626,7 @@ def run_tests():
         test_oft_fused_qkv_skipped,
         test_chain_merges_families,
         test_chain_refuses_mismatch,
+        test_unrecognized_model_weights_explain_format,
     ]:
         run_test(CAT_LOADER, fn)
 

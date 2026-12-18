@@ -110,12 +110,21 @@ class SegMoEPipeline:
         self.use_safetensors = kwargs.pop("use_safetensors", True)
         self.variant = kwargs.pop("variant", "fp16")
         self.device = kwargs.pop("device", "cuda")
-        self.cache_dir = kwargs.pop("cache_dir", None)
+        cache_dir = kwargs.pop("cache_dir", None)
+        if cache_dir is None:
+            # default auxiliary downloads to the shared HF cache; the vendored
+            # class may also run outside SD.Next where shared options are absent
+            try:
+                from modules import shared
+                cache_dir = shared.opts.hfcache_dir
+            except ImportError:
+                cache_dir = None
+        self.cache_dir = cache_dir
         if os.path.isfile(config_or_path):
             self.load_from_scratch(config_or_path, **kwargs)
         else:
             if not os.path.isdir(config_or_path):
-                cached_folder = DiffusionPipeline.download(config_or_path)
+                cached_folder = DiffusionPipeline.download(config_or_path, cache_dir=self.cache_dir)
             else:
                 cached_folder = config_or_path
             unet = self.create_empty(cached_folder)

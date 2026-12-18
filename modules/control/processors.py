@@ -253,6 +253,7 @@ class Processor:
 
     def load(self, processor_id: str | None = None, force: bool = True) -> str:
         from modules.shared import state
+        jobid = None
         try:
             t0 = time.time()
             processor_id = processor_id or self.processor_id
@@ -287,6 +288,8 @@ class Processor:
                     self.model = cls.from_pretrained(model_path = 'segments-arnaud/sam_vit_l', filename='sam_vit_l_0b3195.pth', model_type='vit_l', **self.load_config)
                 else:
                     log.error(f'Control Processor load failed: id="{processor_id}" error=unknown model type')
+                    state.end(jobid)
+                    jobid = None
                     return f'Processor failed to load: {processor_id}'
             elif config[processor_id].get('load_config', None) is not None:
                 self.model = cls.from_pretrained(**self.load_config)
@@ -296,10 +299,13 @@ class Processor:
                 self.model = cls() # class instance only
             t1 = time.time()
             state.end(jobid)
+            jobid = None
             self.processor_id = processor_id
             log.debug(f'Control Processor loaded: id="{processor_id}" class={self.model.__class__.__name__} time={t1-t0:.2f}')
             return f'Processor loaded: {processor_id}'
         except Exception as e:
+            if jobid is not None:
+                state.end(jobid)
             log.error(f'Control Processor load failed: id="{processor_id}" error={e}')
             display(e, 'Control Processor load')
             return f'Processor load filed: {processor_id}'

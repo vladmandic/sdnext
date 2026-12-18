@@ -58,7 +58,10 @@ class VGenI2VScript(scripts_manager.Script):
         if p.init_images is None or len(p.init_images) == 0:
             return None
         p.video_interpolate = mp4_interpolate
-        model = [m for m in MODELS if m['name'] == model_name][0]
+        model = next((m for m in MODELS if m['name'] == model_name), None)
+        if model is None:
+            log.warning(f'Image2Video: model not available: {model_name}')
+            return None
         repo_id = model['url']
         log.debug(f'Image2Video: model={model_name} frames={num_frames}, video={video_type} duration={duration} loop={gif_loop} pad={mp4_pad} interpolate={mp4_interpolate}')
         p.ops.append('video')

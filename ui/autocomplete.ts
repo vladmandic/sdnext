@@ -411,7 +411,7 @@ function createTagEdit(value: string, info: CurrentWord, tagName: string, kind: 
   const prefix = needsSeparator ? `${separator} ` : '';
   const leadingSpace = trimmedBefore.length > 0 && (!needsSeparator || !separator) ? ' ' : '';
   let suffix = `${separator} `;
-  if (after.length > 0 && trimmedAfter.startsWith(',')) suffix = ' ';
+  if (trimmedAfter.startsWith(',')) suffix = '';
   const keepUnderscores = window.opts?.autocomplete_keep_underscores ?? false;
   let body = tagName;
   if (kind !== 'embed' && !keepUnderscores) body = body.replace(/_/g, ' ');
@@ -420,7 +420,7 @@ function createTagEdit(value: string, info: CurrentWord, tagName: string, kind: 
   const from = trimmedBefore.length;
   return {
     from,
-    to: value.length - trimmedAfter.length,
+    to: value.length,
     insert: `${leadingSpace}${insertion}${trimmedAfter}`,
     cursor: from + leadingSpace.length + insertion.length,
   };
@@ -784,16 +784,18 @@ const PROMPT_IDS = [
 // -- Active button --
 
 function patchActiveButton() {
-  const buttons = [...gradioApp().querySelectorAll('.autocomplete-active')];
+  const buttons = [...gradioApp().querySelectorAll('.autocomplete-active, .autocomplete-inactive')];
   active = window.opts?.autocomplete_active || false;
   buttons.forEach((btn) => {
     btn.classList.toggle('autocomplete-active', active);
     btn.classList.toggle('autocomplete-inactive', !active);
     btn.parentElement.onclick = () => {
       active = !active;
-      window.opts.autocomplete_active = !active;
+      window.opts.autocomplete_active = active;
       btn.classList.toggle('autocomplete-active', active);
       btn.classList.toggle('autocomplete-inactive', !active);
+      // dictionary indices are empty while disabled; load them when re-enabling via the button
+      if (active && engine.indices.size === 0) engine.loadEnabled();
     };
   });
 }

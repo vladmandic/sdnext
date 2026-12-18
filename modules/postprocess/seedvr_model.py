@@ -1,5 +1,4 @@
 import time
-import os
 import random
 import numpy as np
 import torch
@@ -63,6 +62,8 @@ class UpscalerSeedVR(Upscaler):
     def load_model(self, path: str):
         model_name = MODELS_MAP.get(path, None)
         if (self.model is None) or (self.model_loaded != model_name):
+            if self.model is not None:
+                self.unload_model(path)
             log.debug(f'Upscaler loading: name="{self.name}" model="{model_name}"')
             t0 = time.time()
             from modules.seedvr.src.core.model_manager import configure_runner
@@ -89,6 +90,25 @@ class UpscalerSeedVR(Upscaler):
             self.model = do_post_load_quant(self.model, allow=True)
             t1 = time.time()
             log.info(f'Upscaler loaded: name="{self.name}" model="{model_name}" time={t1 - t0:.2f}')
+        return self.model
+
+    def unload_model(self, _):
+        if self.model is None:
+            return
+        model = self.model
+        if model.dit is not None:
+            model.dit = model.dit.to(device=devices.cpu)
+            model.dit = None
+        if model.vae is not None:
+            model.vae = model.vae.to(device=devices.cpu)
+            model.vae = None
+        model.cache = None
+        self.model = None
+        self.model_loaded = None
+        from modules.seedvr.src.core import generation
+        if getattr(generation.generation_step, '__self__', None) is self:
+            generation.generation_step = generation.generation_step_original
+        devices.torch_gc(force=True)
 
     def vae_encode(self, samples):
         latents = []
@@ -353,12 +373,6 @@ class UpscalerSeedVR(Upscaler):
         self.model.dit = self.model.dit.to(device="cpu")
         self.model.vae = self.model.vae.to(device="cpu")
         self.timer.ts('offload', t0)
-        if opts.upscaler_unload:
-            self.model.dit = None
-            self.model.vae = None
-            self.model.cache = None
-            self.model = None
-            log.debug(f'Upscaler unload: type="{self.name}" model="{selected_file}"')
         devices.torch_gc(force=True)
         self.timer.ts('cleanup', t1)
 

@@ -103,6 +103,7 @@ def create_settings(cmd_opts):
         "offload_state_dict": OptionInfo(False, "Model load offload state dict", gr.Checkbox),
         "runai_streamer_diffusers": OptionInfo(False, "Diffusers load using Run:ai streamer", gr.Checkbox),
         "runai_streamer_transformers": OptionInfo(False, "Transformers load using Run:ai streamer", gr.Checkbox),
+        "convrot_native": OptionInfo(False, "Load ConvRot models using comfy-kitchen", gr.Checkbox),
         "diffusers_eval": OptionInfo(False, "Force model eval", gr.Checkbox, {"visible": True }),
         "allow_incomplete_model": OptionInfo(False, "Attempt to load incomplete model", gr.Checkbox),
         "device_map": OptionInfo('default', "Model load device map", gr.Radio, {"choices": ['default', 'gpu', 'cpu'] }),
@@ -117,13 +118,6 @@ def create_settings(cmd_opts):
         "model_krea2_dense": OptionInfo(False, "Use dense masking"),
         "model_moss_sep": OptionInfo("<h2>MOSS-Image</h2>", "", gr.HTML),
         "model_moss_ref": OptionInfo("disabled", "MOSS-Image reference mode", gr.Radio, {"choices": ['disabled', 'vision-only', 'append', 'prepend'] }),
-        "model_google_sep": OptionInfo("<h2>Google GenAI</h2>", "", gr.HTML),
-        "google_use_vertexai": OptionInfo(False, "Google cloud use VertexAI endpoints"),
-        "google_api_key": OptionInfo("", "Google cloud API key", gr.Textbox, secret=True, env_var='GOOGLE_API_KEY'),
-        "google_project_id": OptionInfo("", "Google Cloud project ID", gr.Textbox, secret=True, env_var='GOOGLE_PROJECT_ID'),
-        "google_location_id": OptionInfo("", "Google Cloud location ID", gr.Textbox),
-        "model_xai_sep": OptionInfo("<h2>XAI Grok</h2>", "", gr.HTML),
-        "xai_api_key": OptionInfo("", "XAI Grok API key", gr.Textbox, secret=True, env_var='XAI_API_KEY'),
         "model_sd3_sep": OptionInfo("<h2>Stable Diffusion 3.x</h2>", "", gr.HTML),
         "model_sd3_disable_te5": OptionInfo(False, "Disable T5 text encoder"),
         "model_h1_sep": OptionInfo("<h2>HiDream</h2>", "", gr.HTML),
@@ -140,7 +134,7 @@ def create_settings(cmd_opts):
         "model_lens_sep": OptionInfo("<h2>Lens</h2>", "", gr.HTML),
         "model_lens_enable_pe": OptionInfo(False, "Enable prompt-enhance"),
         "model_ideogram4_sep": OptionInfo("<h2>Ideogram 4</h2>", "", gr.HTML),
-        "model_ideogram4_enable_pe": OptionInfo(True, "Enable prompt-enhance"),
+        "model_ideogram4_enable_pe": OptionInfo(False, "Enable prompt-enhance"),
         "model_ideogram4_enable_cg": OptionInfo(True, "Enable conditioning guidance"),
         "model_ideogram4_pin": OptionInfo(False, "Pin transformers to VRAM"),
     }))
@@ -154,6 +148,9 @@ def create_settings(cmd_opts):
         "models_not_to_offload": OptionInfo("", "Model types not to offload"),
         "diffusers_offload_always": OptionInfo(startup_offload_always, "Modules to always offload"),
         "diffusers_offload_never": OptionInfo(startup_offload_never, "Modules to never offload"),
+        "timeout_sep": OptionInfo("<h2>Offload Timeouts</h2>", "", gr.HTML),
+        'offload_timeout': OptionInfo(-1, "Model offload timeout", gr.Number),
+        'unload_timeout': OptionInfo(-1, "Model unload timeout", gr.Number),
         "offload_balanced_sep": OptionInfo("<h2>Balanced Offload</h2>", "", gr.HTML),
         "diffusers_offload_pre": OptionInfo(True, "Offload during pre-forward", gr.Checkbox, {"visible": False}),
         "diffusers_offload_streams": OptionInfo(False, "Offload using streams"),
@@ -178,7 +175,7 @@ def create_settings(cmd_opts):
         "models_not_to_quant": OptionInfo("", "Model types not to quantize"),
 
         "sdnq_quantize_sep": OptionInfo("<h2>SDNQ: SD.Next Quantization</h2>", "", gr.HTML),
-        "sdnq_quantize_weights": OptionInfo([], "Quantization enabled", gr.CheckboxGroup, {"choices": ["Model", "TE", "LLM", "Control", "VAE"]}),
+        "sdnq_quantize_weights": OptionInfo([], "Quantization enabled", gr.CheckboxGroup, {"choices": ["Model", "TE", "LLM", "Control", "VAE", "Aux"]}),
         "sdnq_quantize_mode": OptionInfo("auto", "Quantization mode", gr.Dropdown, {"choices": ["auto", "pre", "post"]}),
         "sdnq_quantize_weights_mode": OptionInfo("int8", "Quantization type", gr.Dropdown, {"choices": sdnq_quant_modes}),
         "sdnq_quantize_matmul_mode": OptionInfo("disabled", "Quantized MatMul type", gr.Dropdown, {"choices": sdnq_matmul_modes}),
@@ -228,8 +225,6 @@ def create_settings(cmd_opts):
         "diffusers_vae_tiling": OptionInfo(cmd_opts.lowvram, "VAE tiling", gr.Checkbox),
         "diffusers_vae_tile_size": OptionInfo(0, "VAE tile size", gr.Slider, {"minimum": 0, "maximum": 4096, "step": 8 }),
         "diffusers_vae_tile_overlap": OptionInfo(0.25, "VAE tile overlap", gr.Slider, {"minimum": 0, "maximum": 0.95, "step": 0.05 }),
-        "remote_vae_type": OptionInfo('raw', "Remote VAE image type", gr.Dropdown, {"choices": ['raw', 'jpg', 'png']}),
-        "remote_vae_encode": OptionInfo(False, "Remote VAE for encode"),
     }))
 
     options_templates.update(options_section(('text_encoder', "Text Encoder"), {
@@ -524,17 +519,22 @@ def create_settings(cmd_opts):
 
     # --- Media Options ---
     options_templates.update(options_section(('saving-images', "Media Options"), {
+        "image_sep_save": OptionInfo("<h2>Save Options</h2>", "", gr.HTML),
         "samples_save": OptionInfo(True, "Save all generated media"),
         "keep_incomplete": OptionInfo(True, "Save interrupted media"),
-        "samples_format": OptionInfo('jpg', 'Image file format', gr.Dropdown, {"choices": ["jpg", "png", "webp", "tiff", "jp2", "jxl", "heif", "avif", "exr"]}),
-        "jpeg_quality": OptionInfo(90, "Image quality", gr.Slider, {"minimum": 1, "maximum": 100, "step": 1}),
-        "img_max_size_mp": OptionInfo(1000, "Image maximum size (MP)", gr.Slider, {"minimum": 10, "maximum": 2000, "step": 1}),
-        "image_max_depth": OptionInfo(False, "Save images with maximum bit depth"),
-        "image_max_hdr": OptionInfo(False, "Save images as HDR"),
+        "samples_format": OptionInfo('jpg', 'Image file format', gr.Dropdown, {"choices": ["jpg", "jxl", "png", "avif", "heif", "webp", "tiff", "jp2", "exr"]}),
+        "image_quality": OptionInfo(90, "Image quality", gr.Slider, {"minimum": 1, "maximum": 100, "step": 1}),
+        "image_compression": OptionInfo(5, "Compression effort", gr.Slider, {"minimum": 1, "maximum": 9, "step": 1}),
+        "image_lossless": OptionInfo(False, "Use lossless compression"),
+        "image_advanced": OptionInfo(False, "Use advanced codecs"),
+        "image_max_depth": OptionInfo(False, "Use maximum bit depth"),
+        "image_optimize": OptionInfo(False, "Auto-optimize images"),
+        "image_max_hdr": OptionInfo(False, "Auto-convert to HDR"),
+
+        "image_sep_other": OptionInfo("<h2>Other Options</h2>", "", gr.HTML),
+        "image_max_size": OptionInfo(1000, "Image maximum size (MP)", gr.Slider, {"minimum": 10, "maximum": 2000, "step": 1}),
         "ui_video_convert": OptionInfo(False, "Videos convert for UI playback"),
-        "webp_lossless": OptionInfo(False, "Image WebP lossless compression"),
         "save_selected_only": OptionInfo(True, "UI save only saves selected image"),
-        "include_mask": OptionInfo(False, "Include mask in outputs"),
         "samples_save_zip": OptionInfo(False, "Create ZIP archive for multiple images"),
         "image_background": OptionInfo("#000000", "Resize background color", gr.ColorPicker, {}),
 
@@ -554,8 +554,9 @@ def create_settings(cmd_opts):
         "browser_fixed_width": OptionInfo(False, "Use fixed width thumbnails", gr.Checkbox, { "visible": False}),
         "viewer_show_metadata": OptionInfo(True, "Show metadata in image viewer"),
 
-        "save_sep_options": OptionInfo("<h2>Intermediate Image Saving</h2>", "", gr.HTML),
+        "save_sep_options": OptionInfo("<h2>Intermediate image handling</h2>", "", gr.HTML),
         "save_init_img": OptionInfo(False, "Save init images"),
+        "include_mask": OptionInfo(False, "Include mask in outputs"),
         "save_images_before_highres_fix": OptionInfo(False, "Save image before hires"),
         "save_images_before_refiner": OptionInfo(False, "Save image before refiner"),
         "save_images_before_detailer": OptionInfo(False, "Save image before detailer"),
@@ -707,7 +708,6 @@ def create_settings(cmd_opts):
     options_templates.update(options_section(('huggingface', "Huggingface"), {
         "huggingface_sep": OptionInfo("<h2>Huggingface</h2>", "", gr.HTML),
         "diffuser_cache_config": OptionInfo(True, "Use cached model config when available"),
-        "huggingface_token": OptionInfo('', 'HuggingFace token', gr.Textbox, {"lines": 2}, secret=True, env_var='HF_TOKEN'),
         "hf_transfer_mode": OptionInfo("XET", "HuggingFace download method", gr.Dropdown, {"choices": ['HTTP', 'XET', 'XET HighPerformance', 'XET Sequential']}),
         "huggingface_mirror": OptionInfo('None', 'HuggingFace mirror', gr.Dropdown, {"choices": ['None', 'HF-Mirror']}),
         "offline_mode": OptionInfo(False, 'Force offline mode', gr.Checkbox).needs_restart(),
@@ -715,7 +715,6 @@ def create_settings(cmd_opts):
         "diffusers_model_load_variant": OptionInfo("default", "Preferred Model variant", gr.Radio, {"choices": ['default', 'fp32', 'fp16']}),
         "diffusers_vae_load_variant": OptionInfo("default", "Preferred VAE variant", gr.Radio, {"choices": ['default', 'fp32', 'fp16']}),
         "custom_diffusers_pipeline": OptionInfo('', 'Load custom Diffusers pipeline'),
-        "civitai_token": OptionInfo('', 'CivitAI token', gr.Textbox, {"lines": 2, "visible": False}, secret=True, env_var='CIVITAI_TOKEN'),
         "civitai_save_subfolder_enabled": OptionInfo(False, 'CivitAI save to subfolders', gr.Checkbox, {"visible": False}),
         "civitai_save_subfolder": OptionInfo('{{BASEMODEL}}', 'CivitAI subfolder template', gr.Textbox, {"visible": False}),
         "civitai_discard_hash_mismatch": OptionInfo(True, 'CivitAI discard downloads with hash mismatch', gr.Checkbox, {"visible": False}),
@@ -780,6 +779,25 @@ def create_settings(cmd_opts):
         "lora_stack_density": OptionInfo(0.5, "LoRA stack density", gr.Slider, {"minimum": 0.05, "maximum": 1.0, "step": 0.05}),
         "lora_stack_alpha": OptionInfo(0.0, "LoRA stack ramp", gr.Slider, {"minimum": 0.0, "maximum": 3.0, "step": 0.1}),
         "lora_stack_discrepancy": OptionInfo(0.5, "LoRA stack discrepancy", gr.Slider, {"minimum": 0.0, "maximum": 1.0, "step": 0.05}),
+    }))
+
+    # --- LoRA ---
+    options_templates.update(options_section(('tokens', "Access Tokens"), {
+        "token_huggingface_sep": OptionInfo("<h2>HuggingFace</h2>", "", gr.HTML),
+        "huggingface_token": OptionInfo('', 'HuggingFace token', gr.Textbox, {"lines": 2}, secret=True, env_var='HF_TOKEN'),
+        "token_civitai_sep": OptionInfo("<h2>CivitAI</h2>", "", gr.HTML),
+        "civitai_token": OptionInfo('', 'CivitAI token', gr.Textbox, {"lines": 2, "visible": False}, secret=True, env_var='CIVITAI_TOKEN'),
+        "token_openai_sep": OptionInfo("<h2>OpenAI client</h2>", "", gr.HTML),
+        "openai_endpoint": OptionInfo('', 'OpenAI endpoint', gr.Textbox, env_var='OPENAI_API_URL'),
+        "openai_api_key": OptionInfo('', 'OpenAI API key', gr.Textbox, {"lines": 2}, secret=True, env_var='OPENAI_API_KEY'),
+        "openai_model": OptionInfo('', 'OpenAI model', gr.Textbox, env_var='OPENAI_MODEL'),
+        "token_google_sep": OptionInfo("<h2>Google GenAI</h2>", "", gr.HTML),
+        "google_api_key": OptionInfo("", "Google cloud API key", gr.Textbox, {"lines": 2}, secret=True, env_var='GOOGLE_API_KEY'),
+        "google_use_vertexai": OptionInfo(False, "Google cloud use VertexAI endpoints"),
+        "google_project_id": OptionInfo("", "Google Cloud project ID", gr.Textbox, secret=True, env_var='GOOGLE_PROJECT_ID'),
+        "google_location_id": OptionInfo("", "Google Cloud location ID", gr.Textbox, secret=True, env_var='GOOGLE_LOCATION_ID'),
+        "token_xai_sep": OptionInfo("<h2>XAI Grok</h2>", "", gr.HTML),
+        "xai_api_key": OptionInfo("", "XAI Grok API key", gr.Textbox, {"lines": 2}, secret=True, env_var='XAI_API_KEY'),
     }))
 
     # --- Extensions ---

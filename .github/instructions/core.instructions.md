@@ -21,7 +21,7 @@ applyTo: "launch.py, webui.py, installer.py, modules/**/*.py, pipelines/**/*.py,
 - `python` 3.11+.
 - `pyproject.toml` for Python configuration, including linting and type checking settings.
 - `pnpm` for managing JavaScript dependencies and scripts, with key commands defined in `package.json`.
-- `ruff` and `pylint` for Python linting, with configurations in `pyproject.toml` and executed via `pnpm ruff` and `pnpm pylint`.
+- `ruff` and `pylint` for Python linting, with configurations in `pyproject.toml` and executed via `pnpm lint:ruff` and `pnpm lint:pylint`.
 - `pre-commit` hooks which also check line-endings and other formatting issues, configured in `.pre-commit-config.yaml`.
 - When writing helper scripts or capturing temporary output/files for a task, always use the repository-local `tmp/` folder.
 
@@ -31,7 +31,7 @@ applyTo: "launch.py, webui.py, installer.py, modules/**/*.py, pipelines/**/*.py,
 - Startup smoke test: `python launch.py --test` (when startup behavior changes)
 - Full startup/integration check: `python launch.py` (not routine validation)
 - Full lint sequence: `pnpm lint` (for broad changes; otherwise use relevant narrower checks)
-- Python checks individually: `pnpm ruff`, `pnpm pylint`
+- Python checks individually: `pnpm lint:ruff`, `pnpm lint:pylint`
 
 ## Pitfalls
 

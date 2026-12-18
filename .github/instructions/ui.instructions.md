@@ -14,7 +14,7 @@ If rules conflict, prioritize earlier rules over later ones unless explicitly st
 3. Add or update user-facing text in `ui/locale/locale_en.json`. Do not modify generated translated locale files or inspect or modify manual locale override files. For dynamically generated UI text, ensure that localization keys are pre-defined and referenced appropriately in the codebase.
 4. Avoid combining visual changes that do not directly support the functional fixes being implemented; ensure UI PRs are scoped to a single purpose and remain reviewable.
 5. For extension UI work, respect each extension's boundaries and avoid cross-extension coupling.
-6. Run the narrowest applicable ESLint and TypeScript checks for changed code. Use full `pnpm run eslint` and `pnpm run tsc` when changes span components or targeted checks do not cover them.
+6. Run the narrowest applicable ESLint and TypeScript checks for changed code. Use full `pnpm run lint:ui` and `pnpm run tsc:ui` when changes span components or targeted checks do not cover them.
 7. Maintain mobile compatibility when touching layout or interaction behavior.
 
 ## UI code locations
@@ -56,15 +56,14 @@ Run development builds with watch mode:
 
 UI checks are required for all frontend contributions:
 
-- `pnpm run eslint:core` - lint core UI files
-- `pnpm run eslint:modernui` - lint ModernUI files
-- `pnpm run eslint:kanvas` - lint Kanvas files
-- `pnpm run eslint` - lint all UI code
+- `pnpm run lint:ui` - lint all UI code (core, ModernUI, Kanvas)
+- `pnpm run lint:modernui` - lint ModernUI files
+- `pnpm run lint:kanvas` - lint Kanvas files
+- `pnpm run tsc:ui` - type-check all UI code (core, ModernUI, Kanvas)
 - `pnpm run tsc:core` - type-check core UI files
 - `pnpm run tsc:modernui` - type-check ModernUI files
 - `pnpm run tsc:kanvas` - type-check Kanvas files
-- `pnpm run tsc` - type-check all UI code
-- `pnpm run precommit` - run pre-commit checks across the repository
+- `pnpm run lint:precomit` - run pre-commit checks across the repository
 - `pnpm run ui` - run full UI lint/type/build sequence
 
 ## Notes

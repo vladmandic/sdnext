@@ -10,6 +10,7 @@ from datetime import datetime
 import rich.progress as p
 from installer import log
 from modules import shared, paths
+from modules.image import IMAGE_EXTENSIONS
 from modules.logger import console
 
 
@@ -335,6 +336,7 @@ class DownloadManager:
             title = hash_cache_title(loader_kind(final_file), final_file)
             if title is not None:
                 hashes.cache().add_hash(title, os.path.getmtime(final_file), (item.expected_hash or computed).lower())
+                hashes.mark_dirty()
                 hashes.save_cache()
         except Exception as e:
             log.warning(f'CivitAI download hash cache: id={item.id} {e}')
@@ -635,7 +637,7 @@ def preview_has_parameters(preview_file: str) -> bool:
 
 
 VIDEO_PREVIEW_EXTENSIONS = ('.mp4', '.webm')
-UI_PREVIEW_EXTS = ('jpg', 'jpeg', 'png', 'webp')
+UI_PREVIEW_EXTS = tuple(ext.lstrip('.') for ext in IMAGE_EXTENSIONS)
 UI_PREVIEW_MIDS = ('.thumb.', '.', '.preview.')
 
 

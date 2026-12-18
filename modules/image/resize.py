@@ -72,7 +72,8 @@ def resize_image(resize_mode: int, im: Image.Image | torch.Tensor, width: int, h
         return res
 
     def fill(im: Image.Image, color=None):
-        color = color or shared.opts.image_background
+        if color is None:
+            color = shared.opts.image_background
         """
         ratio = round(width / height, 1)
         src_ratio = round(im.width / im.height, 1)

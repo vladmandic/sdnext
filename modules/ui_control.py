@@ -167,10 +167,10 @@ def generate_click_generator(job_id: str, state: str, active_tab: str, scheduler
         yield [None, None, None, None, 'Control: starting', '']
         shared.mem_mon.reset()
         jobid = shared.state.begin('Control')
-        progress.start_task(job_id)
         t = time.perf_counter()
         results = {}
         try:
+            progress.start_task(job_id, job_name='Image')
             for results in generate(state, scheduler, units, helpers.input_source, helpers.input_init, helpers.input_mask, active_tab, True, *args):
                 progress.record_results(job_id, results)
                 yield return_controls(results, t)
@@ -203,8 +203,8 @@ def generate_click(job_id: str, state: str, active_tab: str, scheduler: str, *ar
         results = None
         shared.mem_mon.reset()
         jobid = shared.state.begin('Control')
-        progress.start_task(job_id)
         try:
+            progress.start_task(job_id, job_name='Image')
             t = time.perf_counter()
             for results in generate(state, scheduler, units, helpers.input_source, helpers.input_init, helpers.input_mask, active_tab, True, *args):
                 progress.record_results(job_id, results)

@@ -26,16 +26,22 @@ Core processing logic is shared between direct and dispatch handlers via
 """
 
 import threading
+from uuid import uuid4
 from typing import Literal, Annotated
 from pydantic import BaseModel, Field # pylint: disable=no-name-in-module
 from fastapi.exceptions import HTTPException
-from modules import shared
+from modules import shared, progress
 from modules.api import helpers
 
 
 # =============================================================================
 # Pydantic Models — Direct Endpoints
 # =============================================================================
+
+def _run_caption_task(func, *args):
+    task_id = f'task(api-caption-{uuid4().hex})'
+    return progress.run_tracked_task(task_id, 'Caption', func, *args)
+
 
 class ReqCaption(BaseModel):
     """Request model for OpenCLIP/BLIP image captioning.
@@ -300,7 +306,7 @@ def do_openclip(image, req):
     try:
         caption = caption_image(image, clip_model=req.clip_model, blip_model=req.blip_model, mode=req.mode, overrides=clip_overrides)
     except Exception as e:
-        caption = str(e)
+        raise HTTPException(status_code=500, detail=str(e)) from e
     if not req.analyze:
         return caption, None, None, None, None, None
     results = analyze_image(image, clip_model=req.clip_model, blip_model=req.blip_model)
@@ -494,7 +500,7 @@ def post_caption(req: ReqCaption):
     - ``404``: Image not provided or model not found
     """
     image = validate_image(req.image)
-    caption, medium, artist, movement, trending, flavor = do_openclip(image, req)
+    caption, medium, artist, movement, trending, flavor = _run_caption_task(do_openclip, image, req)
     return ResCaption(caption=caption, medium=medium, artist=artist, movement=movement, trending=trending, flavor=flavor)
 
 
@@ -540,14 +546,35 @@ def post_vqa(req: ReqVQA):
     - ``422``: Model returned an error (e.g., unsupported task for model)
     """
     image = validate_image(req.image)
-    answer, annotated_b64 = do_caption(image, req)
+    answer, annotated_b64 = _run_caption_task(do_caption, image, req)
     return ResVQA(answer=answer, annotated_image=annotated_b64)
 
 
 def post_analyze(req: ReqVQA):
     image = validate_image(req.image)
-    answer, annotated_b64 = do_analyze(image, req)
+    answer, annotated_b64 = _run_caption_task(do_analyze, image, req)
     return ResVQA(answer=answer, annotated_image=annotated_b64)
+
+
+_caption_dispatch_handlers = {
+    'openclip': ('do_openclip', 'openclip'),
+    'tagger': ('do_tagger', 'tagger'),
+    'vlm': ('do_caption', 'vlm'),
+    'analyze': ('do_analyze', 'analyze'),
+}
+
+
+def dispatch_caption(image, req):
+    """Route a caption request to its backend handler per the ``backend`` field.
+
+    Single dispatch table shared by all backends: returns (mode, *handler_result).
+    Raises HTTPException(400) for unknown backends.
+    """
+    handler = _caption_dispatch_handlers.get(req.backend)
+    if handler is None:
+        raise HTTPException(status_code=400, detail=f"Unknown backend: {req.backend}")
+    fn_name, mode = handler
+    return mode, globals()[fn_name](image, req)
 
 
 def post_caption_dispatch(req: ReqCaptionDispatch):
@@ -586,24 +613,16 @@ def post_caption_dispatch(req: ReqCaptionDispatch):
     - ``404``: Image not provided or model not found
     - ``422``: VLM model returned an error
     """
-    if req.backend == "openclip":
-        image = validate_image(req.image)
-        caption, medium, artist, movement, trending, flavor = do_openclip(image, req)
+    image = validate_image(req.image)
+    mode, result = _run_caption_task(dispatch_caption, image, req)
+    if mode == 'openclip':
+        caption, medium, artist, movement, trending, flavor = result
         return ResCaptionDispatch(backend="openclip", caption=caption, medium=medium, artist=artist, movement=movement, trending=trending, flavor=flavor)
-    elif req.backend == "tagger":
-        image = validate_image(req.image)
-        tags, scores = do_tagger(image, req)
+    if mode == 'tagger':
+        tags, scores = result
         return ResCaptionDispatch(backend="tagger", tags=tags, scores=scores)
-    elif req.backend == "vlm":
-        image = validate_image(req.image)
-        answer, annotated_b64 = do_caption(image, req)
-        return ResCaptionDispatch(backend="vlm", answer=answer, annotated_image=annotated_b64)
-    elif req.backend == 'analyze':
-        image = validate_image(req.image)
-        answer, annotated_b64 = do_analyze(image, req)
-        return ResCaptionDispatch(backend="analyze", answer=answer, annotated_image=annotated_b64)
-    else:
-        raise HTTPException(status_code=400, detail=f"Unknown backend: {req.backend}")
+    answer, annotated_image = result
+    return ResCaptionDispatch(backend=mode, answer=answer, annotated_image=annotated_image)
 
 
 def post_tagger(req: ReqTagger):
@@ -628,7 +647,7 @@ def post_tagger(req: ReqTagger):
     - ``404``: Image not provided
     """
     image = validate_image(req.image)
-    tags, scores = do_tagger(image, req)
+    tags, scores = _run_caption_task(do_tagger, image, req)
     return ResTagger(tags=tags, scores=scores)
 
 

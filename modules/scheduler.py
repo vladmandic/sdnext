@@ -240,10 +240,10 @@ def enqueue_video_request(surface, *args, **kwargs):
         encoded = _encode_value(named, image_blobs)
         parameters = {'video': {'surface': surface, 'arguments': encoded}}
         model_name = named.get('model') or named.get('variant')
-        if model_name:
-            parameters['model'] = str(model_name)
-        _capture_model_options(parameters)
-        parameters['model'] = str(model_name or parameters['model'])
+        if not model_name:
+            _capture_model_options(parameters)
+            model_name = parameters.get('model')
+        parameters['model'] = str(model_name) if model_name is not None else None
         task_id = scheduler_db.create_task(parameters, image_blobs=image_blobs, max_attempts=_task_max_attempts, mode=_task_mode('video', named))
         log.info(f'Scheduler: queued task=Video surface={surface} id={task_id}')
         debug_log(f'Scheduler: captured video task id={task_id} surface={surface} fields={len(named)} media={len(image_blobs)}')
@@ -371,9 +371,18 @@ def _run_task(task, lock):
 
 def _execute_task(task):
     if task.get('mode', 'control') == 'video':
-        _execute_video_task(task)
+        video_request = task['parameters']['video']
+        if video_request['surface'] == 'video':
+            from modules import progress
+            task_id = f'task(scheduler-{task["id"]})'
+            progress.run_tracked_task(task_id, 'Scheduled Video', _execute_video_task, task)
+        else:
+            _execute_video_task(task)
         return
-    _execute_control_task(task)
+    from modules import progress
+    task_id = f'task(scheduler-{task["id"]})'
+    job_name = f'Scheduled {task.get("mode", "control").title()}'
+    progress.run_tracked_task(task_id, job_name, _execute_control_task, task)
 
 
 def _execute_control_task(task):

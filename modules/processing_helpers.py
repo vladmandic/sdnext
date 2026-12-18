@@ -32,6 +32,12 @@ def is_refiner_enabled(p):
     return p.enable_hr and (p.refiner_steps > 0) and (p.refiner_start > 0) and (p.refiner_start < 1) and (shared.sd_refiner is not None)
 
 
+def get_refiner_start(p, hires=False):
+    if hires and p.enable_hr and 0 < p.hr_refiner_start < 1:
+        return p.hr_refiner_start
+    return p.refiner_start
+
+
 class ColorCorrectionRef:
     __slots__ = ('image', 'lab')
     def __init__(self, lab, image):
@@ -41,8 +47,9 @@ class ColorCorrectionRef:
 
 def setup_color_correction(image):
     debug("Calibrating color correction")
-    lab = cv2.cvtColor(np.asarray(image.copy()), cv2.COLOR_RGB2LAB)
-    return ColorCorrectionRef(lab, image.copy())
+    np_image = np.asarray(image).copy() # single copy: backs both the LAB template and the pixel reference below
+    lab = cv2.cvtColor(np_image, cv2.COLOR_RGB2LAB)
+    return ColorCorrectionRef(lab, Image.fromarray(np_image))
 
 
 def _apply_histogram(correction, original_image: Image.Image, visible: np.ndarray | None = None) -> Image.Image:
@@ -477,10 +484,11 @@ def calculate_hires_steps(p):
     return max(1, int(steps))
 
 
-def calculate_refiner_steps(p):
+def calculate_refiner_steps(p, refiner_start=None):
+    refiner_start = p.refiner_start if refiner_start is None else refiner_start
     if shared.sd_refiner_type == 'sdxl':
-        if p.refiner_start > 0 and p.refiner_start < 1:
-            steps = (p.refiner_steps // (1 - p.refiner_start) // 2) + 1
+        if refiner_start > 0 and refiner_start < 1:
+            steps = (p.refiner_steps // (1 - refiner_start) // 2) + 1
         elif p.denoising_strength > 0:
             steps = (p.refiner_steps // p.denoising_strength) + 1
         else:
@@ -490,7 +498,7 @@ def calculate_refiner_steps(p):
             steps = p.refiner_steps
         else:
             steps = p.steps
-    debug_steps(f'Steps: type=refiner input={p.refiner_steps} output={steps} start={p.refiner_start} denoise={p.denoising_strength}')
+    debug_steps(f'Steps: type=refiner input={p.refiner_steps} output={steps} start={refiner_start} denoise={p.denoising_strength}')
     return max(1, int(steps))
 
 

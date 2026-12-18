@@ -6,7 +6,11 @@ This folder contains repo-local Copilot skills for recurring SD.Next tasks.
 
 - `port-model`
   File: `port-model/SKILL.md`
-  Use when adding or porting a model family into SD.Next and Diffusers; invokes `port-pipeline` when no upstream implementation exists, and includes `TransformerSpec`/`native_spec` requirements for `generic.load_transformer`, explicit base-model dispatch through `load_diffuser_force`, conditional flow-sampler and VAE-family registry updates, and wiki updates for new base models.
+  Use when adding or porting a model family into SD.Next and Diffusers as a research and engineering task without vendor-license assessment; invokes `port-pipeline` when no upstream implementation exists, and includes `TransformerSpec`/`native_spec` requirements for `generic.load_transformer`, explicit base-model dispatch through `load_diffuser_force`, conditional flow-sampler and VAE-family registry updates, and wiki updates for new base models.
+
+- `port-llm`
+  File: `port-llm/SKILL.md`
+  Use when checking Hugging Face LLM repos for Transformers 5.x and installed-venv compatibility, or assessing a custom PyTorch image tagger for captioning; asks before using custom remote code and updates the latest changelog LLM entry with model modality.
 
 - `port-pipeline`
   File: `port-pipeline/SKILL.md`
@@ -72,6 +76,14 @@ This folder contains repo-local Copilot skills for recurring SD.Next tasks.
   File: `reference-catalog/SKILL.md`
   Use when maintaining and validating model reference catalogs in `data/reference*.json`, including duplicate checks, thumbnail alignment, and checking every `reference-base` entry against `wiki/Model-Support.md` and `wiki/Models.md`.
 
+- `update-models`
+  File: `update-models/SKILL.md`
+  Use when reconciling every `data/reference*.json` catalog with model-family coverage in `wiki/Model-Support.md` and model rows in `wiki/Models.md`, applying minimal wiki updates where needed.
+
+- `update-home`
+  File: `update-home/SKILL.md`
+  Use when refreshing the GitHub Pages homepage's curated Latest, Popular, Classic, Editing, Video and Other model-family sections using reference catalogs, the video registry and current popularity research, then syncing related factual content to `README.md`.
+
 - `fix-lint`
   File: `fix-lint/SKILL.md`
   Use when running the full lint workflow in strict order and fixing issues as needed (`pre-commit`, `eslint`, `ruff`, `pylint`), while ignoring findings explicitly marked with `TODO`.
@@ -86,7 +98,11 @@ This folder contains repo-local Copilot skills for recurring SD.Next tasks.
 
 - `update-hints`
   File: `update-hints/SKILL.md`
-  Use when scanning `modules/ui*.py`, `scripts/*.py`, and `ui/locale/locale_en.json` to create missing hints, detect duplicates, flag incorrect hints without auto-updating them, and generate a categorized audit report.
+  Use when scanning `modules/ui*.py`, `scripts/*.py`, built-in extensions, and `ui/locale/locale_en.json` to create missing hints, detect duplicates, flag incorrect hints without auto-updating them, and generate a categorized audit report; uses the reusable read-only scanner `test/scan_hints_audit.py`.
+
+- `translate-hints`
+  File: `translate-hints/SKILL.md`
+  Use when translating `ui/locale/locale_en.json` labels and hints into one target language or all configured languages directly with the agent as translator (replaces the old `test/localize.mjs` Gemini workflow), producing `ui/locale/locale_<lang>.json`; requires the user to specify a language code or 'all'.
 
 ## Notes
 

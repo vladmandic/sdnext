@@ -91,7 +91,8 @@ def load_qwen(checkpoint_info, diffusers_load_config=None):
         'output_type': 'np',
     }
     pipe.patch_size = 2 # latents pack into 2x2 patches and the pipeline floors sizes to vae_scale_factor * 2
-    if 'Layered' in repo_id:
+    is_layered = cls_name == diffusers.QwenImageLayeredPipeline # repo_id may be replaced above, so classify by pipeline class
+    if is_layered:
         pipe.task_args['use_en_prompt'] = True
         pipe.task_args['cfg_normalize'] = False
         pipe.task_args['layers'] = shared.opts.model_qwen_layers

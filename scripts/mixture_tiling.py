@@ -22,7 +22,7 @@ class MixtureTilingScript(scripts_manager.Script):
         with gr.Row():
             x_overlap = gr.Slider(label='X overlap', minimum=0, maximum=1, step=0.01, value=0.5)
             y_overlap = gr.Slider(label='Y overlap', minimum=0, maximum=1, step=0.01, value=0.5)
-        return x_size, y_size, x_overlap, y_overlap
+        return [x_size, y_size, x_overlap, y_overlap]
 
     def check_dependencies(self):
         from installer import install

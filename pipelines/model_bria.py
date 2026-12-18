@@ -25,11 +25,11 @@ def load_bria2(checkpoint_info, diffusers_load_config=None):
         diffusers_load_config = {}
     repo_id = sd_models.path_to_repo(checkpoint_info)
     sd_models.hf_auth_check(checkpoint_info)
-    if repo_id is None or repo_id.lower() == 'none':
-        return None
 
     load_args, _quant_args = model_quant.get_dit_args(diffusers_load_config, allow_quant=False)
     log.debug(f'Load model: type=BriaFibo2 repo="{repo_id}" config={diffusers_load_config} offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype} args={load_args}')
+    if repo_id is None or repo_id.lower() == 'none':
+        return None
 
     from pipelines.bria import BRIA_FIBO2_SPEC
     transformer = generic.load_transformer(
@@ -75,7 +75,6 @@ def load_bria(checkpoint_info, diffusers_load_config=None):
         diffusers_load_config = {}
     repo_id = sd_models.path_to_repo(checkpoint_info)
     sd_models.hf_auth_check(checkpoint_info)
-
     repo_lc = repo_id.lower()
 
     # FIBO family is upstream diffusers-based, so use native classes directly.

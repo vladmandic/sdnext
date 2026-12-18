@@ -1625,7 +1625,7 @@ class SoftFillScript(scripts_manager.Script):
         with gr.Row():
             noise = gr.Checkbox(label='Apply noise', value=True)
             strength = gr.Slider(minimum=0.0, maximum=1.0, value=0.65, label='Fill strength')
-        return enabled, noise, strength
+        return [enabled, noise, strength]
 
     def run(self, p: processing.StableDiffusionProcessingImg2Img, enabled, noise, strength): # pylint: disable=arguments-differ
         if not enabled:

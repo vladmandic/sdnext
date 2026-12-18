@@ -5,6 +5,7 @@ from PIL import Image
 from modules import shared, processing, scripts_manager, sd_samplers, images
 from modules.logger import log
 from modules.files_cache import list_files
+from modules.image import IMAGE_EXTENSIONS
 
 
 class I2IFolderScript(scripts_manager.Script):
@@ -165,7 +166,7 @@ class I2IFolderScript(scripts_manager.Script):
             log.error(f"Image folder batch: invalid or missing folder: {folder!r}")
             return processing.Processed(p, [], p.seed, "Invalid or missing folder")
 
-        files = sorted(list_files(folder, ext_filter=['.png', '.jpg', '.jpeg', '.webp', '.jxl'], recursive=False))
+        files = sorted(list_files(folder, ext_filter=IMAGE_EXTENSIONS, recursive=False))
         if not files:
             log.error(f"Image folder batch: no image files found in: {folder!r}")
             return processing.Processed(p, [], p.seed, "No image files found")

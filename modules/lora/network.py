@@ -3,8 +3,9 @@ import copy
 import enum
 import json
 from collections import namedtuple
+from pathlib import Path
 import torch
-from modules import hashes, shared, sd_checkpoint
+from modules import files_cache, hashes, shared, sd_checkpoint
 
 
 NetworkWeights = namedtuple('NetworkWeights', ['network_key', 'sd_key', 'w', 'sd_module'])
@@ -21,6 +22,15 @@ class SdVersion(enum.Enum):
     F1 = 6
     HV = 7
     CHROMA = 8
+
+
+def hash_cache_key(filename: str) -> str:
+    path = Path(os.path.abspath(filename))
+    root = files_cache.real_path(shared.cmd_opts.lora_dir)
+    if root and path.is_relative_to(root):
+        path = path.relative_to(root)
+    # Keep the loader kind and separate file paths from legacy basename keys.
+    return f'lora/file/{path.as_posix()}'
 
 
 class NetworkOnDisk:
@@ -46,7 +56,8 @@ class NetworkOnDisk:
                 m[k] = v
             self.metadata = m
         self.alias = self.metadata.get('ss_output_name', self.name)
-        sha256 = hashes.sha256_from_cache(self.filename, "lora/" + self.name) or hashes.sha256_from_cache(self.filename, "lora/" + self.name, store='hashes-addnet') or self.metadata.get('sshs_model_hash')
+        key = hash_cache_key(filename)
+        sha256 = hashes.sha256_from_cache(self.filename, key) or hashes.sha256_from_cache(self.filename, key, store='hashes-addnet') or self.metadata.get('sshs_model_hash')
         self.set_hash(sha256)
         self.sd_version = self.detect_version()
 
@@ -149,7 +160,7 @@ class NetworkOnDisk:
 
     def read_hash(self):
         if not self.hash:
-            self.set_hash(hashes.sha256(self.filename, "lora/" + self.name, store='hashes-addnet' if self.is_safetensors else None) or '')
+            self.set_hash(hashes.sha256(self.filename, hash_cache_key(self.filename), store='hashes-addnet' if self.is_safetensors else None) or '')
 
     def get_info(self):
         data = {}

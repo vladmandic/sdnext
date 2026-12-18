@@ -5,9 +5,6 @@ import re
 from PIL import Image
 from modules.logger import log
 
-def is_gemini3_plus(model_name: str) -> bool:
-    m = re.search(r'gemini-(\d+)', model_name)
-    return (m is not None and int(m.group(1)) >= 3) or 'nano-banana-2' in model_name
 
 image_size_buckets = {
     '1K': 1024*1024,
@@ -34,6 +31,11 @@ def google_requirements():
     install('google-genai==2.22.0')
 
 
+def is_gemini3_plus(model_name: str) -> bool:
+    m = re.search(r'gemini-(\d+)', model_name)
+    return (m is not None and int(m.group(1)) >= 3) or ('nano-banana-2' in model_name) or ('nano-banana-3' in model_name)
+
+
 def get_size_buckets(width: int, height: int) -> tuple[str, str]:
     aspect_ratio = width / height
     pixel_count = width * height
@@ -50,6 +52,7 @@ class GoogleNanoBananaPipeline():
         self.condition_image_rule = {'rule': None} # sent as JPEG at the given size
         self.client = None
         self.config = None
+        self.api_key = None
         google_requirements()
         log.debug(f'Load model: type=GoogleGemini model="{model_name}"')
 
@@ -88,6 +91,8 @@ class GoogleNanoBananaPipeline():
         has_project = project_id and len(project_id) > 0
         has_location = location_id and len(location_id) > 0
 
+        if has_api_key:
+            self.api_key = api_key
         if use_vertexai:
             if has_api_key and (has_project or has_location):
                 # Invalid: can't have both api_key AND project/location
@@ -118,7 +123,8 @@ class GoogleNanoBananaPipeline():
 
     def __call__(self, prompt: list[str], width: int, height: int, images: list[Image.Image] | None = None):
         from google import genai # pylint: disable=no-name-in-module # type: ignore
-        if self.client is None:
+        from modules.shared import opts
+        if (self.client is None) or (opts.google_api_key != self.api_key):
             args = self.get_args()
             if args is None:
                 return None

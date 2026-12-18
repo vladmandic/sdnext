@@ -28,9 +28,9 @@ class Torch(dict):
 
 
 # target commit hashes for specific packages
-diffusers_target = '509b7658e8d99a811050f26ce4ed0a40b65ccfee' # diffusers commit hash == 0.43.0.dev == 11-28-2026
+diffusers_target = '425127b36f63574a259a2099f66400cae821c37c' # diffusers commit hash == 0.43.0.dev == 12-18-2026
 transformers_target = 'c748111b3bb4d97df452f0fe60e63c480beb6fe6' # transformers commit hash == 5.23.0.dev == 11-18-2026
-sdnq_target = '8853de08850676b75018806ddfb2c3401c9207c6' # sdnq commit hash == 0.3.0.dev == 11-28-2026
+sdnq_target = '7565d4f478f6d62f3f5f9f659fe6761e7daa8e9f' # sdnq commit hash == 0.3.0.dev == 12-17-2026
 
 git_commit = "unknown"
 diffusers_commit = "unknown"
@@ -397,7 +397,7 @@ def pip_progress(cmdline: str, label: str) -> tuple[subprocess.CompletedProcess,
     return result, result.stdout
 
 
-def pip(arg: str, ignore: bool = False, quiet: bool = True, *, uv = True, constraints = True) -> tuple[subprocess.CompletedProcess | None, str]:
+def pip(arg: str, ignore: bool = False, quiet: bool = True, *, uv = True, constraints = True, fallback = True) -> tuple[subprocess.CompletedProcess | None, str]:
     t_start = time.time()
     originalArg = arg
     arg = arg.replace('>=', '==').strip()
@@ -431,33 +431,37 @@ def pip(arg: str, ignore: bool = False, quiet: bool = True, *, uv = True, constr
         result, output = run(sys.executable, "-m", pipCmd, *all_args)
 
     if uv and result.returncode != 0:
-        log.warning(f'Install: cmd="{pipCmd}" args="{" ".join(all_args)}" cannot use uv, fallback to pip')
-        debug(f'Install: uv pip error: {output}')
-        cleanup_broken_packages()
-        return pip(originalArg, ignore, quiet, uv=False)
+        if fallback:
+            log.warning(f'Install: cmd="{pipCmd}" args="{" ".join(all_args)}" uv failed, attempting pip')
+            debug(f'Install: uv pip error: {output}')
+            cleanup_broken_packages()
+            return pip(originalArg, ignore, quiet, uv=False)
+        else:
+            log.error(f'Install: {pipCmd}: args="{" ".join(all_args)}" code={result.returncode}')
     if os.environ.get('SD_INSTALL_DEBUG', None) is not None:
         log.debug(f'PIP cmd="{pipCmd}": {output}')
     if result.returncode != 0 and not ignore:
         errors.append(f'pip: {package}')
-        log.error(f'Install: {pipCmd}: {arg}')
-        log.debug(f'Install: pip code={result.returncode} stdout={result.stdout} stderr={result.stderr} output={output}')
+        # log.error(f'Install: {pipCmd}: args="{" ".join(all_args)}" code={result.returncode}')
+        log.debug(f'Install: pip stdout={result.stdout} stderr={result.stderr} output={output}')
     ts('pip', t_start)
     return result, output
 
 
 # install package using pip if not already installed
-def install(package, friendly: str | None = None, ignore: bool = False, reinstall: bool = False, no_deps: bool = False, quiet: bool = False, force: bool = False, no_build_isolation: bool = False):
+def install(package, friendly: str | None = None, ignore: bool = False, reinstall: bool = False, no_deps: bool = False, quiet: bool = False, force: bool = False, no_build_isolation: bool = False, fallback: bool = True, uv: bool = True):
     t_start = time.time()
     res = ''
     force = force or args.reinstall
+    use_uv = uv and args.uv and package != "uv"
     if args.reinstall or args.upgrade:
         global quick_allowed # pylint: disable=global-statement
         quick_allowed = False
     if args.reinstall or reinstall or not installed(package, friendly, quiet=quiet):
         deps = '' if not no_deps else '--no-deps '
         isolation = '' if not no_build_isolation else '--no-build-isolation '
-        cmd = f"install{' --upgrade' if not args.uv else ''}{' --force-reinstall' if force else ''} {deps}{isolation}{package}"
-        res = pip(cmd, ignore=ignore, uv=package != "uv")
+        cmd = f"install{' --upgrade' if not use_uv else ''}{' --force-reinstall' if force else ''} {deps}{isolation}{package}"
+        res = pip(cmd, ignore=ignore, uv=use_uv, fallback=fallback)
     ts('install', t_start)
     return res
 
@@ -629,7 +633,7 @@ def get_platform():
             'release': f'"{release}"',
             'locale': locale.getlocale(),
             'docker': os.environ.get('SD_DOCKER', None) is not None,
-            'wsl': os.environ.get('WSL_DISTRO_NAME', False),
+            'wsl': os.environ.get('WSL_DISTRO_NAME', None),
             # 'host': platform.node(),
             # 'version': platform.version(),
         }
@@ -686,16 +690,17 @@ def check_git():
             sys.exit(1)
     else:
         git_version = git('--version', folder=None, ignore=False)
-        git_version = git_version.split()[-1].strip()
-        match = re.match(r'^(\d+)\.(\d+)', git_version)
+        match = re.match(r'^\D*(\d+(?:\.\d+)+)', git_version.strip())
         if match is None:
             log.error(f'Git: unable to parse version="{git_version}" minimum required=2.25')
             if not args.ignore:
                 sys.exit(1)
-        elif tuple(map(int, match.groups())) < (2, 25):
-            log.error(f'Git: version={git_version} minimum required=2.25')
-            if not args.ignore:
-                sys.exit(1)
+        else:
+            git_version = match.group(1)
+            if tuple(map(int, git_version.split('.'))) < (2, 25):
+                log.error(f'Git: version={git_version} minimum required=2.25')
+                if not args.ignore:
+                    sys.exit(1)
         # log.debug(f'Git: version={git_version}')
     ts('git', t_start)
     return git_version
@@ -710,7 +715,7 @@ def check_python(supported_minors=None, experimental_minors=None, reason=None):
         supported_minors = ()
     if supported_minors is None or len(supported_minors) == 0:
         supported_minors = (10, 11, 12, 13)
-        experimental_minors = (14,)
+        experimental_minors = (14, 15)
     t_start = time.time()
     ver = platform.python_version()
     log.info(f'Environment: python={ver} platform={platform.system()} bin="{sys.executable}" venv="{sys.prefix}"')
@@ -830,6 +835,9 @@ def check_onnx():
     t_start = time.time()
     if args.skip_all or args.skip_requirements:
         return
+    if int(sys.version_info.minor) >= 15:
+        log.error('ONNX: onnxruntime does not support python==3.15')
+        return
     if not installed('onnx', quiet=True):
         install('onnx', 'onnx', ignore=True)
     if not installed('onnxruntime', quiet=True) and not (installed('onnxruntime-gpu', quiet=True) or installed('onnxruntime-openvino', quiet=True) or installed('onnxruntime-training', quiet=True)): # allow either
@@ -865,6 +873,8 @@ def check_numpy():
     else:
         install('numpy==2.4.6', 'numpy', ignore=True)
         install('scipy', 'scipy', ignore=True) # cannot version-lock scipy as different versions are available for different python versions
+    if installed('numexpr', quiet=True):
+        install('numexpr==2.14.2', ignore=True)
     ts('numpy', t_start)
 
 
@@ -1516,55 +1526,74 @@ def install_compel():
 
 
 def install_pydantic():
-    install('pydantic==2.13.4', ignore=True, quiet=True)
-    reload('pydantic', '2.13.4')
+    install('pydantic==2.14.4', ignore=True, quiet=True)
+    reload('pydantic', '2.14.4')
 
 
 def install_opencv():
-    install('opencv-python==4.13.0.92', ignore=True, quiet=True)
-    install('opencv-python-headless==4.13.0.92', ignore=True, quiet=True)
-    install('opencv-contrib-python==4.13.0.92', ignore=True, quiet=True)
-    install('opencv-contrib-python-headless==4.13.0.92', ignore=True, quiet=True)
+    install('opencv-python==4.14.0.94', ignore=True, quiet=True)
+    install('opencv-python-headless==4.14.0.94', ignore=True, quiet=True)
+    install('opencv-contrib-python==4.14.0.94', ignore=True, quiet=True)
+    install('opencv-contrib-python-headless==4.14.0.94', ignore=True, quiet=True)
 
 
 def install_insightface():
-    """
-    if sys.version_info >= (3, 13):
-        install('insightfacex==0.7.4', 'insightfacex', ignore=True, quiet=True)
-        uninstall('albumentations')
-        install('albumentationsx')
-    else:
-        install('git+https://github.com/deepinsight/insightface@29b6cd65aa0e9ae3b6602de3c52e9d8949c8ee86#subdirectory=python-package', 'insightface') # insightface==0.7.3 with patches
-        uninstall('albumentationsx')
-        install('albumentations==1.4.3', ignore=True, quiet=True)
-    """
     install('insightfacex==0.7.4', 'insightfacex', ignore=True, quiet=True)
     uninstall('albumentations', quiet=True)
     install('albumentationsx', quiet=True)
-    install('facexlib', no_deps=True)
+    install('facexlib==0.3.0', no_deps=True)
     install_pydantic()
+
+
+def install_build():
+    t_start = time.time()
+    log.info('Installing build requirements...')
+    install('cmake==4.5.1', ignore=True, quiet=True)
+    install('ninja==1.13.2', ignore=True, quiet=True)
+    install('pathspec==1.1.1', ignore=True, quiet=True)
+    install('Cython==3.3.2', ignore=True, quiet=True)
+    # if python 3.13 or higher install the following build requirements
+    if int(sys.version_info.minor) >= 13:
+        install('scikit-build-core==1.1.2', ignore=True, quiet=True)
+    if int(sys.version_info.minor) >= 15:
+        install('meson-python==0.22.1', ignore=True, quiet=True)
+        install('meson==1.12.1', ignore=True, quiet=True)
+    # install('poetry-core==2.5.0', ignore=True, quiet=True)
+    # install('maturin==1.16.0', ignore=True, quiet=True)
+    ts('build', t_start)
 
 
 def install_optional():
     t_start = time.time()
     log.info('Installing optional requirements...')
-    install('beautifulsoup4', ignore=True, quiet=True)
-    install('clean-fid', ignore=True, quiet=True)
+    install('beautifulsoup4==4.15.0', ignore=True, quiet=True)
+    install('clean-fid==0.1.35', ignore=True, quiet=True)
     install('clip_interrogator==0.6.0', ignore=True, quiet=True)
-    install('Cython', ignore=True, quiet=True)
-    install('gguf', ignore=True, quiet=True)
-    install('hf_transfer', ignore=True, quiet=True)
-    install('nvidia-ml-py', ignore=True, quiet=True)
-    install('pillow-heif')
-    install('pillow-jxl-plugin==1.3.8', ignore=True, quiet=True)
+    install('gguf==0.19.0', ignore=True, quiet=True)
+    install('hf_transfer==0.1.9', ignore=True, quiet=True)
+    install('nvidia-ml-py==13.615.71', ignore=True, quiet=True)
     install('ultralytics==8.4.67', ignore=True, quiet=True)
-    install('open-clip-torch', no_deps=True, quiet=True)
-    install('runai_model_streamer', ignore=True, quiet=True)
-    install('facexlib', ignore=True, quiet=True)
-    install('omegaconf', ignore=True, quiet=True)
+    install('open-clip-torch==4.3.0', no_deps=True, quiet=True)
+    install('runai_model_streamer==0.18.1', ignore=True, quiet=True)
+    install('facexlib==0.3.0', ignore=True, quiet=True)
+    install('omegaconf==2.4.0', ignore=True, quiet=True)
+    install('antlr4-python3-runtime==4.13.2', ignore=True, quiet=True)
+    install('imagecodecs==2026.11.11', ignore=True, quiet=True)
     install('git+https://github.com/tencent-ailab/IP-Adapter.git', 'ip_adapter', ignore=True, quiet=True)
     # install('git+https://github.com/openai/CLIP.git', 'clip', quiet=True, no_build_isolation=True)
     ts('optional', t_start)
+
+
+def validate_requirements():
+    with open('requirements.txt', encoding='utf8') as f:
+        lines = [line.strip() for line in f.readlines() if line.strip() != '' and not line.startswith('#') and line is not None]
+        for line in lines:
+            if not installed(line, quiet=True) or args.reinstall:
+                if args.reinstall:
+                    log.trace(f'Install: package="{line}" reinstall')
+                # reinstall only the listed package - dependencies were handled by the bulk pass above and
+                # force-reinstalling them would replace the backend torch build with a cpu one from pypi
+                _res = install(line, reinstall=args.reinstall, no_deps=args.reinstall)
 
 
 def install_requirements():
@@ -1582,23 +1611,18 @@ def install_requirements():
         quick_allowed = False
         log.info('Install requirements: this may take a while...')
         pip('install -r requirements.txt')
-    if args.optional:
-        install_optional()
+    else:
+        validate_requirements()
     log.info('Install: verifying requirements')
     if args.new:
         log.debug('Install: flag=new')
-    with open('requirements.txt', encoding='utf8') as f:
-        lines = [line.strip() for line in f.readlines() if line.strip() != '' and not line.startswith('#') and line is not None]
-        for line in lines:
-            if not installed(line, quiet=True) or args.reinstall:
-                if args.reinstall:
-                    log.trace(f'Install: package="{line}" reinstall')
-                # reinstall only the listed package - dependencies were handled by the bulk pass above and
-                # force-reinstalling them would replace the backend torch build with a cpu one from pypi
-                _res = install(line, reinstall=args.reinstall, no_deps=args.reinstall)
+    install_build()
     install_compel()
     install_pydantic()
     install_opencv()
+    if args.optional:
+        install_optional()
+    validate_requirements()
     if args.profile and pr:
         pr.disable()
         print_profile(pr, 'Requirements')

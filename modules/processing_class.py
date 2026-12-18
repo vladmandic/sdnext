@@ -33,7 +33,7 @@ class StableDiffusionProcessing:
                  batch_size: int = 1,
                  n_iter: int = 1,
                  steps: int = 20,
-                 clip_skip: int = 1,
+                 clip_skip: float = 1.0,
                  width: int = 1024,
                  height: int = 1024,
                  # samplers
@@ -98,7 +98,7 @@ class StableDiffusionProcessing:
                  return_grid: bool | None = None,
                  keep_incomplete: bool | None = None,
                  image_metadata: bool | None = None,
-                 jpeg_quality: int | None = None,
+                 image_quality: int | None = None,
                  # lora behavior
                  lora_fuse_native: bool | None = None,
                  lora_fuse_diffusers: bool | None = None,
@@ -366,7 +366,7 @@ class StableDiffusionProcessing:
         self.return_grid = return_grid
         self.keep_incomplete = keep_incomplete
         self.image_metadata = image_metadata
-        self.jpeg_quality = jpeg_quality
+        self.image_quality = image_quality
         self.lora_fuse_native = lora_fuse_native
         self.lora_fuse_diffusers = lora_fuse_diffusers
         self.lora_force_reload = lora_force_reload
@@ -641,6 +641,31 @@ class StableDiffusionProcessing:
     def setup_scripts(self):
         self.scripts_setup_complete = True
         self.scripts.setup_scripts()
+
+    def rebind_batch(self, prompt: str, width: int, height: int, init_images: list, image_mask=None):
+        """Reset per-item lifecycle state for reuse of this processing object across batch items.
+
+        Sets prompts, init/mask images, and target dimensions for the next iteration and clears
+        derived prompt/seed lists so the next processing pass rebuilds them.
+        """
+        self.prompts = []
+        self.negative_prompts = []
+        self.all_prompts = []
+        self.all_negative_prompts = []
+        self.all_templates = []
+        self.all_negative_templates = []
+        self.seeds = []
+        self.all_seeds = []
+        self.hr_prompt = ''
+        self.hr_negative_prompt = ''
+        self.all_hr_prompts = []
+        self.all_hr_negative_prompts = []
+        self.comments = {}
+        self.prompt = prompt
+        self.width = width
+        self.height = height
+        self.init_images = init_images
+        self.image_mask = image_mask
 
     def comment(self, text):
         self.comments[text] = 1

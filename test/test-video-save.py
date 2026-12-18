@@ -2117,6 +2117,41 @@ def test_mpeg4_in_mp4_carries_colr():
     return True
 
 
+def test_vp8_and_avi_colour_roundtrip():
+    """SD and HD colour patches through the shared writer and reader, with UTVideo, MJPEG and RGB controls."""
+    if need_av():
+        return need_av()
+    affected = (('libvpx', 'webm'), ('libvpx', 'mkv'), ('mpeg4', 'avi'), ('ffv1', 'avi'), ('magicyuv', 'avi'))
+    encoders = video_utils.get_codecs()
+    if not any(codec in encoders for codec, _ext in affected):
+        return 'no affected encoders in this av build'
+    pairs = (*affected, ('utvideo', 'avi'), ('mjpeg', 'avi'), ('huffyuv', 'avi'))
+    errors = {}
+    vp8_tags = {}
+    for width, height in ((640, 480), (1280, 720)):
+        img, centres = chart_frame(width, height)
+        expected = sample_patches(img.transpose(2, 0, 1), centres)
+        for codec, ext in pairs:
+            if codec not in encoders:
+                continue
+            case = f'{codec}/{ext} {width}x{height}'
+            fn = legacy_save([img] * 4, f'colour_{codec}_{height}.{ext}', mp4_codec=codec, mp4_ext=ext)
+            assert fn, f'{case}: video save failed'
+            decoded = video_reader.read_frames(fn, num_frames=1)
+            assert decoded and decoded[0].shape == img.shape, f'{case}: could not decode a {width}x{height} RGB frame'
+            measured = sample_patches(decoded[0].transpose(2, 0, 1), centres)
+            errors[case] = max(patch_errors(measured, expected).values())
+            if codec == 'libvpx':
+                info = stream_info(fn)
+                vp8_tags[case] = (info['colorspace'], info['color_range'])
+            elif codec == 'utvideo':
+                assert stream_info(fn)['colorspace'] == STREAM_TAGS['bt709']['colorspace'], f'{case}: expected a BT.709 matrix'
+    verdict('test_vp8_and_avi_colour_roundtrip', 'PASS', patch_errors=errors, vp8_tags=vp8_tags)
+    assert all(error <= 6 for error in errors.values()), f'RGB patch error exceeds 6 levels: {errors}'
+    assert all(tags == (5, 1) for tags in vp8_tags.values()), f'VP8 matrix and range must be BT.601 limited: {vp8_tags}'
+    return True
+
+
 # ============================================================
 # readers
 # ============================================================
@@ -2879,6 +2914,37 @@ def test_option_on_converts_unplayable_h264():
     return True
 
 
+def test_preview_preserves_display_rotation():
+    """The converted MP4 displays the same dimensions and corner colours as the rotated source."""
+    if need_av():
+        return need_av()
+    if not hasattr(av.codec.context.CodecContext, 'coded_side_data') or not hasattr(av.video.stream.VideoStream, 'set_display_rotation'):
+        return f'av {av.__version__} cannot read and write the display matrix for the fixture'
+    src = rotation_fixture()
+    corners = ((16, 16, -17, -17), (16, -17, 16, -17))
+    tolerance = 24 # allow for the two lossy H.264 encodes
+    checks = {}
+    with opts(ui_video_convert=True, temp_dir=temp_dir), binaries_absent():
+        for ext, angle in (('mov', 90), ('mkv', 90), ('mov', 180)):
+            label = f'{ext}/{angle}'
+            fn = encode_reader_fixture(out_path(f'preview_rotated_{angle}.{ext}'), [src] * 3, rotation=angle, convert='bt709', tags=STREAM_TAGS['bt709'])
+            expected = np.rot90(src, k=angle // 90)
+            source_frames = video_reader.read_frames(fn, num_frames=1)
+            assert source_frames and source_frames[0].shape == expected.shape, f'{label}: wrong fixture display size'
+            expected_corners = expected[corners].astype(np.int16)
+            assert np.abs(source_frames[0][corners] - expected_corners).max() <= tolerance, f'{label}: wrong fixture corner colours'
+            preview = simulate_format_video(fn)
+            assert preview != fn and preview.endswith('.mp4'), f'{label}: no converted MP4 preview'
+            frames = video_reader.read_frames(preview, num_frames=1)
+            assert frames, f'{label}: preview has no decoded frames'
+            frame = frames[0]
+            corner_error = int(np.abs(frame[corners] - expected_corners).max())
+            checks[label] = {'shape': frame.shape, 'expected_shape': expected.shape, 'corner_error': corner_error}
+    verdict('test_preview_preserves_display_rotation', 'PASS', clips=checks)
+    assert all(c['shape'] == c['expected_shape'] and c['corner_error'] <= tolerance for c in checks.values()), f'preview display orientation differs: {checks}'
+    return True
+
+
 def test_preview_audio_passthrough_and_drop():
     if need_av():
         return need_av()
@@ -3234,11 +3300,13 @@ GROUPS = [
     ('pixel format', [test_presets_declare_pix_fmt, test_table_pix_fmt_opens_in_legacy_loop, test_table_pix_fmt_opens_in_video_tab_loop, test_rejected_pix_fmt_names_the_list, test_empty_pix_fmt_refused_naming_default, test_out_of_table_codec_defaults_yuv420p, test_ext_none_follows_codec_when_container_refuses, test_odd_size_cropped_under_yuv420p_legacy, test_odd_size_cropped_under_yuv420p_video_tab, test_odd_size_kept_without_subsampling]),
     ('defaults', [test_legacy_default_is_h264_yuv420p, test_legacy_default_quality_matches_old_writer, test_explicit_mpeg4_gets_table_preset, test_legacy_labels_map_to_codecs, test_legacy_labels_encode, test_odd_size_under_default, test_none_codec_kwargs_give_default, test_resolve_video_type_aliases, test_explicit_codec_overrides_label_container, test_extension_rule, test_codec_name_saves_in_its_container, test_video_type_dropdowns_list_the_codec_presets]),
     ('rate', [test_video_rate_fractions, test_mpeg4_opens_at_dlss_long_rate, test_video_tab_keeps_fractional_rate, test_fps_zero_refused_by_name, test_dlss_output_fps_rule, test_dlss_video_extras_passes_framegen_factor_to_video_encoder, test_video_tab_returns_none_video_on_failure]),
-    ('colour', [test_default_outputs_are_tagged_bt709, test_legacy_default_colour_720, test_legacy_default_colour_512, test_video_tab_default_colour, test_rgb_pix_fmt_tagged_full_and_exact, test_prores_tagged_and_within_oracle, test_mpeg4_in_mp4_carries_colr]),
+    ('colour', [test_default_outputs_are_tagged_bt709, test_legacy_default_colour_720, test_legacy_default_colour_512, test_video_tab_default_colour, test_rgb_pix_fmt_tagged_full_and_exact, test_prores_tagged_and_within_oracle,
+                test_mpeg4_in_mp4_carries_colr, test_vp8_and_avi_colour_roundtrip]),
     ('readers', [test_readers_agree_on_h264_fixture, test_readers_fractional_rate, test_readers_per_container, test_reader_codec_names, test_count_frames_without_header_or_duration, test_frames_estimate_ignores_trailing_audio, test_tag_duration_parses_matroska_tags, test_tagged_matroska_not_demuxed, test_reader_decodes_with_stream_tags, test_reader_rotation_follows_display_matrix, test_params_without_capture_read_headers_only, test_iter_frames_skip_and_limit, test_ltx_condition_frames_keep_frame_zero, test_first_frame_equals_read_video_first, test_get_video_info_exact_keys, test_unreadable_file_contracts, test_corrupt_stream_stops_with_warning, test_frames_are_contiguous, test_unchanged_callers, test_reader_decode_speed_measured]),
     ('audio', [test_video_tab_muxes_audio_tensor, test_video_tab_muxes_audio_packets, test_dlss_stream_muxes_input_audio]),
     ('metadata', [test_metadata_roundtrip]),
-    ('gradio', [test_option_off_does_not_probe_or_convert, test_option_on_converts_without_binaries, test_option_on_serves_playable_as_is, test_option_on_converts_unplayable_h264, test_preview_audio_passthrough_and_drop, test_preview_unopenable_file_served_as_is, test_preview_av_import_failure_does_not_raise, test_cli_fallback_leaves_no_copy, test_cleanup_tmpdr_removes_all_video_extensions]),
+    ('gradio', [test_option_off_does_not_probe_or_convert, test_option_on_converts_without_binaries, test_option_on_serves_playable_as_is, test_option_on_converts_unplayable_h264, test_preview_preserves_display_rotation,
+                test_preview_audio_passthrough_and_drop, test_preview_unopenable_file_served_as_is, test_preview_av_import_failure_does_not_raise, test_cli_fallback_leaves_no_copy, test_cleanup_tmpdr_removes_all_video_extensions]),
     ('process', [test_process_missing_video_reports_reason, test_process_tab_shows_failure_text_whole]),
     ('paths', [test_non_ascii_output_path, test_long_path_truncation, test_output_folder_kept_as_configured, test_video_tab_numbers_in_the_sanitized_folder, test_legacy_numbers_in_the_sanitized_folder, test_frame_export_to_non_ascii_folder, test_unprocessed_job_names_its_video]),
     ('clips', [test_clips_written]),

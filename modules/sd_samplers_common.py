@@ -11,7 +11,7 @@ from modules.image.util import collapse_alpha, draw_text
 
 
 SamplerData = namedtuple('SamplerData', ['name', 'constructor', 'aliases', 'options'])
-flow_models = ['f1', 'f2', 'f3', 'bluepixel', 'sd3', 'lumina', 'auraflow', 'sana', 'zimage', 'lumina2', 'cogview4', 'h1', 'cosmos', 'anima', 'chroma', 'omnigen', 'omnigen2', 'longcat', 'ideogram4', 'krea2', 'qwen21', 'mingimage', 'mossimage', 'fibo2']
+flow_models = ['f1', 'f2', 'f3', 'bluepixel', 'sd3', 'lumina', 'auraflow', 'sana', 'zimage', 'lumina2', 'cogview4', 'h1', 'cosmos', 'anima', 'chroma', 'omnigen', 'omnigen2', 'longcat', 'ideogram4', 'ideogram46', 'krea2', 'qwen21', 'mingimage', 'mossimage', 'fibo2']
 warned = False
 queue_lock = threading.Lock()
 debug = os.environ.get('SD_VAE_DEBUG', None) is not None
@@ -117,7 +117,9 @@ def samples_decode(samples, approximation=None):
     if samples is None:
         return get_missing_img('no latents')
     elif samples.ndim == 5:
-        return single_sample_to_image(samples, approximation) # video latent
+        method = approximation or shared.opts.show_progress_type
+        video = samples[:1] if method in ('Micro', 'Tiny') else samples[0]
+        return single_sample_to_image(video, approximation) # video latent
     elif samples.ndim == 4: # batch of images
         return samples_to_image_grid(samples, approximation) # handle batch
     elif samples.ndim == 3: # single image

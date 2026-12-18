@@ -45,6 +45,15 @@ def merge_prompts(style_prompt: str, prompt: str) -> str:
     return res
 
 
+def _append_style_to_template(template: str, style_prompt: str) -> str:
+    style_prompt = style_prompt.strip()
+    if not style_prompt:
+        return template
+    template = template.rstrip()
+    separator = " " if template.endswith(",") else ", "
+    return separator.join(filter(None, (template, style_prompt)))
+
+
 def apply_styles_to_prompt(prompt, styles):
     for style in styles:
         prompt = merge_prompts(style, prompt)
@@ -130,13 +139,17 @@ def apply_file_wildcards(prompt, replaced = None, not_found = None, recursion=0,
 
     def check_wildcard_files(prompt, wildcard, files, file_only=True):
         trimmed = wildcard.replace('\\', os.path.sep).replace('/', os.path.sep).strip().lower()
+        trailing_folder = trimmed.endswith(os.path.sep)
+        qualified = os.path.sep in trimmed and not trailing_folder
         for file in files:
-            if file_only:
+            if qualified:
+                paths = [os.path.splitext(os.path.relpath(file, wildcards_dir))[0].lower()]
+            elif file_only:
                 paths = [os.path.splitext(file)[0].lower(), os.path.splitext(os.path.basename(file).lower())[0]] # fullname and basename
             else:
                 paths = [os.path.splitext(p.lower())[0] for p in os.path.normpath(file).split(os.path.sep)] # every path component
-            paths.insert(0, os.path.splitext(file)[0].lower())
-            if (trimmed in paths) or (os.path.sep in trimmed and trimmed in paths[0]):
+                paths.insert(0, os.path.splitext(file)[0].lower())
+            if trimmed in paths or (trailing_folder and trimmed in paths[0]):
                 try:
                     with open(file, encoding='utf-8') as f:
                         lines = f.readlines()
@@ -153,12 +166,12 @@ def apply_file_wildcards(prompt, replaced = None, not_found = None, recursion=0,
                             return prompt, True
                 except Exception as e:
                     log.error(f'Wildcards: wildcard={wildcard} file={file} {e}')
-        if not file_only:
+        if qualified or not file_only:
             return prompt, False
         return check_wildcard_files(prompt, wildcard, files, file_only=False)
 
     def get_wildcards(prompt):
-        matches = re.findall(r'__(.*?)__', prompt, re.DOTALL)
+        matches = re.findall(r'__(.*?)__', prompt)
         matches = [m for m in matches if m not in not_found]
         # matches = [m for m in matches if m not in replaced]
         return matches
@@ -169,7 +182,8 @@ def apply_file_wildcards(prompt, replaced = None, not_found = None, recursion=0,
     wildcards = get_wildcards(prompt)
     if len(wildcards) == 0:
         return prompt, replaced, not_found
-    files = list(files_cache.list_files(shared.opts.wildcards_dir, ext_filter=[".txt"], recursive=True))
+    wildcards_dir = files_cache.real_path(shared.opts.wildcards_dir)
+    files = list(files_cache.list_files(wildcards_dir, ext_filter=[".txt"], recursive=True))
     if len(files) == 0:
         return prompt, replaced, not_found
     for wildcard in wildcards:
@@ -281,9 +295,24 @@ def apply_styles_to_extra(p, style: Style):
             k = name_map[k]
         if k in name_exclude: # exclude some fields
             continue
+        is_bool_text = v in ('true', 'false')
         if hasattr(p, k):
             orig = getattr(p, k)
-            if (type(orig) != type(v)) and (orig is not None):
+            is_bool = isinstance(orig, bool)
+            if is_bool_text and not is_bool:
+                # Processing subclasses inherit parameter annotations from their base constructors.
+                for cls in type(p).__mro__:
+                    annotations = getattr(cls, '__annotations__', {})
+                    init_annotations = getattr(vars(cls).get('__init__'), '__annotations__', {})
+                    if k in annotations or k in init_annotations:
+                        annotation = annotations.get(k, init_annotations.get(k))
+                        if isinstance(annotation, str):
+                            annotation = annotation.replace(' ', '').strip("'\"")
+                        is_bool = annotation in (bool, bool | None, 'bool', 'bool|None', 'None|bool', 'Optional[bool]', 'typing.Optional[bool]')
+                        break
+            if is_bool_text and is_bool:
+                v = v == 'true'
+            elif (type(orig) != type(v)) and (orig is not None):
                 if not (type(orig) == int and type(v) == float): # dont convert float to int
                     v = type(orig)(v)
             setattr(p, k, v)
@@ -291,6 +320,8 @@ def apply_styles_to_extra(p, style: Style):
                 log.trace(f'Apply style param: {k}={v}')
             params.append(f'{k}={v}')
         elif shared.opts.data_labels.get(k, None) is not None:
+            if is_bool_text and isinstance(shared.opts.get_default(k), bool):
+                v = v == 'true'
             if debug_enabled:
                 log.trace(f'Apply style setting: {k}={v}')
             shared.opts.data[k] = v
@@ -321,7 +352,7 @@ class StyleDatabase:
             self.path = opts.styles_dir
             try:
                 os.makedirs(opts.styles_dir, exist_ok=True)
-                self.save_styles(opts.styles_dir, verbose=True)
+                self.save_styles(opts.styles_dir, verbose=True, overwrite=False)
                 log.debug(f'Migrated styles: file="{legacy_file}" folder="{opts.styles_dir}"')
                 self.reload()
             except Exception as e:
@@ -445,7 +476,7 @@ class StyleDatabase:
             prompt = apply_wildcards_to_prompt(prompt, [self.find_style(x).wildcards for x in styles], seeds[i], p=p)
             parsed_positive.append(prompt)
             style_prompts = ' '.join([self.find_style(x).prompt for x in styles])
-            p.all_templates[i] += (' ' + style_prompts).strip()
+            p.all_templates[i] = _append_style_to_template(p.all_templates[i], style_prompts)
         for i in range(len(negatives)):
             if seeds[i]> 0:
                 random.seed(seeds[i])
@@ -455,7 +486,7 @@ class StyleDatabase:
             prompt = apply_wildcards_to_prompt(prompt, [self.find_style(x).wildcards for x in styles], seeds[i], p=p)
             parsed_negative.append(prompt)
             style_negative = ' '.join([self.find_style(x).negative_prompt for x in styles])
-            p.all_negative_templates[i] += (' ' + style_negative).strip()
+            p.all_negative_templates[i] = _append_style_to_template(p.all_negative_templates[i], style_negative)
 
         random.setstate(random_state)
         shared.state.end(jobid)
@@ -507,13 +538,28 @@ class StyleDatabase:
     def extract_comments(self, p):
         if not isinstance(p.prompt, str):
             return
-        match = re.search(r'/\*.*?\*/', p.prompt, flags=re.DOTALL)
-        if match:
-            comment = match.group()
-            p.prompt = p.prompt.replace(comment, '')
-            p.extra_generation_params['Comment'] = comment.replace('/*', '').replace('*/', '')
+        comments = []
 
-    def save_styles(self, path, verbose=False):
+        def remove_comment(match):
+            comments.append(match.group().replace('/*', '').replace('*/', ''))
+            return ''
+
+        prompt = re.sub(r'/\*.*?\*/', remove_comment, p.prompt, flags=re.DOTALL)
+        if comments:
+            p.prompt = prompt
+            p.extra_generation_params['Comment'] = ', '.join(comments)
+
+    def save_styles(self, path, verbose=False, *, overwrite=True):
+        def already_migrated(filename, style):
+            if not os.path.isfile(filename):
+                return False
+            try:
+                with open(filename, encoding='utf-8') as f:
+                    return json.load(f) == style
+            except (OSError, ValueError, RecursionError):
+                return False
+
+        mode = 'w' if overwrite else 'x'
         for name in list(self.styles):
             style = {
                 "name": name,
@@ -523,13 +569,25 @@ class StyleDatabase:
                 "preview": "",
             }
             keepcharacters = (' ','.','_')
-            fn = "".join(c for c in name if c.isalnum() or c in keepcharacters).strip()
-            fn = os.path.join(path, fn + ".json")
+            basename = "".join(c for c in name if c.isalnum() or c in keepcharacters).strip()
+            stem = os.path.join(path, basename)
+            fn = stem + ".json"
             try:
-                with open(fn, 'w', encoding='utf-8') as f:
-                    json.dump(style, f, indent=2)
-                    if verbose:
-                        log.debug(f'Saved style: name={name} file="{fn}"')
+                suffix = 0
+                while True:
+                    try:
+                        with open(fn, mode, encoding='utf-8') as f:
+                            json.dump(style, f, indent=2)
+                        if verbose:
+                            log.debug(f'Saved style: name={name} file="{fn}"')
+                        break
+                    except FileExistsError:
+                        if overwrite:
+                            raise
+                        if already_migrated(fn, style):
+                            break
+                        suffix += 1
+                        fn = f"{stem}_{suffix}.json"
             except Exception as e:
                 log.error(f'Failed to save style: name={name} file="{path}" error={e}')
         count = len(list(self.styles))

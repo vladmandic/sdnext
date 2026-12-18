@@ -822,6 +822,35 @@ def test_auto_pickup_returns_real_diffusers_converter():
     assert fn.__name__ == 'convert_flux_transformer_checkpoint_to_diffusers'
 
 
+def test_ltx2_video_native_spec_maps_prompt_adaln_keys():
+    import diffusers
+    from modules.video_models.video_load import _native_transformer_spec
+
+    cls = diffusers.LTX2VideoTransformer3DModel
+    spec = _native_transformer_spec(cls, 'transformer_full')
+    assert spec is not None
+    assert spec.subfolder == 'transformer_full'
+    assert spec.converter is not None
+
+    state_dict, prefix = nt.strip_prefix({
+        'model.diffusion_model.patchify_proj.weight': torch.zeros((1, 1)),
+        'model.diffusion_model.adaln_single.linear.weight': torch.zeros((1, 1)),
+        'model.diffusion_model.prompt_adaln_single.linear.weight': torch.zeros((1, 1)),
+        'model.diffusion_model.audio_prompt_adaln_single.linear.weight': torch.zeros((1, 1)),
+        'model.diffusion_model.transformer_blocks.0.attn1.q_norm.weight': torch.zeros(1),
+        'model.diffusion_model.audio_embeddings_connector.learnable_registers': torch.zeros((1, 1)),
+    }, spec.prefixes, cls.__name__)
+    assert prefix == 'model.diffusion_model.'
+    converted = spec.converter(state_dict)
+    assert 'proj_in.weight' in converted
+    assert 'time_embed.linear.weight' in converted
+    assert 'prompt_adaln.linear.weight' in converted
+    assert 'audio_prompt_adaln.linear.weight' in converted
+    assert 'transformer_blocks.0.attn1.norm_q.weight' in converted
+    assert not any('audio_embeddings_connector' in key for key in converted)
+    assert not any(key.startswith(('prompt_adaln_single.', 'audio_prompt_adaln_single.')) for key in converted)
+
+
 def test_auto_pickup_skips_noop_converter_qwen():
     """QwenImageTransformer2DModel registers a no-op lambda in diffusers;
     auto_pickup_converter must return None so the spec falls back to no
@@ -844,6 +873,7 @@ def test_transformer_spec_defaults():
     assert spec.ignored_prefixes == ('cond_stage_model.', 'conditioner.', 'first_stage_model.', 'text_encoders.', 'vae.')
     assert spec.forbidden_markers == ()
     assert spec.infer_config is None
+    assert spec.fp32_keys == ()
 
 
 def test_sibling_spec_defaults():
@@ -889,6 +919,16 @@ class MockMiniTransformer(torch.nn.Module):
         self.out_proj = torch.nn.Linear(dim, dim)
         self.rope = torch.nn.Module()
         self.rope.register_buffer('freqs', torch.zeros(dim))
+
+
+class MockFp32BufferTransformer(MockMiniTransformer):
+    @classmethod
+    def from_config(cls, config: dict) -> 'MockFp32BufferTransformer':
+        return cls(dim=config['dim'])
+
+    def __init__(self, dim: int):
+        super().__init__(dim)
+        self.register_buffer('time_table', torch.zeros((2, 2), dtype=torch.float32))
 
 
 class MockKwargsTransformer(MockMiniTransformer):
@@ -1028,6 +1068,102 @@ def test_load_forwards_kwargs_to_from_config():
     finally:
         if os.path.exists(path):
             os.unlink(path)
+
+
+def test_auto_model_native_load_receives_remote_repo_context():
+    from modules import shared
+
+    class AutoModel:
+        last_config = None
+        last_kwargs = None
+
+    fd, path = tempfile.mkstemp(suffix='.safetensors')
+    os.close(fd)
+    state_dict = {
+        'model.diffusion_model.adaln_t_table': torch.empty(1025, 17),
+        'model.diffusion_model.blocks.0.adaln_proj.linear.weight': torch.empty(96, 17),
+    }
+    captured = {}
+    originals = (
+        nt.fetch_component_config,
+        nt.read_quantization_metadata,
+        nt.sd_models.read_state_dict,
+        nt.build_component,
+    )
+    nt.fetch_component_config = lambda repo, sub: {
+        '_class_name': 'MiniMaxH3PrunedTransformer3DModel',
+        'auto_map': {'AutoModel': 'modeling_minimax.MiniMaxH3PrunedTransformer3DModel'},
+    }
+    nt.read_quantization_metadata = lambda filename: {}
+    nt.sd_models.read_state_dict = lambda filename, what: state_dict
+    nt.build_component = lambda **kwargs: captured.update(kwargs) or object()
+    try:
+        nt.load(
+            local_file=path,
+            repo_id='owner/repo',
+            spec=nt.TransformerSpec(cls=AutoModel),
+            diffusers_cfg={},
+            quant_args={},
+            quant_type=None,
+            trust_remote_code=True,
+        )
+    finally:
+        nt.fetch_component_config, nt.read_quantization_metadata, nt.sd_models.read_state_dict, nt.build_component = originals
+        os.unlink(path)
+
+    assert captured['config']['_name_or_path'] == 'owner/repo'
+    assert captured['config']['time_embed_dim'] == 17
+    assert captured['trust_remote_code'] is True
+    assert captured['subfolder'] == 'transformer'
+    assert captured['cache_dir'] == shared.opts.hfcache_dir
+    assert captured['local_files_only'] == shared.opts.offline_mode
+    assert captured['converter'].__name__ == 'convert_minimax_h3_pruned_state_dict'
+    assert captured['converter_handles_quant'] is True
+    assert 'time_embedder.basis' in captured['acceptable_missing']
+
+
+def test_minimax_pruned_converter_remaps_int8_quantized_layers():
+    from pipelines.minimax.native_transformer import convert_minimax_h3_pruned_state_dict, infer_minimax_h3_pruned_config
+
+    qkv_weight = torch.arange(18, dtype=torch.int8).reshape(6, 3)
+    qkv_scale = torch.arange(6, dtype=torch.float32).reshape(6, 1)
+    marker = torch.tensor([1, 2, 3], dtype=torch.uint8)
+    ffn_weight = torch.arange(8, dtype=torch.int8).reshape(4, 2)
+    table = torch.arange(8, dtype=torch.float32).reshape(4, 2)
+    converted = convert_minimax_h3_pruned_state_dict({
+        'blocks.0.attn.qkv_proj.weight': qkv_weight,
+        'blocks.0.attn.qkv_proj.weight_scale': qkv_scale,
+        'blocks.0.attn.qkv_proj.comfy_quant': marker,
+        'blocks.0.attn.out_proj.weight': torch.ones(2, 2),
+        'blocks.0.attn.out_proj.comfy_quant': marker,
+        'blocks.0.mlp.fc1.weight': ffn_weight,
+        'adaln_t_table': table,
+        'rope.inv_freq': torch.ones(4),
+    })
+
+    for index, name in enumerate(('to_q', 'to_k', 'to_v')):
+        target = f'transformer_blocks.0.attn.{name}'
+        assert torch.equal(converted[f'{target}.weight'], qkv_weight[index * 2:(index + 1) * 2])
+        assert torch.equal(converted[f'{target}.weight_scale'], qkv_scale[index * 2:(index + 1) * 2])
+        assert torch.equal(converted[f'{target}.comfy_quant'], marker)
+    assert 'transformer_blocks.0.attn.to_out.0.weight' in converted
+    assert 'transformer_blocks.0.attn.to_out.0.comfy_quant' in converted
+    assert torch.equal(converted['transformer_blocks.0.ff.net.0.proj.weight'], torch.cat((ffn_weight[2:], ffn_weight[:2])))
+    assert torch.equal(converted['time_embedder.table'], table)
+    assert 'rope.inv_freq' not in converted
+    assert infer_minimax_h3_pruned_config({
+        'adaln_t_table': torch.empty(1025, 17),
+        'blocks.0.adaln_proj.linear.weight': torch.empty(96, 17),
+    }) == {'time_embed_dim': 17}
+
+    try:
+        infer_minimax_h3_pruned_config({
+            'adaln_t_table': torch.empty(1025, 17),
+            'blocks.0.adaln_proj.linear.weight': torch.empty(96, 8),
+        })
+        raise AssertionError('expected inconsistent AdaLN rank to be rejected')
+    except ValueError as e:
+        assert 'does not match projection ranks' in str(e)
 
 
 def test_load_infer_config_sizes_module_to_file():
@@ -1861,6 +1997,32 @@ def test_load_comfy_int8_end_to_end():
             os.unlink(path)
 
 
+def test_load_comfy_preserves_declared_fp32_buffer():
+    fd, path = tempfile.mkstemp(suffix='.safetensors')
+    try:
+        dim = 8
+        raw = comfy_fixture(dim)
+        raw['model.diffusion_model.time_table'] = torch.arange(4, dtype=torch.float32).reshape(2, 2)
+        write_fixture(raw, fd, path)
+
+        with ComfyTestEnv(dim):
+            spec = nt.TransformerSpec(cls=MockFp32BufferTransformer, fp32_keys=('time_table',))
+            transformer, _ = nt.load(
+                local_file=path,
+                repo_id='fake/repo',
+                spec=spec,
+                diffusers_cfg={},
+                dtype=torch.bfloat16,
+            )
+
+        assert transformer.time_table.dtype == torch.float32
+        assert torch.equal(transformer.time_table, raw['model.diffusion_model.time_table'])
+        assert transformer.out_proj.weight.dtype == torch.bfloat16
+    finally:
+        if os.path.exists(path):
+            os.unlink(path)
+
+
 def test_load_comfy_fp8_end_to_end():
     """float8_e4m3fn variant: same container, fp8 storage. The marked linear
     must keep fp8 codes and dequantize as weight.float() * scale."""
@@ -2275,6 +2437,86 @@ def test_load_transformer_syncs_loaded_unet():
             os.unlink(path)
 
 
+def test_load_transformer_forwards_single_file_component_config():
+    from modules import model_quant, sd_models, sd_unet, shared, devices
+    from pipelines import generic_transformer as gt
+
+    captured = {}
+
+    class ConfigCaptureTransformer:
+        @classmethod
+        def from_single_file(cls, *_args, **kwargs):
+            captured.update(kwargs)
+            return object()
+
+    fd, path = tempfile.mkstemp(suffix='.safetensors')
+    os.close(fd)
+    repo_id = 'Lightricks/LTX-2.5-Diffusers'
+    key = 'mock-ltx2-config'
+    old_unet = sd_unet.unet_dict.get(key)
+    old = (
+        shared.opts.sd_unet, sd_unet.loaded_unet, model_quant.get_dit_args,
+        sd_models.move_model, devices.torch_gc, sd_models.allow_post_quant,
+    )
+    sd_unet.unet_dict[key] = path
+    shared.opts.data['sd_unet'] = key
+    sd_unet.loaded_unet = None
+    model_quant.get_dit_args = lambda *_args, **_kwargs: ({}, {})
+    sd_models.move_model = lambda *_args, **_kwargs: None
+    devices.torch_gc = lambda *_args, **_kwargs: None
+    try:
+        transformer = gt.load_transformer(
+            repo_id,
+            cls_name=ConfigCaptureTransformer,
+            subfolder='transformer',
+            single_file_config=repo_id,
+        )
+        assert transformer is not None
+        assert captured['config'] == repo_id
+        assert captured['subfolder'] == 'transformer'
+    finally:
+        sd_unet.unet_dict.pop(key, None)
+        if old_unet is not None:
+            sd_unet.unet_dict[key] = old_unet
+        (
+            shared.opts.data['sd_unet'], sd_unet.loaded_unet, model_quant.get_dit_args,
+            sd_models.move_model, devices.torch_gc, sd_models.allow_post_quant,
+        ) = old
+        if os.path.exists(path):
+            os.unlink(path)
+
+
+def test_load_transformer_rejects_override_config_mismatch():
+    """A missing inferred config rejects the override instead of exposing
+    Diffusers' unrelated default config error."""
+    from modules import sd_unet, shared
+    from pipelines import generic_transformer as gt
+
+    class BrokenSingleFileTransformer(MockMiniTransformer):
+        @classmethod
+        def from_single_file(cls, *_args, **_kwargs):
+            raise OSError('stable-diffusion-v1-5/stable-diffusion-v1-5 does not appear to have a file named config.json.')
+
+    fd, path = tempfile.mkstemp(suffix='.safetensors')
+    os.close(fd)
+    orig_unet_opt = shared.opts.sd_unet
+    orig_loaded = sd_unet.loaded_unet
+    sd_unet.unet_dict['mock-minimax-override'] = path
+    shared.opts.data['sd_unet'] = 'mock-minimax-override'
+    sd_unet.loaded_unet = None
+    try:
+        with ComfyTestEnv(8):
+            transformer = gt.load_transformer('Lightricks/LTX-2.5-Diffusers', cls_name=BrokenSingleFileTransformer, subfolder='transformer')
+        assert transformer is None
+        assert sd_unet.loaded_unet is None
+    finally:
+        sd_unet.unet_dict.pop('mock-minimax-override', None)
+        shared.opts.data['sd_unet'] = orig_unet_opt
+        sd_unet.loaded_unet = orig_loaded
+        if os.path.exists(path):
+            os.unlink(path)
+
+
 def test_load_unet_hashes_only_a_kept_override():
     """A transformer load that rejects the override resets sd_unet to Default
     during the reload; load_unet then hashes nothing and warns nothing. An
@@ -2313,6 +2555,73 @@ def test_load_unet_hashes_only_a_kept_override():
     finally:
         sd_unet.unet_dict.pop('mock-unet-reset', None)
         shared.opts.data['sd_unet'], sd_unet.loaded_unet, sd_unet.log, sd_models.reload_model_weights, hashes.sha256 = orig
+
+
+def test_ltx2_video_unet_override_swaps_in_place_and_restores_default():
+    from modules import sd_unet, shared, sd_models, devices
+    from pipelines import generic_transformer
+
+    class LTX2Pipeline:
+        pass
+
+    model = LTX2Pipeline()
+    model.is_video = True
+    model.transformer = object()
+    model.sdnext_transformer_repo = 'Lightricks/LTX-2.5-Diffusers'
+    model.sdnext_transformer_subfolder = 'transformer'
+    replacement = object()
+    base_transformer = object()
+    loaded_transformers = [replacement, base_transformer]
+    calls = []
+
+    def mock_load_transformer(repo_id, **kwargs):
+        calls.append((repo_id, kwargs))
+        return loaded_transformers.pop(0)
+
+    key = 'mock-ltx2-finetune'
+    old_unet = sd_unet.unet_dict.get(key)
+    old_compiled = shared.compiled_model_state
+    old = (
+        shared.opts.sd_unet, sd_unet.loaded_unet, generic_transformer.load_transformer,
+        sd_models.reload_model_weights, sd_models.disable_offload, sd_models.move_model,
+        sd_models.set_diffuser_offload, sd_models.clear_caches, devices.torch_gc,
+    )
+    sd_unet.unet_dict[key] = '/nonexistent/mock-ltx2-finetune.safetensors'
+    shared.opts.data['sd_unet'] = key
+    sd_unet.loaded_unet = None
+    shared.compiled_model_state = None
+    generic_transformer.load_transformer = mock_load_transformer
+    sd_models.reload_model_weights = lambda **_kwargs: (_ for _ in ()).throw(AssertionError('full reload'))
+    sd_models.disable_offload = lambda *_args, **_kwargs: None
+    sd_models.move_model = lambda *_args, **_kwargs: None
+    sd_models.set_diffuser_offload = lambda *_args, **_kwargs: None
+    sd_models.clear_caches = lambda *_args, **_kwargs: None
+    devices.torch_gc = lambda *_args, **_kwargs: None
+    try:
+        sd_unet.load_unet(model)
+        assert model.transformer is replacement
+        assert sd_unet.loaded_unet == key
+        assert calls[0][0] == model.sdnext_transformer_repo
+        assert calls[0][1]['subfolder'] == model.sdnext_transformer_subfolder
+        assert calls[0][1]['single_file_config'] == model.sdnext_transformer_repo
+        assert calls[0][1]['use_override'] is True
+
+        shared.opts.data['sd_unet'] = 'Default'
+        sd_unet.load_unet(model)
+        assert model.transformer is base_transformer
+        assert sd_unet.loaded_unet == 'Default'
+        assert calls[1][1]['use_override'] is False
+        assert calls[1][1]['single_file_config'] is None
+    finally:
+        sd_unet.unet_dict.pop(key, None)
+        if old_unet is not None:
+            sd_unet.unet_dict[key] = old_unet
+        shared.compiled_model_state = old_compiled
+        (
+            shared.opts.data['sd_unet'], sd_unet.loaded_unet, generic_transformer.load_transformer,
+            sd_models.reload_model_weights, sd_models.disable_offload, sd_models.move_model,
+            sd_models.set_diffuser_offload, sd_models.clear_caches, devices.torch_gc,
+        ) = old
 
 
 class MockFusedAttention(torch.nn.Module):
@@ -2853,6 +3162,7 @@ def run_all():
     for fn in [
         test_auto_pickup_returns_none_for_unknown_class,
         test_auto_pickup_returns_real_diffusers_converter,
+        test_ltx2_video_native_spec_maps_prompt_adaln_keys,
         test_auto_pickup_skips_noop_converter_qwen,
     ]:
         run_test(cat, fn)
@@ -2871,6 +3181,8 @@ def run_all():
     for fn in [
         test_load_end_to_end_with_bfl_prefix_no_converter,
         test_load_forwards_kwargs_to_from_config,
+        test_auto_model_native_load_receives_remote_repo_context,
+        test_minimax_pruned_converter_remaps_int8_quantized_layers,
         test_load_infer_config_sizes_module_to_file,
         test_load_end_to_end_with_sibling_partition,
         test_load_sibling_config_transform,
@@ -2886,6 +3198,7 @@ def run_all():
     cat = category('comfy_load')
     for fn in [
         test_load_comfy_int8_end_to_end,
+        test_load_comfy_preserves_declared_fp32_buffer,
         test_load_comfy_fp8_end_to_end,
         test_load_comfy_fp8_remaps_storage_when_compile_unsupported,
         test_load_comfy_metadata_end_to_end,
@@ -2898,7 +3211,10 @@ def run_all():
         test_load_comfy_convrot_end_to_end,
         test_load_comfy_convrot_nondivisible_falls_back,
         test_load_transformer_syncs_loaded_unet,
+        test_load_transformer_forwards_single_file_component_config,
+        test_load_transformer_rejects_override_config_mismatch,
         test_load_unet_hashes_only_a_kept_override,
+        test_ltx2_video_unet_override_swaps_in_place_and_restores_default,
         test_load_transformer_secondary_slot_syncs_tracker,
         test_build_component_comfy_preempts_sdnq_fresh_quant,
         test_build_component_comfy_skips_converter_when_not_quant_aware,

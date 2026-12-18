@@ -1,3 +1,4 @@
+import math
 from PIL import Image
 import gradio as gr
 from modules import scripts_postprocessing, shared, modelloader
@@ -56,6 +57,8 @@ class ScriptPostprocessingUpscale(scripts_postprocessing.ScriptPostprocessing):
             return None
         if upscale_mode == 1:
             upscale_by = max(upscale_to_width / image.width, upscale_to_height / image.height)
+            if image.width * upscale_by < upscale_to_width or image.height * upscale_by < upscale_to_height:
+                upscale_by = math.nextafter(upscale_by, math.inf) # keep the limiting axis from truncating a pixel short
             info["Postprocess upscale to"] = f"{upscale_to_width}x{upscale_to_height}"
         else:
             info["Postprocess upscale by"] = upscale_by
@@ -80,20 +83,26 @@ class ScriptPostprocessingUpscale(scripts_postprocessing.ScriptPostprocessing):
             if not upscaler1 and upscaler_1_name is not None:
                 log.warning(f"Could not find upscaler: {upscaler_1_name or '<empty string>'}")
             return
-        upscaled_image = self.upscale(pp.image, pp.info, upscaler1, upscale_mode, upscale_by, upscale_to_width, upscale_to_height, upscale_crop)
-        pp.info["Postprocess upscaler"] = upscaler1.name
+        if pp.image is None:
+            return
+        jobid = shared.state.begin(self.name)
+        try:
+            upscaled_image = self.upscale(pp.image, pp.info, upscaler1, upscale_mode, upscale_by, upscale_to_width, upscale_to_height, upscale_crop)
+            pp.info["Postprocess upscaler"] = upscaler1.name
 
-        if upscaler_2_name == "None":
-            upscaler_2_name = None
-        upscaler2 = next(iter([x for x in shared.sd_upscalers if x.name == upscaler_2_name and x.name != "None"]), None)
-        if not upscaler2 and (upscaler_2_name is not None):
-            log.warning(f"Could not find upscaler: {upscaler_2_name or '<empty string>'}")
-        if upscaler2 and upscaler_2_visibility > 0:
-            second_upscale = self.upscale(pp.image, pp.info, upscaler2, upscale_mode, upscale_by, upscale_to_width, upscale_to_height, upscale_crop)
-            upscaled_image = Image.blend(upscaled_image, second_upscale, upscaler_2_visibility)
-            pp.info["Postprocess upscaler 2"] = upscaler2.name
+            if upscaler_2_name == "None":
+                upscaler_2_name = None
+            upscaler2 = next(iter([x for x in shared.sd_upscalers if x.name == upscaler_2_name and x.name != "None"]), None)
+            if not upscaler2 and (upscaler_2_name is not None):
+                log.warning(f"Could not find upscaler: {upscaler_2_name or '<empty string>'}")
+            if upscaler2 and upscaler_2_visibility > 0:
+                second_upscale = self.upscale(pp.image, pp.info, upscaler2, upscale_mode, upscale_by, upscale_to_width, upscale_to_height, upscale_crop)
+                upscaled_image = Image.blend(upscaled_image, second_upscale, upscaler_2_visibility)
+                pp.info["Postprocess upscaler 2"] = upscaler2.name
 
-        pp.image = upscaled_image
+            pp.image = upscaled_image
+        finally:
+            shared.state.end(jobid)
 
     def image_changed(self):
         pass
@@ -119,5 +128,11 @@ class ScriptPostprocessingUpscaleSimple(ScriptPostprocessingUpscale):
         if upscaler1 is None:
             log.debug(f"Upscaler not found: {upscaler_name}")
             return
-        pp.image = self.upscale(pp.image, pp.info, upscaler1, 0, upscale_by, 0, 0, False)
-        pp.info["Postprocess upscaler"] = upscaler1.name
+        if pp.image is None:
+            return
+        jobid = shared.state.begin(self.name)
+        try:
+            pp.image = self.upscale(pp.image, pp.info, upscaler1, 0, upscale_by, 0, 0, False)
+            pp.info["Postprocess upscaler"] = upscaler1.name
+        finally:
+            shared.state.end(jobid)

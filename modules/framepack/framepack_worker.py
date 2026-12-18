@@ -71,6 +71,7 @@ def worker(
 
     videojob = shared.state.begin('Video')
     shared.state.job_count = 1
+    active_job = None
 
     text_encoder = shared.sd_model.text_encoder
     text_encoder_2 = shared.sd_model.text_encoder_2
@@ -87,7 +88,9 @@ def worker(
         prompts = list(reversed(prompts))
 
     def text_encode(prompt, i: int | None = None):
+        nonlocal active_job
         jobid = shared.state.begin('TE Encode')
+        active_job = jobid
         pbar.update(task, description=f'text encode section={i}')
         t0 = time.time()
         torch.manual_seed(seed)
@@ -107,10 +110,13 @@ def worker(
         sd_models.apply_balanced_offload(shared.sd_model)
         timer.process.add('prompt', time.time()-t0)
         shared.state.end(jobid)
+        active_job = None
         return llama_vec, llama_vec_n, llama_attention_mask, llama_attention_mask_n, clip_l_pooler, clip_l_pooler_n
 
     def latents_encode(input_image, end_image):
+        nonlocal active_job
         jobid = shared.state.begin('VAE Encode')
+        active_job = jobid
         pbar.update(task, description='image encode')
         # log.debug(f'FramePack: image encode init={input_image.shape} end={end_image.shape if end_image is not None else None}')
         t0 = time.time()
@@ -134,6 +140,7 @@ def worker(
         sd_models.offload_ondemand(shared.sd_model, reason='vae encode') # group offload returns the vae through its on-demand placement rather than the balanced seam
         timer.process.add('encode', time.time()-t0)
         shared.state.end(jobid)
+        active_job = None
         return start_latent, end_latent
 
     def vision_encode(input_image, end_image):
@@ -228,6 +235,7 @@ def worker(
                     last_prompt = current_prompt
 
                 sammplejob = shared.state.begin('Sample')
+                active_job = sammplejob
                 lattent_padding_loop += 1
                 # log.trace(f'FramePack: op=sample section={lattent_padding_loop}/{len(latent_paddings)} frames={total_generated_frames}/{num_frames*len(latent_paddings)} window={latent_window_size} size={num_frames}')
                 if is_f1:
@@ -236,6 +244,9 @@ def worker(
                     is_first_section, is_last_section = latent_padding == latent_paddings[0], latent_padding == 0
                 if stream.input_queue.top() == 'end' or shared.state.interrupted or shared.state.skipped:
                     stream.output_queue.push(('end', None))
+                    shared.state.end(sammplejob)
+                    active_job = None
+                    shared.state.end(videojob)
                     return
                 if is_f1:
                     indices = torch.arange(0, sum([1, 16, 2, 1, latent_window_size])).unsqueeze(0)
@@ -304,6 +315,7 @@ def worker(
                 sd_models.apply_balanced_offload(shared.sd_model)
                 timer.process.add('sample', time.time()-t_sample)
                 shared.state.end(sammplejob)
+                active_job = None
 
                 t_vae = time.time()
                 if history_pixels is None:
@@ -356,6 +368,9 @@ def worker(
             )
 
     except AssertionError:
+        if active_job is not None:
+            shared.state.end(active_job)
+            active_job = None
         log.info('FramePack: interrupted')
         if shared.opts.keep_incomplete:
             save_video(
@@ -377,6 +392,9 @@ def worker(
                 metadata=metadata,
             )
     except Exception as e:
+        if active_job is not None:
+            shared.state.end(active_job)
+            active_job = None
         log.error(f'FramePack: {e}')
         errors.display(e, 'FramePack')
 

@@ -57,8 +57,6 @@ def vae_decode_tiny(latents):
 
 
 def vae_decode_remote(latents):
-    # from modules.vae.sd_vae_remote import remote_decode
-    # images = remote_decode(latents, model_type='hunyuanvideo')
     from diffusers.utils.remote_utils import remote_decode
     images = remote_decode(
         tensor=latents.contiguous(),

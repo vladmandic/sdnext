@@ -204,6 +204,7 @@ def update_model_hashes(model_list: dict | None = None, model_type: str = 'check
         ckpt.shorthash = ckpt.sha256[0:10] if ckpt.sha256 is not None else None
         updated.append(ckpt)
         yield update_model_hashes_table(updated)
+    hashes.flush_cache() # persist the whole backfill in one write instead of one full-cache rewrite per checkpoint
 
 
 def remove_hash(s):
@@ -387,6 +388,8 @@ def read_metadata_from_safetensors(filename: str):
             json_obj = json.loads(json_data)
             json_dct = json_obj.get("__metadata__", {})
             for k, v in json_dct.items():
+                if not isinstance(v, str):
+                    v = str(v) # metadata values can be non-strings (int/float/bool)
                 if k == 'modelspec.thumbnail' and v.startswith("data:"):
                     extract_thumbnail(filename, v)
                 if v.startswith("data:"):
@@ -432,16 +435,17 @@ def read_metadata_from_safetensors(filename: str):
 
 
 def scrub_dict(dict_obj, keys: list[str]):
+    if not isinstance(dict_obj, dict):
+        return
     for key in list(dict_obj.keys()):
-        if not isinstance(dict_obj, dict):
-            continue
         if key in keys:
             dict_obj.pop(key, None)
         elif isinstance(dict_obj[key], dict):
             scrub_dict(dict_obj[key], keys)
         elif isinstance(dict_obj[key], list):
             for item in dict_obj[key]:
-                scrub_dict(item, keys)
+                if isinstance(item, dict):
+                    scrub_dict(item, keys)
 
 
 def write_metadata():

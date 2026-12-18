@@ -196,6 +196,8 @@ def load_vae(model_file: str, vae_file: str | None = None, vae_source: str | Non
         diffusers_load_config['variant'] = shared.opts.diffusers_vae_load_variant
     if shared.opts.diffusers_vae_upcast != 'default':
         diffusers_load_config['force_upcast'] = True if shared.opts.diffusers_vae_upcast == 'true' else False
+    elif shared.opts.no_half_vae: # make the pipeline-level upcast_vae fast path apply so decode/encode skip manual weight casts
+        diffusers_load_config['force_upcast'] = True
     _pipeline, model_type = sd_detect.detect_pipeline(model_file, 'vae')
     vae_config = sd_detect.get_load_config(model_file, model_type, config_type='json')
     if vae_config is not None:
@@ -244,7 +246,9 @@ def load_vae(model_file: str, vae_file: str | None = None, vae_source: str | Non
     return None
 
 
-def reload_vae_weights(sd_model: DiffusionPipeline | None = None, vae_file = unspecified):
+def reload_vae_weights(sd_model: DiffusionPipeline | None = None, vae_file = unspecified, force: bool = True):
+    if not shared.sd_loaded and not force:
+        return None
     if not sd_model:
         sd_model = shared.sd_model
     if sd_model is None:

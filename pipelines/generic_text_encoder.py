@@ -217,6 +217,7 @@ def load_text_encoder(
 
     except Exception as e:
         log.error(f'Load model: text_encoder="{repo_id}" cls={cls_name.__name__} {e}')
+        shared.state.end(jobid)
         errors.display(e, 'Load')
         raise
 

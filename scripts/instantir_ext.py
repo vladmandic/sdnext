@@ -42,6 +42,9 @@ class InstantIRScript(scripts_manager.Script):
         if shared.sd_model_type not in supported_model_list and shared.sd_model.__class__.__name__ != "InstantIRPipeline":
             log.warning(f'InstantIR: class={shared.sd_model.__class__.__name__} model={shared.sd_model_type} required={supported_model_list}')
             return None
+        if len(args) != 7:
+            log.error(f'InstantIR: script args mismatch: args={len(args)} required=7')
+            return None
         start, end, hq, multistep, adastep, image, _unload = args
         from scripts import instantir
         if shared.sd_model_type == "sdxl":

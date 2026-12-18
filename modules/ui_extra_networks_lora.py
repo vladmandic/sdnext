@@ -150,7 +150,8 @@ class ExtraNetworksPageLora(ui_extra_networks.ExtraNetworksPage):
                 if item is not None:
                     items.append(item)
         self.update_all_previews(items)
-        return items
+        default = self.create_action_item('Clear all', 'return clearAllLora()')
+        return [default, *items]
 
     def allowed_directories_for_previews(self):
         return [shared.cmd_opts.lora_dir]

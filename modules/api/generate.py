@@ -1,7 +1,7 @@
 from threading import Lock
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
-from modules import errors, shared, scripts_manager
+from modules import errors, shared, scripts_manager, progress
 from modules.api import models, script, helpers
 from modules.processing import StableDiffusionProcessingTxt2Img, StableDiffusionProcessingImg2Img, process_images
 from modules.paths import resolve_output_path
@@ -112,16 +112,23 @@ class APIGenerate:
             p.outpath_samples = resolve_output_path(shared.opts.outdir_samples, shared.opts.outdir_txt2img_samples)
             for key, value in getattr(txt2imgreq, "extra", {}).items():
                 setattr(p, key, value)
-            jobid = shared.state.begin('API-TXT', api=True)
-            script_args = script.init_script_args(p, txt2imgreq, self.default_script_arg_txt2img, selectable_scripts, selectable_script_idx, script_runner)
-            p.script_args = tuple(script_args) # Need to pass args as tuple here
-            if selectable_scripts is not None:
-                processed = scripts_manager.scripts_txt2img.run(p, *script_args) # Need to pass args as list here
-            else:
-                processed = process_images(p)
-            processed = scripts_manager.scripts_txt2img.after(p, processed, *script_args)
-            p.close()
-            error = shared.state.error # read under the lock: the next job's begin clears it
+            jobid = shared.state.begin('API-Txt2Img', api=True)
+            try:
+                progress.start_task(jobid, job_name='API-Txt2Img')
+                script_args = script.init_script_args(p, txt2imgreq, self.default_script_arg_txt2img, selectable_scripts, selectable_script_idx, script_runner)
+                p.script_args = tuple(script_args) # Need to pass args as tuple here
+                if selectable_scripts is not None:
+                    processed = scripts_manager.scripts_txt2img.run(p, *script_args) # Need to pass args as list here
+                else:
+                    processed = process_images(p)
+                processed = scripts_manager.scripts_txt2img.after(p, processed, *script_args)
+                p.close()
+                error = shared.state.error # read under the lock: the next job's begin clears it
+            except Exception:
+                progress.finish_task(jobid)
+                shared.state.end(jobid, api=False)
+                raise
+            progress.finish_task(jobid)
             shared.state.end(jobid, api=False)
         if processed is None or processed.images is None or len(processed.images) == 0:
             if error:
@@ -168,16 +175,23 @@ class APIGenerate:
             p.outpath_samples = resolve_output_path(shared.opts.outdir_samples, shared.opts.outdir_img2img_samples)
             for key, value in getattr(img2imgreq, "extra", {}).items():
                 setattr(p, key, value)
-            jobid = shared.state.begin('API-IMG', api=True)
-            script_args = script.init_script_args(p, img2imgreq, self.default_script_arg_img2img, selectable_scripts, selectable_script_idx, script_runner)
-            p.script_args = tuple(script_args) # Need to pass args as tuple here
-            if selectable_scripts is not None:
-                processed = scripts_manager.scripts_img2img.run(p, *script_args) # Need to pass args as list here
-            else:
-                processed = process_images(p)
-            processed = scripts_manager.scripts_img2img.after(p, processed, *script_args)
-            p.close()
-            error = shared.state.error # read under the lock: the next job's begin clears it
+            jobid = shared.state.begin('API-Img2Img', api=True)
+            try:
+                progress.start_task(jobid, job_name='API-Img2Img')
+                script_args = script.init_script_args(p, img2imgreq, self.default_script_arg_img2img, selectable_scripts, selectable_script_idx, script_runner)
+                p.script_args = tuple(script_args) # Need to pass args as tuple here
+                if selectable_scripts is not None:
+                    processed = scripts_manager.scripts_img2img.run(p, *script_args) # Need to pass args as list here
+                else:
+                    processed = process_images(p)
+                processed = scripts_manager.scripts_img2img.after(p, processed, *script_args)
+                p.close()
+                error = shared.state.error # read under the lock: the next job's begin clears it
+            except Exception:
+                progress.finish_task(jobid)
+                shared.state.end(jobid, api=False)
+                raise
+            progress.finish_task(jobid)
             shared.state.end(jobid, api=False)
         if processed is None or processed.images is None or len(processed.images) == 0:
             if error:

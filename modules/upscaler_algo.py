@@ -13,17 +13,27 @@ class UpscalerDCC(Upscaler):
             UpscalerData("DCC Interpolation", None, self),
         ]
 
+    def load_model(self, _):
+        pass
+
+    def unload_model(self, _):
+        pass
+
     def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=unused-argument,arguments-differ
         import math
         import numpy as np
         from modules.postprocess.dcc import DCC
         t0 = time.time()
+        scale = self.scale
+        target_size = (max(1, int(img.width * scale)), max(1, int(img.height * scale)))
+        levels = max(0, math.ceil(math.log2(scale)))
         normalized = np.array(img).astype(np.float32) / 255.0
-        scale = math.ceil(self.scale)
-        upscaled = DCC(normalized, scale)
-        upscaled = (upscaled - upscaled.min()) / (upscaled.max() - upscaled.min())
-        upscaled = (255.0 * upscaled).astype(np.uint8)
+        upscaled = DCC(normalized, levels)
+        upscaled = np.rint(255.0 * np.clip(upscaled, 0, 1)).astype(np.uint8)
         upscaled = Image.fromarray(upscaled)
+        if upscaled.size != target_size:
+            from modules.image import sharpfin
+            upscaled = sharpfin.resize(upscaled, target_size)
         t1 = time.time()
         log.debug(f"Upscale: name=DCC input={img.size} output={upscaled.size} time={t1 - t0:.2f}")
         return upscaled
@@ -40,6 +50,12 @@ class UpscalerVIPS(Upscaler):
             UpscalerData("VIPS MagicKernelSharp 2013", None, self),
             UpscalerData("VIPS MagicKernelSharp 2021", None, self),
         ]
+
+    def load_model(self, _):
+        pass
+
+    def unload_model(self, _):
+        pass
 
     def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=unused-argument,arguments-differ
         if selected_model is None:
@@ -85,6 +101,12 @@ class UpscalerHQX(Upscaler):
             UpscalerData("HQX Interpolation", None, self),
         ]
 
+    def load_model(self, _):
+        pass
+
+    def unload_model(self, _):
+        pass
+
     def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=unused-argument,arguments-differ
         import numpy as np
         from modules.postprocess.hqx import hqx
@@ -105,6 +127,12 @@ class UpscalerICBI(Upscaler):
         self.scalers = [
             UpscalerData("ICB Interpolation", None, self),
         ]
+
+    def load_model(self, _):
+        pass
+
+    def unload_model(self, _):
+        pass
 
     def do_upscale(self, img: Image.Image, selected_model=None): # pylint: disable=unused-argument,arguments-differ
         import numpy as np

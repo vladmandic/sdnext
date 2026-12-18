@@ -20,18 +20,12 @@ from modules.sd_offload import get_module_names, disable_offload, set_diffuser_o
 from modules.sd_models_utils import NoWatermark, get_signature, get_call, path_to_repo, apply_function_to_model, read_state_dict, get_state_dict_from_checkpoint # pylint: disable=unused-import
 
 
-model_dir = "Stable-diffusion"
-model_path = os.path.abspath(os.path.join(paths.models_path, model_dir))
-sd_metadata = None
-sd_metadata_pending = 0
-sd_metadata_timer = 0
+from modules.sd_checkpoint import model_dir, model_path # re-export: canonical copies live in sd_checkpoint # pylint: disable=unused-import
 loaded_te = None  # tracks the text-encoder selection currently loaded, to detect sd_text_encoder changes
 debug_move = log.trace if os.environ.get('SD_MOVE_DEBUG', None) is not None else lambda *args, **kwargs: None
 debug_load = os.environ.get('SD_LOAD_DEBUG', None)
 debug_process = log.trace if os.environ.get('SD_PROCESS_DEBUG', None) is not None else lambda *args, **kwargs: None
 diffusers_version = int(diffusers.__version__.split('.')[1])
-get_closet_checkpoint_match = get_closest_checkpoint_match # legacy compatibility
-checkpoint_tiles = checkpoint_titles # legacy compatibility
 allow_post_quant = None
 pipe_switch_task_exclude = [
     'AnimateDiffPipeline', 'AnimateDiffSDXLPipeline',
@@ -317,8 +311,9 @@ def move_model(model, device=None, force=False):
         t1 = timer.now()
         log.warning(f'Model move: device={device} {e1}')
     if os.environ.get('SD_MOVE_DEBUG', None) is not None or (t1-t0) > 2:
-        log.debug(f'Model move: device={device} class={model.__class__.__name__} accelerate={getattr(model, "has_accelerate", False)} fn={fn} time={t1-t0:.2f}') # pylint: disable=protected-access
-    devices.torch_gc()
+        log.debug(f'Model move: device={device} class={model.__class__.__name__} accelerator={getattr(model, "has_accelerate", False)} fn={fn} time={t1-t0:.2f}') # pylint: disable=protected-access
+    if (t1-t0) > 2 or os.environ.get('SD_MOVE_DEBUG', None) is not None: # only costly moves warrant the memory-stats probe; routine no-op moves skip it
+        devices.torch_gc()
 
 
 def move_base(model, device):
@@ -638,6 +633,10 @@ def load_diffuser_force(detected_model_type: str, checkpoint_info: CheckpointInf
             from pipelines.model_krea2 import load_krea2
             sd_model = load_krea2(checkpoint_info, diffusers_load_config)
             allow_post_quant = False
+        elif model_type in ['Ideogram46']:
+            from pipelines.model_ideogram46 import load_ideogram46
+            sd_model = load_ideogram46(checkpoint_info, diffusers_load_config)
+            allow_post_quant = False
         elif model_type in ['Ideogram4']:
             from pipelines.model_ideogram4 import load_ideogram4
             sd_model = load_ideogram4(checkpoint_info, diffusers_load_config)
@@ -722,7 +721,7 @@ def load_diffuser_folder(model_type: str, pipeline, checkpoint_info: CheckpointI
                 diffusers_load_config.pop('variant', None)
                 sd_model = diffusers.AutoPipelineForText2Image.from_pretrained(checkpoint_info.path, cache_dir=shared.opts.diffusers_dir, **diffusers_load_config)
                 sd_model.model_type = sd_model.__class__.__name__
-            elif 'safetensors found in directory' in str(err1):
+            elif 'safetensors found in directory' in str(e):
                 log.warning(f'Load {op}: type=pickle')
                 diffusers_load_config['use_safetensors'] = False
                 sd_model = diffusers.AutoPipelineForText2Image.from_pretrained(checkpoint_info.path, cache_dir=shared.opts.diffusers_dir, **diffusers_load_config)
@@ -752,6 +751,17 @@ def load_diffuser_folder(model_type: str, pipeline, checkpoint_info: CheckpointI
         if debug_load:
             errors.display(e, "Load StableDiffusionPipeline")
 
+    if sd_model is not None: # later attempts only run when prior ones failed, so the first success is the origin
+        if err0 is None:
+            origin = 'detected'
+        elif err1 is None:
+            origin = 'auto'
+        elif err2 is None:
+            origin = 'diffusion'
+        else:
+            origin = 'base'
+        log.info(f'Load {op}: fallback={origin} pipeline={getattr(sd_model, "model_type", type(sd_model).__name__)} path="{checkpoint_info.path}"')
+
     if sd_model is None:
         log.error(f'Load {op}: path="{checkpoint_info.path}" pipeline={pipeline.__class__.__name__} type="{model_type}"')
         log.error(f'Load {op}: attempt detected:  {err0}')
@@ -772,7 +782,7 @@ def load_diffuser_file(model_type: str, pipeline, checkpoint_info: CheckpointInf
     try:
         if model_type.startswith('Stable Diffusion'):
             if shared.opts.diffusers_force_zeros:
-                diffusers_load_config['force_zeros_for_empty_prompt '] = shared.opts.diffusers_force_zeros
+                diffusers_load_config['force_zeros_for_empty_prompt'] = shared.opts.diffusers_force_zeros
             else:
                 model_config = sd_detect.get_load_config(checkpoint_info.path, model_type, config_type='json')
                 if model_config is not None:
@@ -865,7 +875,7 @@ def load_sdnq_model(checkpoint_info: CheckpointInfo, pipeline, diffusers_load_co
     if shared.opts.runai_streamer_diffusers and (sys.platform == 'linux'):
         load_method = 'streamer'
         from installer import install
-        install('runai_model_streamer>=0.15.1')
+        install('runai_model_streamer==0.18.1')
     elif shared.opts.sd_parallel_load:
         load_method = 'threaded'
     else:
@@ -1026,7 +1036,7 @@ def load_diffuser(checkpoint_info: CheckpointInfo | None = None, op='model', rev
         # load with custom loader
         if sd_model is None and not handled:
             sd_model, handled = load_diffuser_force(model_type, checkpoint_info, diffusers_load_config, op)
-            if sd_model is not None and not sd_model:
+            if sd_model is None and handled:
                 log.error(f'Load {op}: type="{model_type}" pipeline="{pipeline}" not loaded')
                 return
 
@@ -1660,11 +1670,11 @@ def reload_model_weights(sd_model=None, info: CheckpointInfo | None = None, op='
     if sd_model is None:
         sd_model = model_data.sd_model if op == 'model' or op == 'dict' else model_data.sd_refiner
     loaded_ckpt: CheckpointInfo | None = getattr(sd_model, 'sd_checkpoint_info', None) if sd_model is not None else None
-    changed_checkpoint = loaded_ckpt is None or checkpoint_info is None or loaded_ckpt.filename != checkpoint_info.filename
+    changed_checkpoint = (loaded_ckpt is None) or (checkpoint_info is None) or (loaded_ckpt.filename != checkpoint_info.filename)
     reset_unet = shared.opts.sd_unet not in (None, 'Default', 'None')
     reset_unet_secondary = shared.opts.sd_unet_secondary not in (None, 'Default', 'None')
     reset_te = shared.opts.sd_text_encoder not in (None, 'Default', 'None')
-    if op == 'model' and sd_model is not None and changed_checkpoint and (reset_unet or reset_unet_secondary or reset_te):
+    if op == 'model' and (sd_model is not None) and changed_checkpoint and (reset_unet or reset_unet_secondary or reset_te):
         # compare detected model type, not pipeline class: custom-loader arches (e.g. Krea2) load as a
         # concrete class but detect as generic DiffusionPipeline, so a class compare would falsely reset
         # across same-arch checkpoints (Base vs Turbo). detect both sides so the comparison is symmetric.
@@ -1673,7 +1683,7 @@ def reload_model_weights(sd_model=None, info: CheckpointInfo | None = None, op='
             _, old_type = sd_detect.detect_pipeline(loaded_ckpt, op) if loaded_ckpt is not None else (None, None)
         except Exception:
             new_type = old_type = None
-        if new_type is not None and old_type is not None and new_type != old_type: # architecture changed: custom components no longer fit
+        if (new_type is not None) and (old_type is not None) and (new_type != old_type): # architecture changed: custom components no longer fit
             if reset_unet:
                 log.info(f'Load model: type="{old_type}" changed="{new_type}" unet="{shared.opts.sd_unet}" set to default')
                 shared.opts.data["sd_unet"] = 'Default'
@@ -1703,12 +1713,15 @@ def reload_model_weights(sd_model=None, info: CheckpointInfo | None = None, op='
         sd_model = None
         load_diffuser(checkpoint_info, op=op, revision=revision)
         shared.state.end(jobid)
-        if op == 'model':
-            shared.opts.data["sd_model_checkpoint"] = checkpoint_info.title
-            return model_data.sd_model
+        loaded = model_data.sd_model if op == 'model' else model_data.sd_refiner
+        if loaded is not None: # record the title only when the load actually produced an active model
+            if op == 'model':
+                shared.opts.data["sd_model_checkpoint"] = checkpoint_info.title
+            else:
+                shared.opts.data["sd_model_refiner"] = checkpoint_info.title
         else:
-            shared.opts.data["sd_model_refiner"] = checkpoint_info.title
-            return model_data.sd_refiner
+            log.warning(f'Load: op="{op}" repo="{checkpoint_info.title}" failed; setting not updated')
+        return loaded
     shared.state.end(jobid)
     return None # should not be here
 

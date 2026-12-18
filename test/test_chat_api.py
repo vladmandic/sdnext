@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from fastapi import FastAPI, UploadFile
+from fastapi.testclient import TestClient
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
@@ -589,6 +590,32 @@ class TestChatFileImports(unittest.TestCase):
                 with Image.open(saved_path) as saved:
                     self.assertEqual(saved.info.get('parameters', ''), infotext, 'the saved copy lost the generation metadata')
 
+    def test_image_save_uses_updated_samples_format(self):
+        session = self._create_session()
+        source = self.private_dir / 'result.png'
+        Image.new('RGB', (8, 8), 'red').save(source)
+        outdir = Path(self.temp_dir) / 'saved'
+        with (
+            patch.object(db, '_db_path', return_value=self.db_path),
+            patch.dict(shared.opts.data, {
+                'outdir_save': str(outdir),
+                'samples_filename_pattern': '[seq]',
+                'save_to_dirs': False,
+            }),
+            patch.object(shared.state, 'image_history', 0),
+            patch.object(shared.state, 'state_history', []),
+            patch('modules.image.namegen.seq', 0),
+        ):
+            db.create_artifact(session['id'], 'image/png', source.name, 'result', str(source))
+            for extension, image_format in (('png', 'PNG'), ('webp', 'WEBP')):
+                with self.subTest(samples_format=extension):
+                    shared.opts.data['samples_format'] = extension
+                    submission = chat_api.post_message(session['id'], chat_api.ReqChatMessage(content='image save'))
+                    self.assertEqual(submission.result.kind, 'text', submission.assistant_message.content)
+                    (saved_path,) = submission.result.data['files']
+                    with Image.open(saved_path) as saved:
+                        self.assertEqual(saved.format, image_format)
+
     def test_text_upload_executes_lines_and_stops_at_first_failure(self):
         session = self._create_session()
         upload = UploadFile(
@@ -642,6 +669,50 @@ class TestChatFileImports(unittest.TestCase):
         self.assertEqual(operation_states, [True, True])
         self.assertEqual(message_states, [('user', True), ('assistant', True)])
         self.assertFalse(progress.is_chat_operation_active())
+
+    def test_text_upload_stops_at_session_transition(self):
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch.object(artifacts, 'storage_root', return_value=self.private_dir):
+            db.create_session(title='Switch target')
+            for command in ('session create from-script', 'session Switch target', 'session rm'):
+                session = db.create_session()
+                script = f'set steps=15\n{command}\nset steps=16\n'
+                upload = UploadFile(filename='commands.txt', file=io.BytesIO(script.encode('utf-8')))
+                submission = asyncio.run(chat_api.upload_chat_file(session['id'], upload))
+                saved = db.get_session(session['id'])
+
+                with self.subTest(command=command, check='transcript'):
+                    transcript = submission.assistant_message.content
+                    self.assertIn('commands.txt:2</span> Session creation, switching, and deletion require interactive chat', transcript)
+                    self.assertEqual(submission.result.kind, 'error')
+                    self.assertNotIn('commands.txt:3', transcript)
+
+                with self.subTest(command=command, check='draft'):
+                    self.assertEqual(saved['drafts']['image']['steps'], 15)
+
+    def test_text_upload_stops_at_control_import(self):
+        session = self._create_session()
+        drafts = {'image': {'steps': 15}}
+        upload = UploadFile(
+            filename='commands.txt',
+            file=io.BytesIO(b'# Start\nimport\nset steps=16\n'),
+        )
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch.object(artifacts, 'storage_root', return_value=self.private_dir):
+            db.update_session(session['id'], drafts=drafts)
+            submission = asyncio.run(chat_api.upload_chat_file(session['id'], upload))
+            saved = db.get_session(session['id'])
+            revisions = db.list_settings_revisions(session['id'])
+
+        with self.subTest(check='transcript'):
+            transcript = submission.assistant_message.content
+            self.assertIn('commands.txt:2</span> Control settings import requires interactive chat', transcript)
+            self.assertEqual(submission.result.kind, 'error')
+            self.assertNotIn('commands.txt:3', transcript)
+
+        with self.subTest(check='state'):
+            self.assertEqual(saved['drafts'], drafts)
+            self.assertEqual(revisions, [])
 
     def test_text_upload_renders_hash_and_slash_comment_lines(self):
         session = self._create_session()
@@ -836,7 +907,34 @@ class TestChatApiRegistration(unittest.TestCase):
         self.assertEqual(models.name, 'model')
         self.assertEqual(models.choices, ['Base Model'])
 
-    def test_chat_progress_stays_active_while_shared_job_is_cleared(self):
+    def test_queued_progress_reports_queued_state_before_task_starts(self):
+        task_id = 'task(progress-test)'
+        state = SimpleNamespace(
+            sampling_step=0,
+            sampling_steps=1,
+            batch_no=0,
+            batch_count=0,
+            time_start=None,
+            textinfo='',
+            job='',
+            current_image_sampling_step=0,
+            preview_job='',
+            id_live_preview=-1,
+        )
+        with patch.object(progress, 'task_id', None), \
+                patch.dict(progress.pending_tasks, {task_id: 0}), \
+                patch.object(progress, 'finished_tasks', []), \
+                patch.object(shared, 'state', state):
+            response = progress.api_progress(
+                progress.ProgressRequest(id_task=task_id, id_live_preview=-1),
+            )
+
+        self.assertFalse(response.active)
+        self.assertTrue(response.queued)
+        self.assertFalse(response.completed)
+        self.assertEqual(response.textinfo, 'Queued')
+
+    def test_chat_progress_ends_when_chat_operation_finishes_with_stale_shared_job(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             db_path = os.path.join(temp_dir, 'chat.db')
             with patch.object(db, '_db_path', return_value=db_path):
@@ -847,7 +945,7 @@ class TestChatApiRegistration(unittest.TestCase):
                     self.assertTrue(response.active)
                     return {'kind': 'text', 'text': 'done', 'data': {}}
 
-                with patch.object(shared.state, 'job', ''), \
+                with patch.object(shared.state, 'job', 'previous chat job'), \
                         patch.object(chat_api, '_execute_chat_command', side_effect=execute_command):
                     submission = chat_api.post_message(
                         session['id'], chat_api.ReqChatMessage(content='help'),
@@ -858,6 +956,29 @@ class TestChatApiRegistration(unittest.TestCase):
 
         self.assertEqual(submission.result.kind, 'text')
         self.assertFalse(response.active)
+
+    def test_session_routes_return_the_latest_messages_in_order(self):
+        app = FastAPI()
+        contents = [f'message {index}' for index in range(501)]
+        # Messages can share a timestamp because the DB records time to the second.
+        with tempfile.TemporaryDirectory() as temp_dir, \
+                patch.object(db, '_db_path', return_value=os.path.join(temp_dir, 'chat.db')), \
+                patch.object(db, '_timestamp', return_value='2026-11-28T00:00:00+00:00'):
+            chat_api.register_api(app)
+            session_id = db.create_session()['id']
+            path = f'/sdapi/v1/chat/sessions/{session_id}'
+            routes = (('GET', path), ('POST', f'{path}/restore'))
+            with TestClient(app) as client:
+                for batch, expected in ((contents[:500], contents[:500]), (contents[500:], contents[1:])):
+                    for content in batch:
+                        db.create_message(session_id, 'user', content)
+                    for method, url in routes:
+                        with self.subTest(method=method, last_message=expected[-1]):
+                            response = client.request(method, url)
+                            self.assertEqual(response.status_code, 200, response.text)
+                            self.assertEqual([message['content'] for message in response.json()['messages']], expected)
+
+            self.assertEqual([message['content'] for message in db.list_messages(session_id, limit=2, offset=1)], contents[1:3])
 
     def test_message_submission_persists_command_exchange_and_restore_state(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -1187,7 +1308,9 @@ class TestChatApiRegistration(unittest.TestCase):
         self.assertEqual(len(submission.result.data['images']), 2)
         self.assertEqual(len(submission.artifacts), 2)
         self.assertEqual(submission.result.data['error'], 'Run 2: batch failed')
-        self.assertIn('Error: Run 2: batch failed', submission.assistant_message.content)
+        self.assertIn('<span class="chat-processed">Generated 2 image(s)</span>', submission.assistant_message.content)
+        self.assertIn('<span class="chat-error">Error: Run 2: batch failed</span>', submission.assistant_message.content)
+        self.assertNotIn('failed', submission.assistant_message.metadata)
         self.assertEqual(operation['status'], 'completed')
         self.assertEqual(operation['result']['error'], 'Run 2: batch failed')
 

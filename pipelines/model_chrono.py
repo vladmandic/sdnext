@@ -36,10 +36,9 @@ def load_chrono(checkpoint_info, diffusers_load_config=None):
             **load_args,
         )
     except Exception as e:
-        import os
         from modules import errors
         errors.display(e, 'Chrono')
-        os._exit(1)
+        return None
     pipe.postprocess = postprocess
     pipe.task_args = {
         'num_temporal_reasoning_steps': shared.opts.model_chrono_temporal_steps,

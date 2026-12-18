@@ -581,6 +581,7 @@ def post_check_local(request: dict):
     if gone:
         for title in gone:
             hash_module.cache().pop(title, None)
+        hash_module.mark_dirty()
         hash_module.save_cache()
         log.debug(f'CivitAI check local: pruned={len(gone)} hash cache entries without files')
     try:

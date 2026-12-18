@@ -107,11 +107,17 @@ async function wsMonitorLoop() {
     ConnectionMonitorState.ws = new WebSocket(`${ConnectionMonitorState.url}/internal/monitor`);
     ConnectionMonitorState.ws.onopen = () => updateIndicator(true);
     ConnectionMonitorState.ws.onmessage = (msg: MessageEvent) => updateIndicator(true, msg.data ? JSON.parse(msg.data) : {});
-    ConnectionMonitorState.ws.onclose = () => {
-      updateIndicator(false);
+    ConnectionMonitorState.ws.onclose = (e: CloseEvent) => {
+      const details = e.reason || `code ${e.code}`;
+      updateIndicator(false, {}, `WebSocket closed: ${details}`);
       scheduleNextLoop();
     };
-    ConnectionMonitorState.ws.onerror = (e: Event) => updateIndicator(false, {}, String((e as ErrorEvent).message || 'unknown error'));
+    /*
+    ConnectionMonitorState.ws.onerror = (e: Event) => {
+      const message = e instanceof ErrorEvent && e.message ? e.message : `WebSocket ${e.type} event`;
+      updateIndicator(false, {}, message);
+    };
+    */
   } catch (e) {
     updateIndicator(false, {}, String((e as Error).message || e));
     scheduleNextLoop();

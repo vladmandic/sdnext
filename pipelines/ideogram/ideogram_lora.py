@@ -1,15 +1,15 @@
-"""Ideogram 4 native adapter loader.
+"""Ideogram 4 and 4.6 native adapter loader.
 
 Runs when :func:`modules.lora.lora_overrides.get_method` returns ``'native'``
-(``ideogram4`` in ``allow_native``).
+(``ideogram4`` or ``ideogram46`` in ``allow_native``).
 
 LoRAs save the checkpoint's fused attention (``layers.N.attention.qkv`` and
 ``attention.o``) under ``diffusion_model.`` or ``conditional_transformer.``;
-the diffusers transformer splits it into ``to_q``/``to_k``/``to_v`` and
-``to_out.0``. The qkv up-weight is taken in equal q/k/v thirds, ``o`` is
-renamed, and ``feed_forward.w1-3``, ``adaln_modulation`` and the embedders
-bind verbatim. Every binding targets the conditional ``transformer``; the
-``uncond`` tag re-targets them onto ``unconditional_transformer``
+both diffusers transformers expose matching ``to_q``/``to_k``/``to_v`` and
+``to_out.0`` modules. The qkv up-weight is taken in equal q/k/v thirds, ``o``
+is renamed, and ``feed_forward.w1-3``, ``adaln_modulation`` and the embedders
+bind verbatim. Every binding targets the ``transformer``; on Ideogram 4 the
+``uncond`` tag can re-target them onto ``unconditional_transformer``
 (:func:`modules.lora.networks.tower_aliases`).
 """
 

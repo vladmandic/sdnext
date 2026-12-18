@@ -23,7 +23,13 @@ Scan UI definitions and components in `modules/ui*.py`, `scripts/*.py`, and buil
 
 - Always consult `.github/instructions/hints.instructions.md` and `wiki/Dev-Hints.md` for formatting and typography rules.
 - Follow core runtime guidelines in `.github/instructions/core.instructions.md` when reviewing Python UI code.
-- When writing helper scripts to extract or audit UI definitions, always place temporary scripts in `tmp/` (e.g. `tmp/scan_hints.py`).
+- Use the reusable, read-only scanner `test/scan_hints_audit.py` for routine locale/source comparisons:
+  ```bash
+  source venv/bin/activate
+  python test/scan_hints_audit.py --output tmp/hints_scan.txt
+  ```
+- The scanner uses literal source matching and static Python UI-label extraction. Treat unmatched entries as candidates because dynamic/generated labels can cause false positives; never delete locale entries based on scanner output alone.
+- Put one-off extraction helpers in `tmp/`; keep reusable audit tools in `test/`.
 
 ## Primary Files
 
@@ -31,6 +37,7 @@ Scan UI definitions and components in `modules/ui*.py`, `scripts/*.py`, and buil
 - `modules/ui*.py`: Core UI definition and component modules (e.g. `modules/ui_definitions.py`, `modules/ui_txt2img.py`, `modules/ui_img2img.py`, `modules/ui_control_elements.py`, `modules/ui_caption.py`, `modules/ui_video.py`, `modules/ui_guidance.py`, `modules/ui_models_load.py`, etc.).
 - `scripts/*.py`: Script UI definitions (e.g. `scripts/xyz_grid.py`, `scripts/postprocessing_*.py`, custom script parameters).
 - `extensions-builtin/**/*.py`: Built-in extension UI elements.
+- `test/scan_hints_audit.py`: Read-only scan for empty hints, duplicates, long labels/hints, broken cross-references, unmatched locale entries, and literal Python UI labels absent from the locale.
 - `test/validate-locale.py`: Validation script for checking duplicate labels, missing hints, long labels, and formatting.
 
 ## Priority Ordering
@@ -66,7 +73,7 @@ Hint strings render as HTML. Use only the following tags:
 ## Core Rules
 
 1. **Auto-Add Missing Hints**: Missing UI labels or empty hints (`"hint": ""`) should be drafted and added directly to `ui/locale/locale_en.json` following the typography guidelines (unless running in `audit-only` mode).
-2. **Code vs. Locale Alignment & Stale Entry Check**: Verify all existing labels and IDs in `ui/locale/locale_en.json` against actual UI definitions in code (`modules/ui*.py`, `scripts/*.py`, `extensions-builtin/`). As labels evolve or get renamed over time, entries in `locale_en.json` may no longer match. Flag any unmatched or obsolete entries in the report for review (do not auto-delete).
+2. **Code vs. Locale Alignment & Stale Entry Check**: Verify all existing labels and IDs in `ui/locale/locale_en.json` against actual UI definitions in code (`modules/ui*.py`, `scripts/*.py`, `extensions-builtin/`). As labels evolve or get renamed over time, entries in `locale_en.json` may no longer match. Use literal-match results as candidates, then verify them manually because dynamic/generated labels can be unmatched even when active. Flag unmatched or obsolete entries in the report for review; do not auto-delete.
 3. **Duplicate Detection**: Identify duplicate labels within and across sections in `ui/locale/locale_en.json` and flag them in the audit report.
 4. **Incorrect Hints Handling (No Auto-Update)**: If an existing hint is found to be incorrect (e.g. misleading description, wrong default, invalid choice options, broken cross-references, or mismatched control functionality), **DO NOT update it automatically**. Instead, record the issue in the report with the current text, the reason it is incorrect, and a recommended fix for manual review.
 5. **Label Length Constraint**: Flag any UI label exceeding 63 characters (`len(label) > 63`) to prevent layout and localization breaks.
@@ -87,12 +94,14 @@ Hint strings render as HTML. Use only the following tags:
 
 ### 1. Scan UI Components in `modules/ui*.py` and `scripts/*.py`
 
+Run `python test/scan_hints_audit.py --output tmp/hints_scan.txt` first to collect a repeatable baseline. Use its output to guide inspection, then verify controls and hint accuracy against their implementations; the scanner does not replace manual review.
+
 Extract all UI controls and settings definitions:
 - **`modules/ui_definitions.py`**: Inspect `OptionInfo` entries, note setting keys, labels, component types (`gr.Slider`, `gr.Checkbox`, `gr.Dropdown`, `gr.Radio`, etc.), default values, and choice lists.
 - **`modules/ui_*.py` & `scripts/*.py`**: Scan for Gradio components (`gr.Slider`, `gr.Checkbox`, `gr.Dropdown`, `gr.Radio`, `gr.Textbox`, `gr.Button`, `gr.Accordion`, `gr.Tab`, `ToolButton`, etc.) with `label="..."`, `value="..."`, or `elem_id="..."`.
 - **Nested UI & Helper Scanning**: When scanning high-priority UI modules, extraction must account for nested builder calls and helper function invocations (such as helper functions in `modules/ui_sections.py`, `modules/ui_guidance.py`, `modules/ui_common.py`, `modules/masking.py`, and sub-module builders like `create_ui_outputs()`, `minimax_ui.create_ui()`, etc.) that instantiate Gradio components on behalf of the parent tab or interface.
 - Understand the context and purpose of each control by checking how the parameter is used in execution or pipeline processing.
-- For helper extraction scripts, write them to `tmp/` (e.g. `tmp/scan_ui_hints.py`).
+- Use `test/scan_hints_audit.py` for recurring scans. Put only task-specific, temporary extraction scripts in `tmp/`.
 
 ### 2. Audit `ui/locale/locale_en.json`
 

@@ -49,9 +49,6 @@ def load_ernie_image(checkpoint_info, diffusers_load_config=None):
     diffusers.pipelines.auto_pipeline.AUTO_IMAGE2IMAGE_PIPELINES_MAPPING["ernieimage"] = ErnieImageImg2ImgPipeline
     diffusers.pipelines.auto_pipeline.AUTO_INPAINT_PIPELINES_MAPPING["ernieimage"] = ErnieImageInpaintPipeline
 
-    if repo_id is None or repo_id.lower() == 'none':
-        return None
-
     generic.load_vae_override(pipe, diffusers_load_config)
 
     del transformer

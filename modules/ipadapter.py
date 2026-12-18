@@ -229,6 +229,7 @@ def load_image_encoder(pipe: DiffusionPipeline, adapter_names: list[str]):
             clip_loaded = f'{clip_repo}/{clip_subfolder}'
             pipe = sd_models.apply_balanced_offload(pipe, force=True)
         except Exception as e:
+            shared.state.end(jobid)
             log.error(f'IP adapter load: encoder="{clip_repo}/{clip_subfolder}" {e}')
             errors.display(e, 'IP adapter: type=encoder')
             return False
@@ -243,6 +244,7 @@ def load_image_encoder(pipe: DiffusionPipeline, adapter_names: list[str]):
 def load_feature_extractor(pipe):
     # load feature extractor used by ip adapter
     if pipe.feature_extractor is None:
+        jobid = None
         try:
             jobid = shared.state.begin('Load extractor')
             offline_config = { 'local_files_only': True } if shared.opts.offline_mode else {}
@@ -257,6 +259,8 @@ def load_feature_extractor(pipe):
             pipe = sd_models.apply_balanced_offload(pipe, force=True, silent=True)
             log.debug(f'IP adapter load: extractor={pipe.feature_extractor.__class__.__name__}')
         except Exception as e:
+            if jobid is not None:
+                shared.state.end(jobid)
             log.error(f'IP adapter load: extractor {e}')
             errors.display(e, 'IP adapter: type=extractor')
             return False

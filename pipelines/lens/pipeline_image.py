@@ -37,14 +37,14 @@ def _encode_image(
     width: int,
     generator: Optional[torch.Generator],
 ) -> torch.Tensor:
-    if isinstance(image, list):
-        image = image[0]
-
+    images = image if isinstance(image, list) else [image]
     processor = _get_image_processor(pipe)
-    image_tensor = processor.preprocess(image, height=height, width=width)
-    image_tensor = image_tensor.to(device=devices.device, dtype=pipe.vae.dtype)
-
-    latents = pipe.vae.encode(image_tensor).latent_dist.sample(generator)
+    latents = []
+    for img in images:
+        image_tensor = processor.preprocess(img, height=height, width=width)
+        image_tensor = image_tensor.to(device=devices.device, dtype=pipe.vae.dtype)
+        latents.append(pipe.vae.encode(image_tensor).latent_dist.sample(generator))
+    latents = torch.cat(latents, dim=0) if len(latents) > 1 else latents[0]
     patched = pipe._patchify_latents(latents) # pylint: disable=protected-access
 
     bn = pipe.vae.bn
@@ -165,7 +165,9 @@ class LensImg2ImgPipeline(LensPipeline):
                 generator=generator,
                 latents=noised,
                 prompt_embeds=prompt_embeds,
+                prompt_mask=prompt_mask,
                 negative_prompt_embeds=negative_prompt_embeds,
+                negative_prompt_mask=negative_prompt_mask,
                 output_type=output_type,
                 return_dict=return_dict,
                 callback_on_step_end=callback_on_step_end,
@@ -241,7 +243,8 @@ class LensInpaintPipeline(LensImg2ImgPipeline):
                     else 0.0
                 )
                 init_at_t = sigma_next * noise + (1.0 - sigma_next) * init_latents
-                blended = mask_latent * cur_latents + (1.0 - mask_latent) * init_at_t.to(cur_latents.dtype)
+                blend_mask = mask_latent.to(cur_latents.dtype) # keep the blend in the latent dtype; float32 mask would promote latents and break the transformer call on the next step
+                blended = blend_mask * cur_latents + (1.0 - blend_mask) * init_at_t.to(cur_latents.dtype)
                 callback_kwargs["latents"] = blended
             if user_callback is not None:
                 callback_kwargs = user_callback(pipe, i, t, callback_kwargs)
@@ -260,7 +263,9 @@ class LensInpaintPipeline(LensImg2ImgPipeline):
                 generator=generator,
                 latents=noised,
                 prompt_embeds=prompt_embeds,
+                prompt_mask=prompt_mask,
                 negative_prompt_embeds=negative_prompt_embeds,
+                negative_prompt_mask=negative_prompt_mask,
                 output_type=output_type,
                 return_dict=return_dict,
                 callback_on_step_end=blend_callback,

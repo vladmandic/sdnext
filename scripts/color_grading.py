@@ -1,6 +1,6 @@
 import os
 from dataclasses import fields
-from modules import scripts_postprocessing, ui_sections, processing_grading
+from modules import scripts_postprocessing, ui_sections, processing_grading, shared
 
 
 class ScriptPostprocessingColorGrading(scripts_postprocessing.ScriptPostprocessing):
@@ -18,12 +18,16 @@ class ScriptPostprocessingColorGrading(scripts_postprocessing.ScriptPostprocessi
             return
         if pp.image is None:
             return
-        pp.image = processing_grading.grade_image(pp.image, grading_params)
-        defaults = processing_grading.GradingParams()
-        for f in fields(grading_params):
-            val = getattr(grading_params, f.name)
-            if val == getattr(defaults, f.name):
-                continue
-            if f.name == 'lut_cube_file' and val:
-                val = os.path.basename(str(val))
-            pp.info[f"Grading {f.name.replace('_', ' ')}"] = val
+        jobid = shared.state.begin(self.name)
+        try:
+            pp.image = processing_grading.grade_image(pp.image, grading_params)
+            defaults = processing_grading.GradingParams()
+            for f in fields(grading_params):
+                val = getattr(grading_params, f.name)
+                if val == getattr(defaults, f.name):
+                    continue
+                if f.name == 'lut_cube_file' and val:
+                    val = os.path.basename(str(val))
+                pp.info[f"Grading {f.name.replace('_', ' ')}"] = val
+        finally:
+            shared.state.end(jobid)

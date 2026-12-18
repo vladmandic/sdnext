@@ -27,7 +27,6 @@ def load_zetachroma(checkpoint_info, diffusers_load_config=None):
     if repo_id is None or repo_id.lower() == 'none':
         return None
     load_args, _quant_args = model_quant.get_dit_args(diffusers_load_config, allow_quant=False)
-    load_args.setdefault("torch_dtype", devices.dtype)
 
     text_encoder = generic.load_text_encoder(
         TEXT_ENCODER_REPO,

@@ -211,6 +211,7 @@ def make_lora(fn, maxrank, auto_rank, rank_ratio, modules, overwrite):
         else:
             msg = f'LoRA extract: fn="{fn}" file exists'
             log.warning(msg)
+            shared.state.end(jobid)
             yield msg
             return
 

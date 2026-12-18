@@ -240,12 +240,6 @@ export function get_tab_index(tabId) {
   return res;
 }
 
-function create_tab_index_args(tabId, args) {
-  const res = Array.from<any>(args);
-  res[0] = get_tab_index(tabId);
-  return res;
-}
-
 function get_img2img_tab_index(...args) {
   const res = Array.from<any>(arguments);
   res.splice(-2);
@@ -256,11 +250,6 @@ function get_img2img_tab_index(...args) {
 export function create_submit_args(args) {
   const res = Array.from<any>(args);
   if (Array.isArray(res[res.length - 3])) res[res.length - 3] = null;
-  return res;
-}
-
-function getCaptionActiveTab(...args) {
-  const res = create_tab_index_args('mode_caption', args);
   return res;
 }
 
@@ -276,6 +265,22 @@ function setHeader(text: string) {
       setTimeout(() => { header.textContent = ''; }, 1000);
     }, 1000);
   });
+}
+
+function submit_caption(...args) {
+  const id = randomId();
+  log('submitCaption', id);
+  setHeader(`Caption: ${id}`);
+  requestProgress(id, null, null);
+  const res = Array.from<any>(args);
+  res[0] = id;
+  return res;
+}
+
+function getCaptionActiveTab(...args) {
+  const res = submit_caption(...args);
+  res[1] = get_tab_index('mode_caption');
+  return res;
 }
 
 function showSubmitButtons(tabname, show) {}
@@ -749,11 +754,11 @@ function getDesiredCheckpointName() {
   return desiredCheckpointName;
 }
 
-export function selectUNet(name) {
+export function selectUNet(name, forcePrimary = false) {
   desiredUNetName = name;
   const tabName = getENActiveTab();
   const btnModel = gradioApp().getElementById(`${tabName}_extra_model`);
-  const isSecondary = btnModel && btnModel.classList.contains('toolbutton-selected');
+  const isSecondary = !forcePrimary && btnModel && btnModel.classList.contains('toolbutton-selected');
   if (isSecondary) gradioApp().getElementById('change_unet_secondary').click();
   else gradioApp().getElementById('change_unet').click();
   log(`selectUNet ${isSecondary ? 'secondary' : 'primary'}: ${desiredUNetName}`);
@@ -768,9 +773,46 @@ export function selectReference(name) {
   setTimeout(requestProgress, 250);
 }
 
+function selectDropdownOption(elemId: string, value: string, attempts = 8) {
+  const el = gradioApp().getElementById(elemId);
+  const input = el?.querySelector('input') as HTMLInputElement | null;
+  if (!el || !input || attempts === 0) return false;
+  input.focus(); // gradio renders the option list only while the dropdown is open
+  const option = el.querySelector(`ul.options li[data-value="${CSS.escape(value)}"]`) as HTMLElement | null;
+  if (option) {
+    option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); // the option list selects on mousedown
+    return true;
+  }
+  input.blur();
+  setTimeout(() => selectDropdownOption(elemId, value, attempts - 1), 250); // the choices arrive with the backend's engine-change update
+  return false;
+}
+
+export function selectVideoModel(engine: string, model: string) {
+  const tabName = getENActiveTab();
+  const state = gradioApp().getElementById(`${tabName}_extra_video_model`);
+  const input = state?.querySelector('textarea, input') as HTMLTextAreaElement | HTMLInputElement | null;
+  const button = gradioApp().getElementById(`${tabName}_extra_video_load`);
+  if (!input || !button) {
+    log(`selectVideoModel unavailable: engine="${engine}" model="${model}"`);
+    return false;
+  }
+  input.value = JSON.stringify({ engine, model });
+  updateInput(input);
+  button.click();
+  selectDropdownOption('video_engine', engine); // generate reads the engine/model dropdowns, so keep them in sync with the card selection
+  selectDropdownOption('video_model', model);
+  log(`selectVideoModel: engine="${engine}" model="${model}"`);
+  return false;
+}
+
 function currentImageResolutionimg2img(_a, _b, scaleBy) {
   const img = gradioApp().querySelector('#mode_img2img > div[style="display: block;"] img');
   return img ? [img.naturalWidth, img.naturalHeight, scaleBy] : [0, 0, scaleBy];
+}
+
+function currentImageResolutiontxt2img(_a, _b, scaleBy) {
+  return [0, 0, scaleBy];
 }
 
 function currentImageResolutioncontrol(_a, _b, scaleBy) {
@@ -889,6 +931,7 @@ window.selected_gallery_files = selected_gallery_files;
 window.send_to_kanvas = send_to_kanvas;
 window.submit_control = submit_control;
 window.submit_scheduler = submit_scheduler;
+window.submit_caption = submit_caption;
 window.submit_framepack = submit_framepack;
 window.submit_img2img = submit_img2img;
 window.submit_ltx = submit_ltx;
@@ -918,11 +961,13 @@ window.selectCheckpoint = selectCheckpoint;
 window.selectVAE = selectVAE;
 window.selectUNet = selectUNet;
 window.selectReference = selectReference;
+window.selectVideoModel = selectVideoModel;
 window.consumeDesiredCheckpointName = consumeDesiredCheckpointName;
 window.consumeDesiredVAEName = consumeDesiredVAEName;
 window.consumeDesiredUNetName = consumeDesiredUNetName;
 window.getDesiredCheckpointName = getDesiredCheckpointName;
 window.currentImageResolutionimg2img = currentImageResolutionimg2img;
+window.currentImageResolutiontxt2img = currentImageResolutiontxt2img;
 window.currentImageResolutioncontrol = currentImageResolutioncontrol;
 window.updateImg2imgResizeToTextAfterChangingImage = updateImg2imgResizeToTextAfterChangingImage;
 window.create_submit_args = create_submit_args;

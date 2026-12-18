@@ -194,6 +194,10 @@ IA3_MARKERS = (".on_input",)  # NOT .weight - too generic, overlaps every other 
 GLORA_MARKERS = (".a1.weight", ".a2.weight", ".b1.weight", ".b2.weight")
 NORM_MARKERS = (".w_norm",)
 FULL_MARKERS = (".diff",)
+NATIVE_ADAPTER_MARKERS = (
+    LORA_MARKERS + LOKR_MARKERS + LOHA_MARKERS + OFT_MARKERS
+    + IA3_MARKERS + GLORA_MARKERS + NORM_MARKERS + FULL_MARKERS
+)
 
 
 # === Chunk descriptor ===
@@ -303,6 +307,16 @@ def note_unmapped(target):
 def has_marker(state_dict, markers):
     """Substring scan: does any key in ``state_dict`` contain any marker? False for an unreadable file."""
     return state_dict is not None and any(any(m in k for m in markers) for k in state_dict)
+
+
+def unsupported_format_reason(state_dict):
+    """Explain when a file contains no tensor keys from any supported native adapter family."""
+    if state_dict is None or has_marker(state_dict, NATIVE_ADAPTER_MARKERS):
+        return None
+    model_key = next((key for key in state_dict if key.endswith((".weight", ".bias"))), None)
+    if model_key is not None:
+        return f'no supported adapter tensors; found model parameter key="{model_key}" (file may be a full model checkpoint, not a LoRA)'
+    return f'no supported adapter tensors found; keys={len(state_dict)}'
 
 
 def resolve_mapping():
@@ -1586,6 +1600,10 @@ def try_load_chain(name, network_on_disk, lora_scale, family_loaders):
                 net.extras.update(sub.extras)
         if net is not None:
             net.bundle_embeddings = bundled_embeddings(read_state_dict(network_on_disk.filename, what="network"))
+        else:
+            reason = unsupported_format_reason(read_state_dict(network_on_disk.filename, what="network"))
+            if reason is not None:
+                log.error(f'Network load: type=LoRA name="{name}" native {reason}')
     finally:
         sd_models_utils.state_dict_cache.disable()
     if net is not None and mismatch > 0: # applying only the layers that fit leaves the model in a state nothing was trained for

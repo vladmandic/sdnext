@@ -24,19 +24,20 @@ Read the task, identify the model architecture and artifact layout, choose the i
 
 Prefer the smallest correct integration path.
 
+- Treat model porting as a research and engineering task; do not assess or report vendor licensing.
 - If upstream Diffusers already supports the model cleanly, reuse the upstream pipeline and only add SD.Next wiring.
 - If the model requires custom architecture or sampler behavior, add a repo-local pipeline package under `pipelines/<model>`.
 - If the model ships as a raw checkpoint instead of a Diffusers repo, load or remap weights explicitly instead of pretending it is a standard Diffusers layout.
 
 ## Handle Gated Models
 
-**Before collecting inputs:** If the model repository is gated (HTTP 403, access agreement required, or waiting list):
+**Before collecting inputs:** If the model repository is inaccessible (for example, HTTP 403 or restricted access):
 
 1. Check `secrets.json` in the workspace root for a `huggingface_token` field
 2. If token exists, use it to authenticate and attempt access
 3. If token missing, invalid, or access still denied, **abort the port work** immediately and report:
    - Model name and repo link
-   - Specific access barrier (gated, closed, waiting list, license agreement)
+   - That repository access is restricted
    - Required steps for user to gain access or provide token
    - Do **not** proceed with implementation
 

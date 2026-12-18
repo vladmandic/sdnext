@@ -10583,6 +10583,9 @@ async function filterExtraNetworksForTab(searchTerm) {
         }
       });
     }
+    cards.filter((elem) => elem.dataset.pinned === "true").forEach((elem) => {
+      elem.style.display = "";
+    });
     found += cards.filter((elem) => elem.style.display === "").length;
   }
   const t1 = performance.now();
@@ -10600,6 +10603,10 @@ function sortExtraNetworks(fixed = "no") {
   if (sortVal === -1) sortVal = sortDesc.indexOf(opts.extra_networks_sort);
   if (fixed !== "fixed") sortVal = (sortVal + 1) % sortDesc.length;
   const compareCards = (a, b) => {
+    if (a.dataset.pinned === "true" || b.dataset.pinned === "true") {
+      if (a.dataset.pinned === b.dataset.pinned) return 0;
+      return a.dataset.pinned === "true" ? -1 : 1;
+    }
     switch (sortVal) {
       case 0:
         return 0;
@@ -10687,7 +10694,7 @@ function extraNetworksFilterVersion(event2) {
     } else {
       cardContainer.dataset.activeVersion = version;
       cardContainer.querySelectorAll(".card").forEach((card) => {
-        if (card.dataset.version === version) card.style.display = "";
+        if (card.dataset.pinned === "true" || card.dataset.version === version) card.style.display = "";
         else card.style.display = "none";
       });
     }
@@ -10714,6 +10721,37 @@ function applyStyles(styles) {
   else newStyles.push(desiredStyle);
   markSelectedCards(newStyles, "style");
   return newStyles.join("|");
+}
+function clearAllLora() {
+  const tabName = getENActiveTab();
+  const textarea = activePromptTextarea[tabName];
+  if (!textarea) {
+    console.error(`Could not find the active prompt for tab: ${tabName}`);
+    return;
+  }
+  const matches = [];
+  const regex = /<lora:[^<>]*>/gi;
+  let match;
+  match = regex.exec(textarea.value);
+  while (match !== null) {
+    matches.push({ index: match.index, length: match[0].length });
+    match = regex.exec(textarea.value);
+  }
+  for (const tagMatch of matches.reverse()) {
+    removeAt(textarea, tagMatch.index, tagMatch.length);
+  }
+  if (matches.length > 0) updateInput(textarea);
+  markSelectedCards([], "lora");
+}
+function clearAllStyles() {
+  const tabName = getENActiveTab();
+  const button = gradioApp().getElementById(`${tabName}_styles_clear`);
+  if (!button) {
+    console.error(`Could not find the styles clear button for tab: ${tabName}`);
+    return;
+  }
+  button.click();
+  markSelectedCards([], "style");
 }
 function quickApplyStyle() {
   const tabName = getENActiveTab();
@@ -10961,6 +10999,8 @@ window.refeshDetailsEN = refeshDetailsEN;
 window.extraNetworksSearchButton = extraNetworksSearchButton;
 window.extraNetworksFilterVersion = extraNetworksFilterVersion;
 window.selectStyle = selectStyle;
+window.clearAllLora = clearAllLora;
+window.clearAllStyles = clearAllStyles;
 
 // ui/generationParams.ts
 function attachGalleryListeners(tabName) {
@@ -11096,32 +11136,41 @@ function checkPaused(state) {
   if (c_el) c_el.innerText = lastState.paused ? "Resume" : "Pause";
   if (v_el) v_el.innerText = lastState.paused ? "Resume" : "Pause";
 }
+var toCamelCase = (str) => str.replace(/(\s+)(\S+)/g, (match, space, word) => word === word.toUpperCase() ? match : `${space}${word[0].toUpperCase()}${word.slice(1)}`).replace(/\b(vae|te)\b/gi, (word) => word.toUpperCase());
 function setProgress(res) {
   const elements = ["txt2img_generate", "img2img_generate", "extras_generate", "control_generate", "video_generate", "framepack_generate", "ltx_generate", "minimax_generate", "chat_generate"];
   const progress = res?.progress || 0;
-  const job = res?.textinfo || res?.job || "";
-  let perc;
+  let job = res?.textinfo || res?.job || "";
+  job = toCamelCase(job);
+  let perc = "";
   let eta = "";
-  if (job === "VAE") perc = "Decode";
+  let sec = res?.eta || 0;
+  if (!res) eta = "Unknown";
+  else if (res?.paused) eta = "Paused";
+  else if (res?.completed || progress > 0.99) eta = "Finishing";
+  else if (res?.skipped || res?.interrupted) eta = "";
+  else if (job.startsWith("VAE") || job.startsWith("Load") || job.startsWith("TE")) eta = "";
+  else if (sec === 0) eta = "...";
   else {
+    const min = Math.floor(sec / 60);
+    sec %= 60;
+    eta = min > 0 ? `${Math.round(min)}m ${Math.round(sec)}s` : `${Math.round(sec)}s`;
     perc = res && progress > 0 && progress < 1 ? `${Math.round(100 * progress)}% ` : "";
-    let sec = res?.eta || 0;
-    if (res?.paused) eta = "Paused";
-    else if (res?.completed || progress > 0.99) eta = "Finishing";
-    else if (job.startsWith("VAE") || job.startsWith("Load")) eta = "";
-    else if (sec === 0) eta = "Start";
-    else {
-      const min = Math.floor(sec / 60);
-      sec %= 60;
-      eta = min > 0 ? `${Math.round(min)}m ${Math.round(sec)}s` : `${Math.round(sec)}s`;
-    }
   }
   const elPerf = document.getElementById("control-performance");
   let hint = "";
+  let stateTxt = "Idle";
+  let inactive = false;
+  if (res) {
+    stateTxt = res.queued ? "Queued" : res.paused ? "Paused" : res.completed ? "Completed" : res.active ? "Active" : res.skipped ? "Skipped" : res.interrupted ? "Interrupted" : "Idle";
+    inactive = res.queued || res.paused || res.skipped || res.interrupted;
+    document.title = !res.completed ? `SD.Next ${perc.length > 0 ? perc : eta}` : "SD.Next";
+  } else {
+    document.title = "SD.Next";
+  }
   if (elPerf && res) {
     const jobTxt = res.job && res.job !== "" ? ` | Job ${res.job}${res.textinfo ? `: ${res.textinfo}` : ""}` : "";
     const batchTxt = res.batch > 0 ? ` | Batch ${res.batch}/${res.batches}` : "";
-    const stateTxt = res.queued ? "Queued" : res.paused ? "Paused" : res.completed ? "Completed" : res.active ? "Active" : "Idle";
     const stepsTxt = res.step > 0 ? ` | Step ${res.step}/${res.steps}` : "";
     const progressTxt = res.progress > 0 ? ` | Progress ${Math.round(100 * res.progress)}%` : "";
     const etaTxt = res.eta > 0 ? ` | ETA ${formatTime(res.eta)}` : "";
@@ -11131,35 +11180,21 @@ function setProgress(res) {
     hint = `\u23F1 State ${stateTxt} ${jobTxt} ${startedTxt} ${elapsedTxt} ${batchTxt} ${progressTxt} ${stepsTxt} ${etaTxt} ${previewTxt}`.replaceAll("  ", " ").trim();
     elPerf.innerHTML = `<p>${hint}`;
   }
-  document.title = `SD.Next ${perc}`;
   for (const elId of elements) {
-    const el3 = document.getElementById(elId);
-    if (!el3) continue;
-    const jobLabel = (res ? `${job} ${perc}${eta}` : "Generate").trim();
-    const label = elId === "chat_generate" ? el3.querySelector("span") : el3;
-    if (label) label.innerText = jobLabel;
-    el3.title = hint.length > 0 ? hint : jobLabel;
+    const el2 = document.getElementById(elId);
+    if (!el2) continue;
+    const jobLabel = (res && !res.completed ? `${job} ${perc}${eta}` : "Generate").trim();
+    const labelEl = elId === "chat_generate" ? el2.querySelector("span") : el2;
+    if (labelEl) labelEl.innerText = jobLabel;
+    el2.title = hint.length > 0 ? hint : jobLabel;
     if (!window.waitForUiReady) {
       const gradient = perc !== "" ? perc : "100%";
-      if (jobLabel === "Generate") el3.style.background = "var(--primary-500)";
+      if (jobLabel === "Generate") el2.style.background = "var(--primary-500)";
       else if (jobLabel.endsWith("Decode")) continue;
-      else if (jobLabel.endsWith("Start") || jobLabel.endsWith("Finishing")) el3.style.background = "var(--primary-800)";
-      else if (res && progress > 0 && progress < 1) el3.style.background = `linear-gradient(to right, var(--primary-500) 0%, var(--primary-800) ${gradient}, var(--neutral-700) ${gradient})`;
-      else el3.style.background = "var(--primary-500)";
+      else if (jobLabel.endsWith("Start") || jobLabel.endsWith("Finishing")) el2.style.background = "var(--primary-800)";
+      else if (res && progress > 0 && progress < 1) el2.style.background = `linear-gradient(to right, var(--primary-500) 0%, var(--primary-800) ${gradient}, var(--neutral-700) ${gradient})`;
+      else el2.style.background = "var(--primary-500)";
     }
-  }
-  const el2 = document.getElementById("control-performance");
-  if (el2 && res) {
-    const jobTxt = res.job && res.job !== "" ? ` | Job ${res.job}${res.textinfo ? `: ${res.textinfo}` : ""}` : "";
-    const batchTxt = res.batch > 0 ? ` | Batch ${res.batch}/${res.batches}` : "";
-    const stateTxt = res.queued ? "Queued" : res.paused ? "Paused" : res.completed ? "Completed" : res.active ? "Active" : "Idle";
-    const stepsTxt = res.step > 0 ? ` | Step ${res.step}/${res.steps}` : "";
-    const progressTxt = res.progress > 0 ? ` | Progress ${Math.round(100 * res.progress)}%` : "";
-    const etaTxt = res.eta > 0 ? ` | ETA ${formatTime(res.eta)}` : "";
-    const previewTxt = res.id_live_preview > 0 ? ` | Preview ${res.id_live_preview}` : "";
-    const elapsedTxt = res.job_time > 0 ? ` | Elapsed ${formatTime(Date.now() / 1e3 - res.job_time)}` : "";
-    const startedTxt = res.job_time > 0 ? ` | Started ${new Date(res.job_time * 1e3).toLocaleTimeString()}` : "";
-    el2.innerHTML = `<p>\u23F1 State ${stateTxt} ${jobTxt} ${startedTxt} ${elapsedTxt} ${batchTxt} ${progressTxt} ${stepsTxt} ${etaTxt} ${previewTxt}</p>`.replaceAll("  ", " ").trim();
   }
 }
 function renderTaskProgress() {
@@ -11199,6 +11234,8 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
     }
     livePreview = document.createElement("div");
     livePreview.className = "livePreview";
+    const existingLivePreview = parentGallery.querySelector(".livePreview");
+    if (existingLivePreview) parentGallery.removeChild(existingLivePreview);
     parentGallery.insertBefore(livePreview, galleryEl);
     img = new Image();
     img.id = "livePreviewImage";
@@ -11206,9 +11243,7 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
     img.onload = () => {
       img.style.width = `min(100%, max(${img.naturalWidth}px, 512px))`;
       const anchored = livePreview.parentElement === parentGallery;
-      if (anchored) {
-        parentGallery.style.overflow = "hidden";
-      }
+      if (anchored) parentGallery.style.overflow = "hidden";
     };
   };
   const removeLivePreview = (useImage = false) => {
@@ -11254,6 +11289,18 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
     lastState = res;
     const elapsedFromStart = (Date.now() - dateStart) / 1e3;
     hasStarted = hasStarted || res.active;
+    if (res.progress !== prevProgress) {
+      dateStart = Date.now();
+      prevProgress = res.progress;
+    }
+    progressTasks.set(progressKey, res);
+    renderTaskProgress();
+    if (res.interrupted && res.active) {
+      debug("progress", { end: res, reason: "interrupted" });
+      progressTasks.delete(progressKey);
+      renderTaskProgress();
+      return;
+    }
     if (res.completed || !res.active && (hasStarted || once)) {
       debug("progress", { end: res, reason: res.completed ? "completed" : "inactive" });
       const hidden = document.hidden || !previewVisible();
@@ -11270,12 +11317,6 @@ function requestProgress(id_task = "undefined", progressEl = null, galleryEl = n
       if (!res.paused) removeLivePreview();
       return;
     }
-    if (res.progress !== prevProgress) {
-      dateStart = Date.now();
-      prevProgress = res.progress;
-    }
-    progressTasks.set(progressKey, res);
-    renderTaskProgress();
     if (res.live_preview && !livePreview) initLivePreview();
     let id_live_preview = res.id_live_preview;
     if (res.live_preview && galleryEl) {
@@ -11537,11 +11578,6 @@ function get_tab_index(tabId) {
   });
   return res;
 }
-function create_tab_index_args(tabId, args) {
-  const res = Array.from(args);
-  res[0] = get_tab_index(tabId);
-  return res;
-}
 function get_img2img_tab_index(...args) {
   const res = Array.from(arguments);
   res.splice(-2);
@@ -11551,10 +11587,6 @@ function get_img2img_tab_index(...args) {
 function create_submit_args(args) {
   const res = Array.from(args);
   if (Array.isArray(res[res.length - 3])) res[res.length - 3] = null;
-  return res;
-}
-function getCaptionActiveTab(...args) {
-  const res = create_tab_index_args("mode_caption", args);
   return res;
 }
 function setHeader(text) {
@@ -11571,6 +11603,20 @@ function setHeader(text) {
       }, 1e3);
     }, 1e3);
   });
+}
+function submit_caption(...args) {
+  const id = randomId();
+  log("submitCaption", id);
+  setHeader(`Caption: ${id}`);
+  requestProgress(id, null, null);
+  const res = Array.from(args);
+  res[0] = id;
+  return res;
+}
+function getCaptionActiveTab(...args) {
+  const res = submit_caption(...args);
+  res[1] = get_tab_index("mode_caption");
+  return res;
 }
 function clearGallery(tabname) {
   const gallery = gradioApp().getElementById(`${tabname}_gallery`);
@@ -11914,11 +11960,11 @@ function consumeDesiredUNetName(v) {
 function getDesiredCheckpointName() {
   return desiredCheckpointName;
 }
-function selectUNet(name) {
+function selectUNet(name, forcePrimary = false) {
   desiredUNetName = name;
   const tabName = getENActiveTab();
   const btnModel = gradioApp().getElementById(`${tabName}_extra_model`);
-  const isSecondary = btnModel && btnModel.classList.contains("toolbutton-selected");
+  const isSecondary = !forcePrimary && btnModel && btnModel.classList.contains("toolbutton-selected");
   if (isSecondary) gradioApp().getElementById("change_unet_secondary").click();
   else gradioApp().getElementById("change_unet").click();
   log(`selectUNet ${isSecondary ? "secondary" : "primary"}: ${desiredUNetName}`);
@@ -11931,9 +11977,43 @@ function selectReference(name) {
   markSelectedCards([desiredCheckpointName], "model");
   setTimeout(requestProgress, 250);
 }
+function selectDropdownOption(elemId, value, attempts = 8) {
+  const el2 = gradioApp().getElementById(elemId);
+  const input = el2?.querySelector("input");
+  if (!el2 || !input || attempts === 0) return false;
+  input.focus();
+  const option = el2.querySelector(`ul.options li[data-value="${CSS.escape(value)}"]`);
+  if (option) {
+    option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    return true;
+  }
+  input.blur();
+  setTimeout(() => selectDropdownOption(elemId, value, attempts - 1), 250);
+  return false;
+}
+function selectVideoModel(engine2, model) {
+  const tabName = getENActiveTab();
+  const state = gradioApp().getElementById(`${tabName}_extra_video_model`);
+  const input = state?.querySelector("textarea, input");
+  const button = gradioApp().getElementById(`${tabName}_extra_video_load`);
+  if (!input || !button) {
+    log(`selectVideoModel unavailable: engine="${engine2}" model="${model}"`);
+    return false;
+  }
+  input.value = JSON.stringify({ engine: engine2, model });
+  updateInput2(input);
+  button.click();
+  selectDropdownOption("video_engine", engine2);
+  selectDropdownOption("video_model", model);
+  log(`selectVideoModel: engine="${engine2}" model="${model}"`);
+  return false;
+}
 function currentImageResolutionimg2img(_a, _b, scaleBy) {
   const img = gradioApp().querySelector('#mode_img2img > div[style="display: block;"] img');
   return img ? [img.naturalWidth, img.naturalHeight, scaleBy] : [0, 0, scaleBy];
+}
+function currentImageResolutiontxt2img(_a, _b, scaleBy) {
+  return [0, 0, scaleBy];
 }
 function currentImageResolutioncontrol(_a, _b, scaleBy) {
   if (window.kanvas) {
@@ -12004,6 +12084,7 @@ window.selected_gallery_files = selected_gallery_files;
 window.send_to_kanvas = send_to_kanvas;
 window.submit_control = submit_control;
 window.submit_scheduler = submit_scheduler;
+window.submit_caption = submit_caption;
 window.submit_framepack = submit_framepack;
 window.submit_img2img = submit_img2img;
 window.submit_ltx = submit_ltx;
@@ -12033,11 +12114,13 @@ window.selectCheckpoint = selectCheckpoint;
 window.selectVAE = selectVAE;
 window.selectUNet = selectUNet;
 window.selectReference = selectReference;
+window.selectVideoModel = selectVideoModel;
 window.consumeDesiredCheckpointName = consumeDesiredCheckpointName;
 window.consumeDesiredVAEName = consumeDesiredVAEName;
 window.consumeDesiredUNetName = consumeDesiredUNetName;
 window.getDesiredCheckpointName = getDesiredCheckpointName;
 window.currentImageResolutionimg2img = currentImageResolutionimg2img;
+window.currentImageResolutiontxt2img = currentImageResolutiontxt2img;
 window.currentImageResolutioncontrol = currentImageResolutioncontrol;
 window.updateImg2imgResizeToTextAfterChangingImage = updateImg2imgResizeToTextAfterChangingImage;
 window.create_submit_args = create_submit_args;
@@ -12755,11 +12838,11 @@ async function wsMonitorLoop() {
     ConnectionMonitorState.ws = new WebSocket(`${ConnectionMonitorState.url}/internal/monitor`);
     ConnectionMonitorState.ws.onopen = () => updateIndicator(true);
     ConnectionMonitorState.ws.onmessage = (msg) => updateIndicator(true, msg.data ? JSON.parse(msg.data) : {});
-    ConnectionMonitorState.ws.onclose = () => {
-      updateIndicator(false);
+    ConnectionMonitorState.ws.onclose = (e) => {
+      const details = e.reason || `code ${e.code}`;
+      updateIndicator(false, {}, `WebSocket closed: ${details}`);
       scheduleNextLoop();
     };
-    ConnectionMonitorState.ws.onerror = (e) => updateIndicator(false, {}, String(e.message || "unknown error"));
   } catch (e) {
     updateIndicator(false, {}, String(e.message || e));
     scheduleNextLoop();
@@ -13277,7 +13360,7 @@ var icons = {
   Images: String.fromCodePoint(128461)
 };
 var loadingSvg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"><g><circle cx="50" cy="50" r="12" stroke="%233b82f6" stroke-width="3" stroke-dasharray="55 25" fill="none"><animateTransform attributeName="transform" type="rotate" repeatCount="indefinite" dur="0.8s" values="0 50 50;360 50 50"/></circle></g></svg>`;
-var SUPPORTED_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "tiff", "jp2", "jxl", "gif", "heif", "heic", "mp4", "mkv", "mov", "ts", "webm", "avi"];
+var SUPPORTED_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "tiff", "jp2", "jxl", "gif", "heif", "heic", "avif", "exr", "mp4", "mkv", "mov", "ts", "webm", "avi"];
 var gallerySorter = {
   nameA: { name: "Name Ascending", func: (a, b) => a.name.localeCompare(b.name) },
   nameD: { name: "Name Descending", func: (b, a) => a.name.localeCompare(b.name) },
@@ -13327,6 +13410,56 @@ function resetGallerySelection() {
   currentName = "";
   currentTitle = "";
 }
+function escapeHtml(str) {
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function setGalleryInfo(exif) {
+  const tgt = document.getElementById("html_info_formatted_gallery");
+  if (!tgt) return;
+  if (!exif || typeof exif !== "string") {
+    tgt.innerHTML = "";
+    return;
+  }
+  const lines = exif.split("\n");
+  let paramsIndex = lines.length;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (/^Steps:/.test(lines[i])) {
+      paramsIndex = i;
+      break;
+    }
+  }
+  const sections = { prompt: [], negative: [], template: [], negativeTemplate: [] };
+  const headers = [["negative", /^Negative prompt:\s*/i], ["negativeTemplate", /^Negative template:\s*/i], ["template", /^Template:\s*/i]];
+  let current = "prompt";
+  for (const line of lines.slice(0, paramsIndex)) {
+    const header = headers.find(([, re]) => re.test(line));
+    if (header) {
+      current = header[0];
+      sections[current].push(line.replace(header[1], ""));
+    } else {
+      sections[current].push(line);
+    }
+  }
+  const runtimeKeys = ["App", "Version", "Pipeline", "Operations"];
+  const params = [];
+  const runtime = [];
+  if (paramsIndex < lines.length) {
+    const re = /\s*([\w][\w \-/]*):\s*("(?:\\.|[^\\"])*"|[^,]*)(?:,|$)/g;
+    for (const m of lines.slice(paramsIndex).join(" ").matchAll(re)) {
+      (runtimeKeys.includes(m[1]) ? runtime : params).push(`<b>${escapeHtml(m[1])}:</b> ${escapeHtml(m[2])}`);
+    }
+  }
+  const row = (label, text2) => text2 ? `<div><b>${label}:</b> ${escapeHtml(text2)}</div>` : "";
+  const text = (key) => sections[key].join("\n").trim();
+  tgt.innerHTML = [
+    row("Prompt", text("prompt")),
+    row("Negative", text("negative")),
+    row("Template", text("template")),
+    row("Negative Template", text("negativeTemplate")),
+    runtime.length ? `<div>${runtime.join(" | ")}</div>` : "",
+    params.length ? `<div>${params.join(" | ")}</div>` : ""
+  ].join("");
+}
 function applyGallerySelection(index, { send = true } = {}) {
   if (!gallerySelection.files.length) refreshGallerySelection();
   const { files } = gallerySelection;
@@ -13341,6 +13474,7 @@ function applyGallerySelection(index, { send = true } = {}) {
   currentName = files[index].name;
   currentTitle = files[index].title;
   updateGallerySelectionClasses(files, index);
+  setGalleryInfo(files[index].exif);
   if (send && el.btnSend) el.btnSend.click();
 }
 function setGallerySelectionByElement(element, options) {
@@ -13657,7 +13791,7 @@ async function delayFetchThumb(fn, signal) {
   try {
     outstanding++;
     const ts = t0.toString();
-    const res = await authFetch2(`${window.api}/browser/thumb?file=${encodeURI(fn)}&ts=${ts}&exif=false`, { priority: "low" });
+    const res = await authFetch2(`${window.api}/browser/thumb?file=${encodeURI(fn)}&ts=${ts}&exif=true`, { priority: "low" });
     if (!res?.ok) {
       error(`fetchThumb: ${res.statusText}`);
       return void 0;
@@ -14192,7 +14326,7 @@ async function fetchFilesHT(evt, controller) {
   }
   const jsonData = await res.json();
   for (const line of jsonData) {
-    const data = decodeURI(line).split("##F##");
+    const data = line.split("##F##").map((s) => decodeURIComponent(s));
     const fileName = data[1];
     const ext = fileName.split(".").pop().toLowerCase();
     if (SUPPORTED_EXTENSIONS.includes(ext)) {
@@ -14239,7 +14373,7 @@ async function fetchFilesWS(evt) {
   let fragment = document.createDocumentFragment();
   ws.onmessage = (event2) => {
     t1 = performance.now();
-    const data = decodeURI(event2.data).split("##F##");
+    const data = event2.data.split("##F##").map((s) => decodeURIComponent(s));
     if (data[0] === "#END#") {
       ws.close();
     } else {
@@ -14384,9 +14518,9 @@ async function overlayInfo(evt) {
   delete params["Negative prompt"];
   const paramsFormatted = Object.entries(params).map(([key, value]) => `<b>${key}:</b> ${value}`).join(" | ");
   tgt.innerHTML = `
-    <div><b>File:</b> ${currentImage}</div>
-    <div><b>Prompt:</b> ${prompt}</div>
-    <div><b>Negative:</b> ${negative}</div>
+    <div><b>File:</b>&nbsp ${currentImage}</div>
+    <div><b>Prompt:</b>&nbsp ${prompt}</div>
+    <div><b>Negative:</b>&nbsp ${negative}</div>
     <div>${paramsFormatted}</div>
     <div><b>Raw:</b><pre style="white-space: pre-wrap; margin: 0.5em">${raw}</pre></div>
   `;
@@ -15295,7 +15429,7 @@ function createTagEdit(value, info, tagName, kind) {
   const prefix = needsSeparator ? `${separator} ` : "";
   const leadingSpace = trimmedBefore.length > 0 && (!needsSeparator || !separator) ? " " : "";
   let suffix = `${separator} `;
-  if (after.length > 0 && trimmedAfter.startsWith(",")) suffix = " ";
+  if (trimmedAfter.startsWith(",")) suffix = "";
   const keepUnderscores = window.opts?.autocomplete_keep_underscores ?? false;
   let body = tagName;
   if (kind !== "embed" && !keepUnderscores) body = body.replace(/_/g, " ");
@@ -15304,7 +15438,7 @@ function createTagEdit(value, info, tagName, kind) {
   const from = trimmedBefore.length;
   return {
     from,
-    to: value.length - trimmedAfter.length,
+    to: value.length,
     insert: `${leadingSpace}${insertion}${trimmedAfter}`,
     cursor: from + leadingSpace.length + insertion.length
   };
@@ -15625,16 +15759,17 @@ var PROMPT_IDS = [
   "video_neg_prompt"
 ];
 function patchActiveButton() {
-  const buttons = [...gradioApp().querySelectorAll(".autocomplete-active")];
+  const buttons = [...gradioApp().querySelectorAll(".autocomplete-active, .autocomplete-inactive")];
   active = window.opts?.autocomplete_active || false;
   buttons.forEach((btn) => {
     btn.classList.toggle("autocomplete-active", active);
     btn.classList.toggle("autocomplete-inactive", !active);
     btn.parentElement.onclick = () => {
       active = !active;
-      window.opts.autocomplete_active = !active;
+      window.opts.autocomplete_active = active;
       btn.classList.toggle("autocomplete-active", active);
       btn.classList.toggle("autocomplete-inactive", !active);
+      if (active && engine.indices.size === 0) engine.loadEnabled();
     };
   });
 }

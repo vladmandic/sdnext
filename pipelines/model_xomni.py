@@ -23,10 +23,10 @@ class XOmniPipeline(diffusers.DiffusionPipeline):
     def load(
             self,
             repo_id,
-            load_config: dict = {},
+            load_config: dict = None, # noqa: RUF013
         ):
         from pipelines.xomni import modeling_xomni
-        load_config = load_config.copy()
+        load_config = dict(load_config) if load_config is not None else {}
         if shared.opts.offline_mode:
             load_config['local_files_only'] = True
         load_args, quant_args = model_quant.get_dit_args(load_config, module='Model', device_map=True)
@@ -107,7 +107,6 @@ class XOmniPipeline(diffusers.DiffusionPipeline):
         tokens = torch.nn.functional.pad(tokens, (0, 1), value=self.tokenizer.convert_tokens_to_ids('<EOM>'))
         torch.manual_seed(seed)
         _, images = self.model.mmdecode(self.tokenizer, tokens[0], skip_special_tokens=False)
-        images[0].save('/tmp/xomni_out.png')
         return images
 
 

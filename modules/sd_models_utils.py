@@ -149,9 +149,9 @@ def read_state_dict(checkpoint_file, map_location=None, what:str='model'): # pyl
                         pl_sd = safetensors.torch.load(buffer)
                     else:
                         buffer = io.BytesIO(f.read())
-                        pl_sd = torch.load(buffer, map_location='cpu')
+                        pl_sd = torch.load(buffer, map_location='cpu', weights_only=True)
                 else:
-                    pl_sd = torch.load(f, map_location='cpu')
+                    pl_sd = torch.load(f, map_location='cpu', weights_only=True)
         sd = get_state_dict_from_checkpoint(pl_sd)
         state_dict_cache.set(checkpoint_file, sd)
         del pl_sd

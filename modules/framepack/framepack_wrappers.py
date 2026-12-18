@@ -133,12 +133,11 @@ def run_framepack(task_id, _ui_state, init_image, end_image, start_weight, end_w
 
     progress.add_task_to_queue(task_id)
     with call_queue.get_lock():
-        progress.start_task(task_id)
         videojob = shared.state.begin('Video', task_id=task_id)
         try:
+            progress.start_task(task_id, job_name='FramePack')
             yield from load_model(variant)
             if shared.sd_model_type != 'hunyuanvideo':
-                progress.finish_task(task_id)
                 yield gr.update(), gr.update(), 'Model load failed'
                 return
 
@@ -205,8 +204,8 @@ def run_framepack(task_id, _ui_state, init_image, end_image, start_weight, end_w
                     yield output_filename, gr.update(value=None), gr.update()
                     break
 
-            progress.finish_task(task_id)
         finally:
+            progress.finish_task(task_id)
             shared.state.end(videojob)
     yield gr.update(), gr.update(), 'Generate finished'
     return

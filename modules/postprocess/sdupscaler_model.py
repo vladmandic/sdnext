@@ -38,6 +38,12 @@ class UpscalerDiffusion(Upscaler):
             self.models[path] = model
         return self.models[path]
 
+    def unload_model(self, path):
+        model = self.models.pop(path, None)
+        if model is not None:
+            model.to(devices.cpu)
+            devices.torch_gc(force=True)
+
     def callback(self, _step: int, _timestep: int, _latents: torch.FloatTensor):
         pass
 
@@ -68,8 +74,4 @@ class UpscalerDiffusion(Upscaler):
         model = model.to(devices.device)
         output = model(**args)
         image = output.images[0]
-        if shared.opts.upscaler_unload and selected_model in self.models:
-            del self.models[selected_model]
-            log.debug(f"Upscaler unloaded: type={self.name} model={selected_model}")
-            devices.torch_gc(force=True)
         return image

@@ -1,9 +1,10 @@
 from threading import Lock
+from uuid import uuid4
 from pydantic import BaseModel, Field # pylint: disable=no-name-in-module
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import HTTPException
 from modules.api.helpers import decode_base64_to_image, encode_pil_to_base64
-from modules import errors, shared, postprocessing
+from modules import errors, shared, postprocessing, progress
 from modules.ui_common import infotext_to_html
 from modules.api import models, helpers
 
@@ -78,16 +79,18 @@ class APIProcess:
         if model not in processors_list:
             return JSONResponse(status_code=400, content={"error": f"Processor model not found: id={req.model}"})
         image = decode_base64_to_image(req.image)
-        if processor is None or processor.processor_id != model:
-            with self.queue_lock:
-                processor = processors.Processor(model)
         for k, v in (req.params or {}).items():
-            if k not in processors.config[processor.processor_id]['params']:
+            if k not in processors.config[model]['params']:
                 return JSONResponse(status_code=400, content={"error": f"Processor invalid parameter: id={req.model} {k}={v}"})
-        jobid = shared.state.begin('API-PRE', api=True)
-        processed = processor(image, local_config=req.params)
+        jobid = shared.state.begin('API-PreProcess', api=True)
+        try:
+            with self.queue_lock:
+                if processor is None or processor.processor_id != model:
+                    processor = processors.Processor(model)
+                processed = processor(image, local_config=req.params)
+        finally:
+            shared.state.end(jobid, api=False)
         image = encode_pil_to_base64(processed)
-        shared.state.end(jobid, api=False)
         return ResPreprocess(model=processor.processor_id, image=image)
 
     def get_mask(self):
@@ -110,12 +113,19 @@ class APIProcess:
         for k, v in (req.params or {}).items():
             if not hasattr(masking.opts, k):
                 return JSONResponse(status_code=400, content={"error": f"Mask invalid parameter: {k}={v}"})
-            else:
+        original_opts = {k: getattr(masking.opts, k) for k in (req.params or {})}
+        try:
+            for k, v in (req.params or {}).items():
                 setattr(masking.opts, k, v)
-        jobid = shared.state.begin('API-MASK', api=True)
-        with self.queue_lock:
-            processed = masking.run_mask(input_image=image, input_mask=mask, return_type=req.type)
-        shared.state.end(jobid, api=False)
+            jobid = shared.state.begin('API-Mask', api=True)
+            try:
+                with self.queue_lock:
+                    processed = masking.run_mask(input_image=image, input_mask=mask, return_type=req.type)
+            finally:
+                shared.state.end(jobid, api=False)
+        finally:
+            for k, v in original_opts.items():
+                setattr(masking.opts, k, v)
         if processed is None:
             return JSONResponse(status_code=400, content={"error": "Mask is none"})
         image = encode_pil_to_base64(processed)
@@ -124,7 +134,7 @@ class APIProcess:
     def post_detect(self, req: ReqFace):
         """Detect faces/objects in an image using YOLO. Returns bounding boxes, labels, scores, and cropped images."""
         image = decode_base64_to_image(req.image)
-        jobid = shared.state.begin('API-FACE', api=True)
+        jobid = shared.state.begin('API-Face', api=True)
         images = []
         scores = []
         classes = []
@@ -183,7 +193,7 @@ class APIProcess:
             if val is not None:
                 overrides[p_attr] = val
 
-        jobid = shared.state.begin('API-DETAIL', api=True)
+        jobid = shared.state.begin('API-Detail', api=True)
         try:
             p = shared.detailer.make_processing(
                 image,
@@ -198,7 +208,7 @@ class APIProcess:
             )
 
             with self.queue_lock:
-                result = shared.detailer.restore(np.array(image), p)
+                result, _raw = shared.detailer.restore(np.array(image), p)
 
             annotated_b64 = None
             if isinstance(result, list) and len(result) > 0:
@@ -229,33 +239,33 @@ class APIProcess:
             raise HTTPException(status_code=500, detail="Prompt enhancement script not found")
         instance = instance[0]
         decoded = decode_base64_to_image(req.image) if req.image else None
-        prompt = instance.enhance(
-            model=model,
-            prompt=req.prompt,
-            system=req.system_prompt,
-            prefix=req.prefix,
-            suffix=req.suffix,
-            sample=req.do_sample,
-            min_tokens=req.min_tokens,
-            max_tokens=req.max_tokens,
-            temperature=req.temperature,
-            penalty=req.repetition_penalty,
-            top_k=req.top_k,
-            top_p=req.top_p,
-            thinking=req.thinking,
-            keep_thinking=req.keep_thinking,
-            use_vision=req.use_vision,
-            prefill=req.prefill or '',
-            keep_prefill=req.keep_prefill,
-            image=decoded,
-            seed=seed,
-            nsfw=req.nsfw,
-            custom_args=req.custom_args,
-            process_words=req.process_words,
-            semantic_threshold=req.semantic_threshold,
-            embedding_similarity=req.embedding_similarity,
-            use_openai=req.use_openai
-        )
+        with self.queue_lock: # serialize with generations so the enhance model does not compete for gpu/VRAM mid-sampling
+            prompt = instance.enhance(
+                model=model,
+                prompt=req.prompt,
+                system=req.system_prompt,
+                prefix=req.prefix,
+                suffix=req.suffix,
+                sample=req.do_sample,
+                min_tokens=req.min_tokens,
+                max_tokens=req.max_tokens,
+                temperature=req.temperature,
+                penalty=req.repetition_penalty,
+                top_k=req.top_k,
+                top_p=req.top_p,
+                thinking=req.thinking,
+                keep_thinking=req.keep_thinking,
+                use_vision=req.use_vision,
+                prefill=req.prefill or '',
+                keep_prefill=req.keep_prefill,
+                image=decoded,
+                seed=seed,
+                nsfw=req.nsfw,
+                custom_args=req.custom_args,
+                process_words=req.process_words,
+                semantic_threshold=req.semantic_threshold,
+                embedding_similarity=req.embedding_similarity
+            )
         res = models.ResPromptEnhance(prompt=prompt, seed=seed)
         return res
 
@@ -289,7 +299,12 @@ class APIProcess:
         reqDict, script_args = self.set_upscalers(req)
         reqDict['image'] = helpers.decode_base64_to_image(reqDict['image'])
         with self.queue_lock:
-            result = postprocessing.run_extras(extras_mode=0, image_folder="", input_dir="", output_dir="", video="", save_output=False, script_args=script_args, **reqDict)
+            result = progress.run_tracked_task(
+                f'task(api-process-{uuid4().hex})',
+                'Process',
+                postprocessing.run_extras,
+                extras_mode=0, image_folder="", input_dir="", output_dir="", video="", save_output=False, script_args=script_args, **reqDict,
+            )
         if len(result) != 4:
             raise HTTPException(status_code=500, detail="Invalid processing response")
         outputs, _video, info, _params = result
@@ -303,7 +318,12 @@ class APIProcess:
         image_list = reqDict.pop('imageList', [])
         image_folder = [helpers.decode_base64_to_image(x.data) for x in image_list]
         with self.queue_lock:
-            result = postprocessing.run_extras(extras_mode=1, image_folder=image_folder, image="", input_dir="", output_dir="", video="", save_output=False, script_args=script_args, **reqDict)
+            result = progress.run_tracked_task(
+                f'task(api-process-{uuid4().hex})',
+                'Process',
+                postprocessing.run_extras,
+                extras_mode=1, image_folder=image_folder, image="", input_dir="", output_dir="", video="", save_output=False, script_args=script_args, **reqDict,
+            )
         if len(result) != 4:
             raise HTTPException(status_code=500, detail="Invalid processing response")
         outputs, _video, info, _params = result

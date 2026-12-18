@@ -16,6 +16,8 @@ from modules import paths
 
 loggedin = None
 last_mirror = 'None'
+mirror_checked = {} # repo_id -> last mirror probe result timestamp; avoids per-repo HEAD on repeat checks
+mirror_check_interval = 3600
 diffuser_repos = []
 debug = log.trace if os.environ.get('SD_DOWNLOAD_DEBUG', None) is not None else lambda *args, **kwargs: None
 pbar = None
@@ -36,6 +38,7 @@ def hf_login(token=None):
         mirror_url = 'https://hf-mirror.com' if mirror_opt == 'HF-Mirror' else 'https://huggingface.co'
         os.environ['HF_ENDPOINT'] = mirror_url
         last_mirror = mirror_opt
+        mirror_checked.clear() # endpoint changed; re-probe repos against the new host
         log.info(f'HF mirror: name="{shared.opts.huggingface_mirror.strip()}" url={mirror_url}')
 
     if token is None or len(token) <= 4:
@@ -62,6 +65,7 @@ def hf_login(token=None):
             status = False
             text += str(e)
         text = (stdout.getvalue() or '') + (stderr.getvalue() or '')
+        new_token = token
         try:
             new_token = hf.get_token()
             os.environ['HF_TOKEN'] = new_token
@@ -156,7 +160,7 @@ def load_diffusers_models(clear=True):
         place = os.path.join(paths.models_path, 'Diffusers')
     if clear:
         diffuser_repos.clear()
-    already_found = []
+    already_found = set()
     try:
         for folder in os.listdir(place):
             try:
@@ -197,7 +201,7 @@ def load_diffusers_models(clear=True):
                         debug(f'Diffusers skip model already found: {name}')
                         continue
                     repo = { 'name': name, 'filename': name, 'friendly': friendly, 'folder': folder, 'path': commit, 'hash': snapshot, 'mtime': mtime, 'model_info': info, 'model_index': index, 'model_config': config }
-                    already_found.append(name)
+                    already_found.add(name)
                     diffuser_repos.append(repo)
                     if os.path.exists(os.path.join(folder, 'hidden')):
                         continue
@@ -245,6 +249,10 @@ def find_diffuser(name: str, full=False):
 
 
 def check_mirror(repo_id: str):
+    now = time.time()
+    if now - mirror_checked.get(repo_id, 0) < mirror_check_interval:
+        return # recently probed; skip blocking HEAD on repeat lookups
+    mirror_checked[repo_id] = now
     hf_login()
     if 'HF_ENDPOINT' not in os.environ:
         return
@@ -372,12 +380,17 @@ def download_url_to_file(url: str, dst: str):
     try:
         with Progress(TextColumn('[cyan]{task.description}'), BarColumn(), TaskProgressColumn(), TimeRemainingColumn(), TimeElapsedColumn(), console=console) as progress:
             task = progress.add_task(description="Downloading", total=file_size)
+            last_update = time.time()
             while True:
-                buffer = u.read(8192)
+                buffer = u.read(1024 * 1024) # larger chunks reduce per-read overhead on multi-GB downloads
                 if len(buffer) == 0:
                     break
                 f.write(buffer)
-                progress.update(task, advance=len(buffer))
+                now = time.time()
+                if now - last_update >= 0.1: # throttle progress refreshes instead of per-chunk updates
+                    last_update = now
+                    progress.update(task, advance=len(buffer), refresh=False)
+            progress.update(task, advance=0) # final flush
         f.close()
         shutil.move(f.name, dst)
     finally:
@@ -390,6 +403,7 @@ def load_file_from_url(url: str, *, model_dir: str, progress: bool = True, file_
     """Download a file from url into model_dir, using the file present if possible. Returns the path to the downloaded file."""
     if model_dir is None:
         log.error('Download folder is none')
+        return None
     os.makedirs(model_dir, exist_ok=True)
     if not file_name:
         parts = urlparse(url)

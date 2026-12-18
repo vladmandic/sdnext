@@ -1050,7 +1050,7 @@ def load():
         model.eval()  # required: custom loader, not from_pretrained
         with open(os.path.join(folder, 'top_tags.txt'), encoding='utf8') as f:
             tags = [line.strip() for line in f.readlines() if line.strip()]
-        register_aux('joytag', model)
+        register_aux('joytag', model, unload_callback=unload)
         log.info(f'LLM: type=vlm model="JoyTag" repo="{MODEL_REPO}" tags={len(tags)}')
     move_aux_to_gpu('joytag')
 

@@ -42,7 +42,7 @@ class RegionalPromptingScript(scripts_manager.Script):
             threshold = gr.Textbox('', label='Prompt thresholds', visible=False)
             grid = gr.Textbox('', label='Grid sections', visible=False)
         mode.change(fn=self.change, inputs=[mode], outputs=[grid, threshold])
-        return mode, grid, power, threshold
+        return [mode, grid, power, threshold]
 
     def run(self, p: processing.StableDiffusionProcessing, mode, grid, power, threshold): # pylint: disable=arguments-differ
         if mode is None or mode == 'None':

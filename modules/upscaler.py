@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 from PIL import Image
 from modules import modelloader, shared, paths
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 models = None
 
 
-class Upscaler:
+class Upscaler(ABC):
     name = None
     folder = None
     model_path = None
@@ -109,30 +109,42 @@ class Upscaler:
         jobid = shared.state.begin('Upscale')
         self.scale = scale
         if isinstance(img, Image.Image):
-            dest_w = int(img.width * scale)
-            dest_h = int(img.height * scale)
+            dest_w = max(1, int(img.width * scale))
+            dest_h = max(1, int(img.height * scale))
         else:
             dest_w = int(img.shape[-1] * scale)
             dest_h = int(img.shape[-2] * scale)
-        if self.name.lower().startswith('latent'):
-            img = self.do_upscale(img, selected_model)
-        else:
-            for _ in range(3):
-                shape = (img.width, img.height)
+        try:
+            if selected_model is not None:
+                self.load_model(selected_model)
+            if self.name.lower().startswith('latent'):
                 img = self.do_upscale(img, selected_model)
-                if shape == (img.width, img.height): # no change, no point of running another iteration
-                    break
-                if (abs(img.width - dest_w) <= 12 or img.width >= dest_w) or (abs(img.height - dest_h) <= 12 or img.height >= dest_h): # close enough, do not run one more iteration
-                    break
-            if abs(img.width - dest_w) > 8 or abs(img.height - dest_h) > 8:
-                from modules.image import sharpfin
-                img = sharpfin.resize(img, (int(dest_w), int(dest_h)))
-        shared.state.end(jobid)
-        return img
+            else:
+                for _ in range(3):
+                    shape = (img.width, img.height)
+                    img = self.do_upscale(img, selected_model)
+                    if shape == (img.width, img.height): # no change, no point of running another iteration
+                        break
+                    if (abs(img.width - dest_w) <= 12 or img.width >= dest_w) or (abs(img.height - dest_h) <= 12 or img.height >= dest_h): # close enough, do not run one more iteration
+                        break
+                if (img.width, img.height) != (dest_w, dest_h):
+                    from modules.image import sharpfin
+                    img = sharpfin.resize(img, (int(dest_w), int(dest_h)))
+            return img
+        finally:
+            try:
+                if shared.opts.upscaler_unload and selected_model is not None:
+                    self.unload_model(selected_model)
+            finally:
+                shared.state.end(jobid)
 
     @abstractmethod
     def load_model(self, path: str):
-        pass
+        raise NotImplementedError
+
+    @abstractmethod
+    def unload_model(self, path: str):
+        raise NotImplementedError
 
     def find_models(self, ext_filter=None) -> list: # pylint: disable=unused-argument
         return modelloader.load_models(model_path=self.model_path, model_url=self.model_url, command_path=self.user_path)
@@ -140,7 +152,7 @@ class Upscaler:
     def update_status(self, prompt):
         log.info(f'Upscaler: type={self.name} model="{prompt}"')
 
-    def find_model(self, path):
+    def find_model(self, path, *, download=True):
         info = None
         for scaler in self.scalers:
             if (scaler.data_path == path) or (scaler.name == path):
@@ -150,9 +162,11 @@ class Upscaler:
             log.error(f'Upscaler cannot match model: type={self.name} model="{path}"')
             return None
         if info.local_data_path is not None and info.local_data_path.startswith("http"):
+            if not download:
+                return info
             from modules.modelloader import load_file_from_url
             info.local_data_path = load_file_from_url(url=info.data_path, model_dir=self.model_download_path, progress=True)
-        if info.local_data_path is not None and not os.path.isfile(info.local_data_path):
+        if download and info.local_data_path is not None and not os.path.isfile(info.local_data_path):
             log.error(f'Upscaler cannot find model: type={self.name} model="{info.local_data_path}"')
             return None
         return info
@@ -209,3 +223,9 @@ def compile_upscaler(model):
         except Exception as e:
             log.warning(f"Upscaler compile error: {e}")
     return model
+
+
+def unload_upscalers():
+    for upscaler in shared.sd_upscalers:
+        if upscaler.scaler is not None:
+            upscaler.scaler.unload_model(upscaler.name)

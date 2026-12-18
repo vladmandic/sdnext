@@ -107,11 +107,14 @@ def load_moss_image(checkpoint_info, diffusers_load_config=None):
     pipe = pipeline_cls(
         transformer=transformer,
         text_encoder=text_encoder,
-        tokenizer=transformers.Qwen2Tokenizer.from_pretrained(repo_id, subfolder='tokenizer', cache_dir=shared.opts.diffusers_dir, local_files_only=shared.opts.offline_mode),
-        vae=diffusers.AutoencoderKLFlux2.from_pretrained(repo_id, subfolder='vae', cache_dir=shared.opts.diffusers_dir, **load_args),
-        scheduler=MOSSImageFlowMatchScheduler.from_pretrained(repo_id, subfolder='scheduler', cache_dir=shared.opts.diffusers_dir, local_files_only=shared.opts.offline_mode),
+        tokenizer=transformers.Qwen2Tokenizer.from_pretrained(repo_id, subfolder='tokenizer', cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode),
+        vae=diffusers.AutoencoderKLFlux2.from_pretrained(repo_id, subfolder='vae', cache_dir=shared.opts.hfcache_dir, **load_args),
+        scheduler=MOSSImageFlowMatchScheduler.from_pretrained(repo_id, subfolder='scheduler', cache_dir=shared.opts.hfcache_dir, local_files_only=shared.opts.offline_mode),
         **ref_components,
     )
+    pipe.task_args = {
+        'output_type': 'pil',
+    }
     if use_reference:
         pipe.sdnext_task_type = sd_models.DiffusersTaskType.TEXT_2_IMAGE
         pipe.max_condition_images = 1
@@ -127,59 +130,3 @@ def load_moss_image(checkpoint_info, diffusers_load_config=None):
     sd_hijack_vae.init_hijack(pipe)
     devices.torch_gc(force=True, reason='load')
     return pipe
-
-
-"""
-def load_moss_image_modular(checkpoint_info, diffusers_load_config=None):
-    class MossImageModularPipeline(diffusers.ModularPipeline): # empty pipeline so it has its own class
-        pass
-
-    if diffusers_load_config is None:
-        diffusers_load_config = {}
-    repo_id = sd_models.path_to_repo(checkpoint_info)
-    generic.set_pipeline('MOSSImage', MossImageModularPipeline)
-
-    if repo_id is None or repo_id.lower() == 'none':
-        return None
-    sd_models.hf_auth_check(checkpoint_info)
-
-    check_linear_attention_kernels('Qwen3_5Model') # before the transformer load, so an unsupported setup fails fast
-    # the repo's model_index names classes from its remote-code file, so the pipeline is assembled here instead of through from_pretrained
-    sd_detect.get_model_index(repo_id) # the model list only shows cached repos that hold model_index.json
-
-    offline_args = {'local_files_only': True} if shared.opts.offline_mode else {}
-    log.debug(f'Load model: type=MossImage repo="{repo_id}" offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype}')
-
-    from modules.modular_load import load_modular_pipe
-    from pipelines.moss.modular_blocks_moss_image import MOSSImageBlocks
-    blocks = MOSSImageBlocks(components_repo=repo_id, trust_components_code=True)
-    pipe = load_modular_pipe(
-        MossImageModularPipeline,
-        repo_id,
-        blocks=blocks,
-        offline_args=offline_args,
-        base=True,
-        load_config=diffusers_load_config,
-        trust_remote_code=False,
-        load_repo_config=False,
-    )
-    if pipe is None:
-        return None
-
-    pipe.task_args = {'output_type': 'np'} # pylint: disable=attribute-defined-outside-init
-    pipe.sd_checkpoint_info = checkpoint_info # pylint: disable=attribute-defined-outside-init
-    sd_hijack_te.init_hijack(pipe)
-    sd_hijack_vae.init_hijack(pipe)
-
-    del blocks
-    devices.torch_gc(force=True, reason='load')
-    return pipe
-
-
-def load_moss_image(checkpoint_info, diffusers_load_config=None):
-    repo_id = sd_models.path_to_repo(checkpoint_info)
-    if 'sdnq' in repo_id.lower():
-        return load_moss_image_modular(checkpoint_info, diffusers_load_config)
-    else:
-        return load_moss_image_standard(checkpoint_info, diffusers_load_config)
-"""

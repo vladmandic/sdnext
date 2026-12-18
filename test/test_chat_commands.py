@@ -1,11 +1,15 @@
 import os
+import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Event, current_thread
 from types import SimpleNamespace
 from unittest.mock import PropertyMock, patch
 
 from modules import processing_diffusers, scripts_manager
 from modules.chat import commands, db
+from modules.chat import api as chat_api
 
 
 class TestChatCommands(unittest.TestCase):
@@ -160,13 +164,16 @@ class TestChatCommands(unittest.TestCase):
         with self.assertRaises(commands.CommandError):
             commands.parse_command('/')
 
-    def test_bare_prompt_returns_the_current_prompt(self):
+    def test_bare_prompt_commands_return_the_current_prompts(self):
         session = self._create_session()
         with patch.object(db, '_db_path', return_value=self.db_path):
             commands.execute_command(session['id'], 'prompt a landscape')
-            result = commands.execute_command(session['id'], 'prompt')
+            commands.execute_command(session['id'], 'negative blurry')
+            positive = commands.execute_command(session['id'], 'prompt')
+            negative = commands.execute_command(session['id'], 'negative')
 
-        self.assertEqual(result['text'], 'prompt=a landscape')
+        self.assertEqual(positive['text'], 'prompt=a landscape')
+        self.assertEqual(negative['text'], 'negative_prompt=blurry')
 
     def test_title_command_reads_and_sets_the_current_session_name(self):
         session = self._create_session()
@@ -302,6 +309,18 @@ class TestChatCommands(unittest.TestCase):
         self.assertIn('styles set to []', result['text'])
         self.assertEqual(saved['drafts']['image']['styles'], [])
 
+    def test_detailer_models_accept_an_advertised_choice(self):
+        session = self._create_session()
+        detailer = SimpleNamespace(list=['face-yolo8n'])
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch.object(commands.shared, 'detailer', detailer):
+            result = commands.execute_command(session['id'], 'list detailer_models')
+            self.assertEqual(result['text'], 'detailer_models:\n- face-yolo8n')
+            result = commands.execute_command(session['id'], 'set detailer_models ["face-yolo8n"]')
+            self.assertEqual(result['kind'], 'text', result['text'])
+            result = commands.execute_command(session['id'], 'get detailer_models')
+        self.assertEqual(result['text'], "detailer_models=['face-yolo8n']")
+
     def test_clear_resets_one_parameter_to_its_default(self):
         session = self._create_session()
         with patch.object(db, '_db_path', return_value=self.db_path):
@@ -316,6 +335,107 @@ class TestChatCommands(unittest.TestCase):
         for text in ('clear', 'clear styles now'):
             with self.subTest(text=text), self.assertRaises(commands.CommandError):
                 commands.parse_command(text)
+
+    def test_concurrent_set_commands_preserve_both_draft_edits(self):
+        session_id = self._create_session()['id']
+        get_session = db.get_session
+        sessions_read = Barrier(2, timeout=10)
+
+        def read_session(*args, **kwargs):
+            session = get_session(*args, **kwargs)
+            # Both commands must read the same starting draft before either can write.
+            sessions_read.wait()
+            return session
+
+        with patch.object(db, '_db_path', return_value=self.db_path):
+            db.update_session(session_id, drafts={'image': {'seed': 42}, 'video': {'frames': 24}})
+            with patch.object(db, 'get_session', read_session), ThreadPoolExecutor(max_workers=2) as executor:
+                steps = executor.submit(commands.execute_command, session_id, 'set steps 9')
+                cfg_scale = executor.submit(commands.execute_command, session_id, 'set cfg_scale 2.5')
+                self.assertEqual(steps.result()['text'], 'steps set to 9')
+                self.assertEqual(cfg_scale.result()['text'], 'cfg_scale set to 2.5')
+            saved = db.get_session(session_id)
+
+        self.assertEqual(
+            saved['drafts'],
+            {'image': {'seed': 42, 'steps': 9, 'cfg_scale': 2.5}, 'video': {'frames': 24}},
+            'Both acknowledged draft edits must survive',
+        )
+
+    def _run_snapshot_with_concurrent_set(self, session_id, operation, read_from):
+        get_session = db.get_session
+        session_read, edit_done = Event(), Event()
+
+        def run_snapshot():
+            victim = current_thread()
+
+            def read_session(*args, **kwargs):
+                session = get_session(*args, **kwargs)
+                caller = sys._getframe(1).f_code.co_name  # pylint: disable=protected-access
+                if current_thread() is victim and caller == read_from and not session_read.is_set():
+                    session_read.set()
+                    if not edit_done.wait(10):
+                        raise TimeoutError('Concurrent set did not finish')
+                return session
+
+            with patch.object(db, 'get_session', read_session):
+                return operation()
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            snapshot = executor.submit(run_snapshot)
+            try:
+                self.assertTrue(session_read.wait(10), 'Snapshot operation did not read the session')
+                result = commands.execute_command(session_id, 'set seed 999')
+                self.assertEqual(result['text'], 'seed set to 999')
+            finally:
+                edit_done.set()
+            return snapshot.result(timeout=10)
+
+    def test_snapshot_save_preserves_concurrent_draft_edit(self):
+        session_id = self._create_session()['id']
+        with patch.object(db, '_db_path', return_value=self.db_path):
+            db.update_session(session_id, drafts={'image': {'steps': 31}})
+            result = self._run_snapshot_with_concurrent_set(
+                session_id, lambda: commands.execute_command(session_id, 'snapshot save'), 'save_chat_settings_revision',
+            )
+            saved = db.get_session(session_id)
+            revision_id = result['data']['revision_id']
+            revision = db.get_settings_revision(session_id, revision_id)
+
+        self.assertEqual(saved['active_settings_revision_id'], revision_id)
+        self.assertEqual(revision['snapshot']['parameters'], {'steps': 31})
+        self.assertEqual(saved['drafts']['image'].get('seed'), 999, 'Snapshot save overwrote the acknowledged seed edit')
+
+    def test_snapshot_restore_preserves_concurrent_draft_edit(self):
+        session_id = self._create_session()['id']
+        with patch.object(db, '_db_path', return_value=self.db_path):
+            db.update_session(session_id, drafts={'image': {'steps': 31}})
+            revision_id = commands.execute_command(session_id, 'snapshot save')['data']['revision_id']
+            db.update_session(session_id, drafts={'image': {'steps': 12}})
+            self.assertEqual(commands.execute_command(session_id, 'snapshot save')['kind'], 'text')
+            result = self._run_snapshot_with_concurrent_set(
+                session_id, lambda: commands.execute_command(session_id, f'snapshot {revision_id}'), 'restore_control_settings_revision',
+            )
+            saved = db.get_session(session_id)
+
+        self.assertEqual(result['kind'], 'text', result['text'])
+        self.assertEqual(saved['active_settings_revision_id'], revision_id)
+        self.assertEqual(saved['drafts']['image']['steps'], 31)
+        self.assertEqual(saved['drafts']['image'].get('seed'), 999, 'Snapshot restore overwrote the acknowledged seed edit')
+
+    def test_control_settings_import_preserves_concurrent_draft_edit(self):
+        session_id = self._create_session()['id']
+        with patch.object(db, '_db_path', return_value=self.db_path):
+            db.update_session(session_id, drafts={'image': {'steps': 12}})
+            result = self._run_snapshot_with_concurrent_set(
+                session_id, lambda: chat_api.import_control_settings(session_id, {'steps': 31}, {'steps': 20}), 'import_control_settings',
+            )
+            saved = db.get_session(session_id)
+
+        self.assertEqual(result['imported'], ['steps'])
+        self.assertEqual(saved['active_settings_revision_id'], result['revision_id'])
+        self.assertEqual(saved['drafts']['image']['steps'], 31)
+        self.assertEqual(saved['drafts']['image'].get('seed'), 999, 'Control import overwrote the acknowledged seed edit')
 
     def test_list_choices_are_printed_one_per_line(self):
         session = self._create_session()
@@ -540,6 +660,25 @@ class TestChatCommands(unittest.TestCase):
         self.assertEqual(model_choices, ['Video A', 'Shared Model'])
         self.assertEqual(set_model['text'], 'model set to Video A')
         self.assertEqual(saved['drafts']['video']['model'], 'Video A')
+
+    def test_video_model_commands_use_the_current_engine(self):
+        session = self._create_session()
+        get_session = db.get_session
+
+        def read_then_switch_engine(session_id):
+            initial = get_session(session_id)
+            db.update_session(session_id, drafts={'video': {'engine': 'B'}})
+            return initial
+
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch('modules.video_models.models_def.model_names', return_value=['Shared Model']):
+            for text in ('model "Shared Model"', 'set model "Shared Model"'):
+                with self.subTest(text=text):
+                    db.update_session(session['id'], context='video', drafts={'video': {'engine': 'A'}})
+                    with patch.object(db, 'get_session', read_then_switch_engine):
+                        result = commands.execute_command(session['id'], text)
+                    self.assertEqual(result['kind'], 'text', result['text'])
+                    self.assertEqual(db.get_session(session['id'])['drafts']['video'], {'engine': 'B', 'model': 'Shared Model'})
 
     def test_opts_get_set_and_bare_list(self):
         session = self._create_session()
@@ -1084,6 +1223,16 @@ class TestChatCommands(unittest.TestCase):
         self.assertEqual(empty_history['text'], 'No past operations')
         self.assertIn('generate running - a blue landscape', result['text'])
         self.assertNotIn('No past operations', result['text'])
+
+    def test_history_one_returns_latest_operation_when_timestamps_tie(self):
+        session = self._create_session()
+        with patch.object(db, '_db_path', return_value=self.db_path), \
+                patch.object(db, '_timestamp', return_value='2026-11-29T00:00:00+00:00'):
+            db.create_operation(session['id'], 'generate', 'image', {'prompt': 'op1'}, operation_id='b')
+            db.create_operation(session['id'], 'generate', 'image', {'prompt': 'op2'}, operation_id='a')
+            result = commands.execute_command(session['id'], 'history 1')
+
+        self.assertEqual(result['text'].partition(' - ')[2], 'op2')
 
     def test_video_generation_returns_video_api_descriptor(self):
         session = self._create_session()

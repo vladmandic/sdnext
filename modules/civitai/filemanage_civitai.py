@@ -110,7 +110,7 @@ def loader_kind(filename: str) -> str | None:
         return 'vae'
     if path_under(filename, getattr(shared.opts, 'unet_dir', '')):
         return 'unet'
-    if path_under(filename, getattr(shared.cmd_opts, 'lora_dir', '')):
+    if path_under(filename, loader_root('lora')):
         return 'lora'
     if any(path_under(filename, root) for root in ckpt_roots):
         return 'checkpoint'
@@ -139,8 +139,9 @@ def hash_cache_title(kind: str | None, filename: str, name: str | None = None) -
     from modules import shared, paths
     basename = os.path.basename(filename)
     stem = os.path.splitext(basename)[0]
-    if kind == 'lora': # lora_load registers the basename with dots replaced
-        return 'lora/' + stem.replace('.', '_')
+    if kind == 'lora':
+        from modules.lora.network import hash_cache_key
+        return hash_cache_key(filename)
     if kind == 'unet': # sd_unet keeps the extension on anything but safetensors
         return f"unet/{name or (stem if '.safetensors' in basename else basename)}"
     if kind == 'vae':
@@ -170,7 +171,8 @@ def loader_root(kind: str) -> str | None:
     if kind == 'unet':
         return getattr(shared.opts, 'unet_dir', '')
     if kind == 'lora':
-        return getattr(shared.cmd_opts, 'lora_dir', '')
+        from modules.files_cache import real_path
+        return real_path(getattr(shared.cmd_opts, 'lora_dir', ''))
     if kind == 'checkpoint':
         return getattr(shared.opts, 'ckpt_dir', '') or os.path.join(paths.models_path, 'Stable-diffusion')
     return None
@@ -184,9 +186,6 @@ def loader_registry(kind: str) -> dict[str, str] | None:
     if kind == 'unet':
         from modules.sd_unet import unet_dict
         return unet_dict
-    if kind == 'lora':
-        from modules.lora.lora_load import available_networks
-        return {name: entry.filename for name, entry in available_networks.items()}
     if kind == 'checkpoint':
         from modules.sd_checkpoint import checkpoints_list
         return {entry.name: entry.filename for entry in checkpoints_list.values()}
@@ -194,8 +193,11 @@ def loader_registry(kind: str) -> dict[str, str] | None:
 
 
 def hash_cache_path(title: str) -> str | None:
-    """Path the loader registry holds for a hash cache key, or None when no loaded registry names it."""
+    """Resolve a file key directly or a model name through its loader registry."""
     kind, _, name = title.partition('/')
+    if kind == 'lora':
+        root = loader_root(kind)
+        return str(Path(root) / name.removeprefix('file/')) if root and name.startswith('file/') else None
     if kind == 'vae' and os.path.isabs(name):
         return name
     registry = loader_registry(kind)
@@ -210,7 +212,7 @@ def hash_cache_stale(title: str) -> bool:
     root = loader_root(kind)
     if not root or not os.path.isdir(root):
         return False
-    path = (loader_registry(kind) or {}).get(name)
+    path = hash_cache_path(title)
     return path is None or not os.path.exists(path)
 
 
@@ -225,6 +227,7 @@ def prune_hash_cache():
     for title in gone:
         hashes.cache().pop(title, None)
     if gone:
+        hashes.mark_dirty()
         hashes.save_cache()
         log.info(f'CivitAI hash cache: pruned={len(gone)} entries without files')
 

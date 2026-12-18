@@ -14,7 +14,7 @@ def load_lens(checkpoint_info, diffusers_load_config=None):
 
     load_args, _quant_args = model_quant.get_dit_args(diffusers_load_config, allow_quant=False)
     log.debug(f'Load model: type=Lens repo="{repo_id}" config={diffusers_load_config} offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype} reasoner={shared.opts.model_lens_enable_pe} args={load_args}')
-    generic.set_pipeline('Lens', diffusers.Krea2Pipeline)
+    generic.set_pipeline('Lens', lens.LensPipeline)
 
     if repo_id is None or repo_id.lower() == 'none':
         return None

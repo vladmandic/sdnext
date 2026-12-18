@@ -344,10 +344,16 @@ class ObjectClearPipeline(
         torch_dtype=torch.float32,
         cache_dir=None,
         variant=None,
+        aux_cache_dir=None,
         **kwargs,
     ):
         from safetensors.torch import load_file
         from huggingface_hub import snapshot_download
+
+        # Auxiliary loads (repo snapshot and the CLIP image encoder) belong in the
+        # HF cache so they do not land in the diffusers model folder alongside
+        # scanned checkpoints; only the full pipeline load uses cache_dir.
+        aux_cache_dir = aux_cache_dir if aux_cache_dir is not None else cache_dir
 
         # Use the path directly if it is a local directory; otherwise download the
         # whole repo snapshot once and load every component from the local path,
@@ -364,13 +370,13 @@ class ObjectClearPipeline(
                 ignore_patterns = ["*.fp16.safetensors", "*.fp16.bin"]
             local_path = snapshot_download(
                 repo_id=pretrained_model_name_or_path,
-                cache_dir=cache_dir,
+                cache_dir=aux_cache_dir,
                 ignore_patterns=ignore_patterns,
             )
 
         image_prompt_encoder = CLIPImageEncoder.from_pretrained(
             local_path,
-            cache_dir=cache_dir,
+            cache_dir=aux_cache_dir,
             variant=variant,
         )
 
@@ -1595,6 +1601,7 @@ class ObjectClearPipeline(
             mask_image, height=height, width=width, resize_mode=resize_mode, crops_coords=crops_coords
         )
 
+        object_embeds = None
         if masked_image_latents is not None:
             masked_image = masked_image_latents
         elif init_image.shape[1] == 4:
@@ -1607,7 +1614,8 @@ class ObjectClearPipeline(
             obj_only = obj_only.to(device=device)
             object_embeds = self.image_prompt_encoder(obj_only)
 
-        prompt_embeds = self.postfuse_module(prompt_embeds, object_embeds, 5)
+        if object_embeds is not None: # object fuse is only possible from a pixel-space image
+            prompt_embeds = self.postfuse_module(prompt_embeds, object_embeds, 5)
 
         # 6. Prepare latent variables
         num_channels_latents = self.vae.config.latent_channels
@@ -1671,7 +1679,7 @@ class ObjectClearPipeline(
         # 8.1 Prepare extra step kwargs.
         extra_step_kwargs = self.prepare_extra_step_kwargs(generator, eta)
 
-        # 9. Prepare extra step kwargs. TODO: Logic should ideally just be moved out of the pipeline
+        # 9. Prepare extra step kwargs. Logic should ideally just be moved out of the pipeline
         height, width = latents.shape[-2:]
         height = height * self.vae_scale_factor
         width = width * self.vae_scale_factor

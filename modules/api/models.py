@@ -378,7 +378,6 @@ class ReqPromptEnhance(BaseModel):
     process_words: Optional[str] = Field(title="Banned words", default=None, description="List of words to process")
     semantic_threshold: Optional[float] = Field(title="Semantic threshold", default=None, description="Semantic similarity threshold for processed words")
     embedding_similarity: Optional[float] = Field(title="Embedding similarity", default=None, description="Embedding similarity threshold for processed words")
-    use_openai: Optional[bool] = Field(title="Use OpenAI", default=False, description="Use OpenAI API for model access")
 
 class ResPromptEnhance(BaseModel):
     prompt: str = Field(title="Prompt", description="Enhanced prompt")
@@ -512,8 +511,9 @@ class ReqLatentHistory(BaseModel):
     name: str = Field(title="Name", description="Name of the history item to select")
 
 
-class ResPreprocess(BaseModel):
-    info: str = Field(title="Preprocess info", description="Response string from preprocessing task.")
+class ResSampler(BaseModel):
+    name: str | None = Field(default=None, title="Name", description="Active scheduler class name; empty when no model is loaded or the model has no scheduler")
+    options: dict = Field(default={}, title="Options", description="Active scheduler configuration fields")
 
 class ReqWatermark(BaseModel):
     image: str | None = Field(default=None, title="Image", description="Base64-encoded image to apply or retrieve watermark")

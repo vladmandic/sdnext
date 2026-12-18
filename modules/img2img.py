@@ -17,10 +17,11 @@ debug = log.trace if os.environ.get('SD_PROCESS_DEBUG', None) is not None else l
 def validate_inputs(inputs):
     outputs = []
     for image in inputs:
-        if filetype.is_image(image):
+        kind = filetype.guess(image) # single header sniff reused for both accept and reject paths
+        if kind is not None and 'image' in kind.mime:
             outputs.append(image)
         else:
-            log.warning(f'Input skip: file="{image}" filetype={filetype.guess(image)}')
+            log.warning(f'Input skip: file="{image}" filetype={kind.mime if kind is not None else None}')
     return outputs
 
 
@@ -36,23 +37,25 @@ def process_batch(p, input_files, input_dir, output_dir, inpaint_mask_dir, args)
         image_files = [os.path.join(input_dir, f) for f in os.listdir(input_dir)]
         image_files = validate_inputs(image_files)
         log.info(f'Process batch: input folder="{input_dir}" images={len(image_files)}')
+    batch_outputs = []
     is_inpaint_batch = False
+    inpaint_masks_set = set()
     if inpaint_mask_dir and os.path.isdir(inpaint_mask_dir):
         inpaint_masks = [os.path.join(inpaint_mask_dir, f) for f in os.listdir(inpaint_mask_dir)]
         inpaint_masks = validate_inputs(inpaint_masks)
+        inpaint_masks_set = set(inpaint_masks)
         is_inpaint_batch = len(inpaint_masks) > 0
         log.info(f'Process batch: mask folder="{input_dir}" images={len(inpaint_masks)}')
     p.do_not_save_grid = True
     p.do_not_save_samples = True
     p.default_prompt = p.prompt
     if p.n_iter > 1:
-        p.n_iter = 1
         log.warning(f'Process batch: batch_count={p.n_iter} forced to 1')
+        p.n_iter = 1
     shared.state.job_count = len(image_files) * p.n_iter
     if shared.opts.batch_frame_mode: # SBM Frame mode is on, process each image in batch with same seed
         window_size = p.batch_size
         btcrept = 1
-        p.seed = [p.seed] * window_size # SBM MONKEYPATCH: Need to change processing to support a fixed seed value.
         log.info(f"Process batch: inputs={len(image_files)} outputs={p.n_iter}x{len(image_files)} parallel={window_size}")
     else: # SBM Frame mode is off, standard operation of repeating same images with sequential seed.
         window_size = 1
@@ -65,46 +68,52 @@ def process_batch(p, input_files, input_dir, output_dir, inpaint_mask_dir, args)
             break
         batch_image_files = image_files[i:i+window_size]
         batch_images = []
+        batch_masks = None
         for image_file in batch_image_files:
             try:
-                img = Image.open(image_file)
-                img = ImageOps.exif_transpose(img)
+                with Image.open(image_file) as img:
+                    img.load() # force decode now so truncated/corrupt files fail here instead of mid-pipeline
+                    img = ImageOps.exif_transpose(img)
                 batch_images.append(img)
-                # p.init()
-                p.width = int(img.width * p.scale_by)
-                p.height = int(img.height * p.scale_by)
                 caption_file = os.path.splitext(image_file)[0] + '.txt'
                 prompt_type='default'
                 if os.path.exists(caption_file):
                     with open(caption_file, encoding='utf8') as f:
-                        p.prompt = f.read()
+                        item_prompt = f.read()
                         prompt_type='file'
                 else:
-                    p.prompt = p.default_prompt
-                p.all_prompts = None
-                p.all_negative_prompts = None
-                p.all_seeds = None
+                    item_prompt = p.default_prompt
                 log.debug(f'Process batch: image="{image_file}" prompt={prompt_type} i={i+1}/{len(image_files)}')
-            except UnidentifiedImageError as e:
-                log.error(f'Process batch: image="{image_file}" {e}')
+            except (UnidentifiedImageError, OSError, EOFError) as e:
+                log.error(f'Process batch: image skip="{image_file}" {e}')
         if len(batch_images) == 0:
             log.warning("Process batch: no images found in batch")
             continue
-        batch_images = batch_images * btcrept # Standard mode sends the same image per batchsize.
-        p.init_images = batch_images
-
         if is_inpaint_batch:
             # try to find corresponding mask for an image using simple filename matching
             batch_mask_images = []
             for image_file in batch_image_files:
                 mask_image_path = os.path.join(inpaint_mask_dir, os.path.basename(image_file))
                 # if not found use first one ("same mask for all images" use-case)
-                if mask_image_path not in inpaint_masks:
+                if mask_image_path not in inpaint_masks_set:
                     mask_image_path = inpaint_masks[0]
-                mask_image = Image.open(mask_image_path)
-                batch_mask_images.append(mask_image)
+                with Image.open(mask_image_path) as mask_image:
+                    mask_image.load()
+                    batch_mask_images.append(mask_image)
             batch_mask_images = batch_mask_images * btcrept
-            p.image_mask = batch_mask_images
+            batch_masks = batch_mask_images
+
+        # reset per-item state so each batch iteration starts from a clean lifecycle
+        first_image = batch_images[0]
+        p.rebind_batch(
+            prompt=item_prompt,
+            width=int(first_image.width * p.scale_by),
+            height=int(first_image.height * p.scale_by),
+            init_images=batch_images * btcrept,
+            image_mask=batch_masks
+        )
+        if shared.opts.batch_frame_mode: # SBM monkeypatch: processing expects a list of seeds, duplicate the fixed one to cover the parallel window
+            p.seed = [p.seed] * window_size
 
         batch_image_files = batch_image_files * btcrept # List used for naming later.
 
@@ -140,9 +149,11 @@ def process_batch(p, input_files, input_dir, output_dir, inpaint_mask_dir, args)
             info, items = images.read_info_from_image(image)
             for k, v in items.items():
                 image.info[k] = v
-            images.save_image(image, path=output_dir, basename=basename, seed=None, prompt=None, extension=ext, info=info, grid=False, pnginfo_section_name="extras", existing_info=image.info, forced_filename=forced_filename)
-        processed = scripts_manager.scripts_img2img.after(p, processed, *args)
+            fn, _, _ = images.save_image(image, path=output_dir, basename=basename, seed=None, prompt=None, extension=ext, info=info, grid=False, pnginfo_section_name="extras", existing_info=image.info, forced_filename=forced_filename)
+            if fn is not None:
+                batch_outputs.append(image)
         log.debug(f'Processed: images={len(batch_image_files)} memory={memory_stats()} batch')
+    return batch_outputs
 
 
 def img2img(id_task: str, state: str, mode: int,
@@ -236,6 +247,7 @@ def img2img(id_task: str, state: str, mode: int,
         pass # handled later
     else:
         log.error(f'Image processing unknown mode: {mode}')
+        return [], '', '', f'Error: unknown mode {mode}'
 
     if image is not None:
         image = ImageOps.exif_transpose(image)
@@ -268,7 +280,7 @@ def img2img(id_task: str, state: str, mode: int,
         detailer_strength=detailer_strength,
         detailer_resolution=detailer_resolution,
         detailer_classes=detailer_classes,
-        init_images=[image],
+        init_images=[image] if image is not None else [],
         mask=mask,
         mask_blur=mask_blur,
         resize_mode=resize_mode,
@@ -328,8 +340,9 @@ def img2img(id_task: str, state: str, mode: int,
         p.extra_generation_params["Mask area"] = ["full", "masked"][inpaint_full_res]
     p.is_batch = mode == 5
     if p.is_batch:
-        process_batch(p, img2img_batch_files, img2img_batch_input_dir, img2img_batch_output_dir, img2img_batch_inpaint_mask_dir, args)
-        processed = processing.get_processed(p, [], p.seed, "")
+        batch_images = process_batch(p, img2img_batch_files, img2img_batch_input_dir, img2img_batch_output_dir, img2img_batch_inpaint_mask_dir, args)
+        batch_seed = p.seed if not isinstance(p.seed, list) else (p.seed[0] if p.seed else p.seed)
+        processed = processing.get_processed(p, batch_images or [], batch_seed, "")
         processed = scripts_manager.scripts_img2img.after(p, processed, *args)
     else:
         processed = scripts_manager.scripts_img2img.run(p, *args)
@@ -337,7 +350,9 @@ def img2img(id_task: str, state: str, mode: int,
             processed = processing.process_images(p)
         processed = scripts_manager.scripts_img2img.after(p, processed, *args)
     p.close()
-    generation_info_js = processed.js() if processed is not None else ''
     if processed is None:
+        return [], '', '', 'Error: processing failed'
+    generation_info_js = processed.js()
+    if not processed.images:
         return [], generation_info_js, '', 'Error: no images'
     return processed.images, generation_info_js, processed.info, plaintext_to_html(processed.comments)

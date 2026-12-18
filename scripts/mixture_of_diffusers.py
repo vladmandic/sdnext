@@ -59,7 +59,8 @@ class MoDScript(scripts_manager.Script):
             x_guidance = []
             for x in range(max_xtiles):
                 if (x < x_tiles) and (y < y_tiles):
-                    prompt = prompts[x * max_xtiles + y] + ' ' + base_prompt
+                    idx = y * max_xtiles + x # prompts are built x-outer, y-inner; index matches that order
+                    prompt = prompts[idx] + ' ' + base_prompt
                     x_prompts.append(prompt.strip())
                     x_guidance.append(guidance)
             if len(x_prompts) > 0:
@@ -85,6 +86,9 @@ class MoDScript(scripts_manager.Script):
             return None
         [x_tiles, y_tiles, x_overlap, y_overlap], prompts = args[:4], args[4:]
         if max(x_tiles, y_tiles) <= 1:
+            return None
+        if len(prompts) != x_tiles * y_tiles:
+            log.error(f'MoD: prompts count mismatch: prompts={len(prompts)} required={x_tiles * y_tiles}')
             return None
         from scripts.mod import StableDiffusionXLTilingPipeline # pylint: disable=no-name-in-module
         self.orig_pipe = shared.sd_model
