@@ -1,8 +1,8 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-17
+## Update for 2026-12-18
 
-### Highlights for 2026-12-17
+### Highlights for 2026-12-18
 
 *What's new?*
 - New [SD.Next Home](https://vladmandic.github.io/sdnext/)  
@@ -14,14 +14,14 @@
 - Native VAE and video model handling enabling more custom models
 
 *Notes*
-- Due to GitHub internal reference changes, its highly recommended to perform a clean install or see note about the update below
+- Due to GitHub internal reference changes, its recommended to perform a clean install or see note about the update below
 - This release went through in-depth ai review and resulted in much larger number of fixes than usual
 
 See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
 
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
-### Details for 2026-12-17
+### Details for 2026-12-18
 
 - **Home**: New [SD.Next Home](https://vladmandic.github.io/sdnext/)
   *note*: also includes info on latest supported and currently trending models  
@@ -189,6 +189,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - img2img: tolerate corrupt batch files and return saved batch outputs instead of empty results
   - launch: fallback when uv is missing on Windows, thanks @whoashish115
   - lora: explain why native lora failed to load
+  - lora: key cached hashes by file path, thanks @Jackmeson1
   - metadata: metadata separate style text in template, thanks @Jackmeson1
   - metadata: restore clip skip from metadata, thanks @Jackmeson1
   - model: changing unet or vae do not trigger model load if not loaded
@@ -213,6 +214,8 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - processing: single reference copy in color correction setup
   - prompt: parser preserve prompts containing parameter keywords, thanks @Jackmeson1
   - prompt: parser preserve separators around escaped brackets, thanks @Jackmeson1
+  - resize: preserve black padding for outpaint, thanks @Jackmeson1
+  - resize: preserve pixels when a side is shorter than a tile, thanks @Jackmeson1
   - requirements: guard against incompatible numexpr, thanks @samwancd
   - samplers: default num_inference_steps in specialized rk schedulers for custom timesteps override
   - samplers: fallback when an optional sampler constructor is unavailable
@@ -234,6 +237,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - styles: avoid filename collisions during csv migration, thanks @Jackmeson1
   - styles: handle boolean values correctly, thanks @Jackmeson1
   - styles: match qualified wildcards from the wildcard root, thanks @Jackmeson1
+  - styles: extract all prompt comments, thanks @Jackmeson1
   - tag autocomplete: issue with repated prompt segments
   - tag autocomplete: enable-disable switch
   - txt2img: properly handle processing failures and empty image lists

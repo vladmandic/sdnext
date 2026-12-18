@@ -23,8 +23,6 @@ None
 
 ### OnHold
 
-- LoRA add OMI format support for SD35/FLUX.1
-- Remote Text-Encoder support, sidelined for the moment
 - Auto handle scheduler `prediction_type`
 - Multi-user support
 - Settings profile manager
