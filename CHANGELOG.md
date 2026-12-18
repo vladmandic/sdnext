@@ -103,6 +103,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
     *note*: enable in *settings -> model loading -> load convrot models ...* and set offload mode to *group*  
 - **UI**
   - update hints
+  - run full hints localization to
   - collapse networks on tabs when not needed
 - **Changes**
   - all access tokens are unified in *settings -> access tokens*
