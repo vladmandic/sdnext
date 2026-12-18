@@ -80,7 +80,6 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
     *Finetunes Set default*: resets currently selected finetune to the default one  
     *LoRA Clear all*: clears all LoRA networks from the prompt  
     *Styles Clear all*: clears all selected styles  
-  - collapse networks on tabs when not needed
 - **Offloading**
   improve SD.Next interoperability with other apps using GPU  
   - *settings -> model offload -> model offload timeout*: offload model from gpu to cpu after the specified timeout  
@@ -102,6 +101,9 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - support `convrot` pre-quantized finetunes with native ops  
     uses `comfy-kitchen` for native handling  
     *note*: enable in *settings -> model loading -> load convrot models ...* and set offload mode to *group*  
+- **UI**
+  - update hints
+  - collapse networks on tabs when not needed
 - **Changes**
   - all access tokens are unified in *settings -> access tokens*
   - settings have changed in *media options -> save options*

@@ -100,6 +100,10 @@ This folder contains repo-local Copilot skills for recurring SD.Next tasks.
   File: `update-hints/SKILL.md`
   Use when scanning `modules/ui*.py`, `scripts/*.py`, built-in extensions, and `ui/locale/locale_en.json` to create missing hints, detect duplicates, flag incorrect hints without auto-updating them, and generate a categorized audit report; uses the reusable read-only scanner `test/scan_hints_audit.py`.
 
+- `translate-hints`
+  File: `translate-hints/SKILL.md`
+  Use when translating `ui/locale/locale_en.json` labels and hints into one target language or all configured languages directly with the agent as translator (replaces the old `test/localize.mjs` Gemini workflow), producing `ui/locale/locale_<lang>.json`; requires the user to specify a language code or 'all'.
+
 ## Notes
 
 - Keep skills narrowly task-oriented and reusable.
