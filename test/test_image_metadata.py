@@ -107,6 +107,36 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
             info, _items = metadata.read_info_from_image(str(path))
         self.assertEqual(info, text)
 
+    def test_exif_infotext_preserves_internal_whitespace(self):
+        from unittest.mock import patch
+        from modules.image import save
+
+        multiline = 'café\t\t你好  \r\n\tSteps: 12, Seed: 42'
+        cases = (
+            ('tab', 'word\ttab', 'word\ttab'),
+            ('mixed whitespace', multiline, multiline),
+            ('padding', ' \t\x00word\x00\x01\x02\x03\x04\t\x05\x06\x07\x08tab\x00\t ', 'word\ttab'),
+        )
+        Image.init()
+        with (
+            tempfile.TemporaryDirectory() as temp_dir,
+            Image.new('RGB', (16, 16), 'white') as source,
+            patch.dict(save.shared.opts.data, image_advanced=False),
+        ):
+            for extension, fmt in (('jpg', 'JPEG'), ('webp', 'WEBP'), ('avif', 'AVIF')):
+                if fmt != 'JPEG' and fmt not in Image.SAVE:
+                    with self.subTest(format=fmt):
+                        self.skipTest(f'{fmt} encoder is unavailable')
+                    continue
+                path = Path(temp_dir) / f'prompt.{extension}'
+                for case, text, expected in cases:
+                    with self.subTest(format=fmt, case=case):
+                        save.save_image_to_file(source, str(path), fmt, exifinfo=text)
+                        with Image.open(path) as image:
+                            info, items = images.read_info_from_image(image)
+                        self.assertEqual(info, expected)
+                        self.assertEqual(items.get('parameters'), expected)
+
     def test_imagecodecs_capabilities_use_codec_availability(self):
         import imagecodecs
         from modules.image.save_max import FORMAT_CODEC_MAP, check_imagecodecs_capabilities

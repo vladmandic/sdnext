@@ -27,7 +27,7 @@ def safe_decode_string(s: bytes, *, ascii_tag: bool = False, exif_tag: bool = Tr
                 if not (len(s) >= 2 and len(s) % 2 == 0 and all(b == 0 for b in s[1 : min(len(s), 20) : 2])): # not utf-16-le
                     continue
             val = s.decode(encoding, errors="strict")
-            val = re.sub(r'[\x00-\x09]', '', val).strip() # remove remaining special characters
+            val = re.sub(r'[\x00-\x08]', '', val).strip() # remove padding while preserving internal tabs
             if len(val) == 0: # remove empty strings
                 val = None
             # debug(f'Metadata: decode="{val}" encoding="{encoding}"')
