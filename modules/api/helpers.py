@@ -133,11 +133,19 @@ def encode_file_to_base64(fn: str, max_bytes: int = MAX_B64_BYTES) -> str | None
         return None
 
 
-def upscaler_to_index(name: str):
+def upscaler_to_index(name: str, names=None):
+    if names is None:
+        names = [x.name for x in shared.sd_upscalers]
     try:
-        return [x.name.lower() for x in shared.sd_upscalers].index(name.lower())
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Invalid upscaler, needs to be one of these: {' , '.join([x.name for x in shared.sd_upscalers])}") from e
+        return [x.lower() for x in names].index(name.lower())
+    except (AttributeError, ValueError) as e:
+        raise HTTPException(status_code=400, detail=f"Invalid upscaler, needs to be one of these: {' , '.join(names)}") from e
+
+
+def validate_upscaler_name(name, names):
+    if name in (None, '', 'None') or name in names:
+        return name
+    return names[upscaler_to_index(name, names)]
 
 
 def sanitize_filename(filename):

@@ -309,7 +309,7 @@ def args(): # parse cmd arguments
     sd.upscale.upscaling_resize = params.upscale if params.upscale > 0 else sd.upscale.upscaling_resize
     sd.options.sd_vae = params.vae if params.vae != '' else sd.options.sd_vae
     sd.options.sd_model_checkpoint = params.model if params.model != '' else sd.options.sd_model_checkpoint
-    sd.upscale.upscaler_1 = 'SwinIR_4x' if params.upscale > 1 else sd.upscale.upscaler_1
+    sd.upscale.upscaler_1 = 'SwinIR 4x GAN' if params.upscale > 1 else sd.upscale.upscaler_1
     if sd.generate.cfg_scale == 0:
         sd.generate.cfg_scale = randrange(5, 10)
     return params

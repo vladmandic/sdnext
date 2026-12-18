@@ -22,7 +22,7 @@
   },
   "upscale":
   {
-      "upscaler_1": "SwinIR_4x",
+      "upscaler_1": "SwinIR 4x GAN",
       "upscaler_2": "None",
       "upscaling_resize": 0
   },
