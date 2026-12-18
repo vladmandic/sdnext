@@ -58,14 +58,14 @@ def auth():
 
 
 async def result(req):
-    if req.status != 200:
+    if not 200 <= req.status < 300:
         if not quiet:
             log.error({ 'request error': req.status, 'reason': req.reason, 'url': req.url })
         if not use_session and sess is not None:
             await sess.close()
         return Map({ 'error': req.status, 'reason': req.reason, 'url': req.url })
     else:
-        json = await req.json()
+        json = await req.json() if await req.read() else None
         if isinstance(json, list):
             res = json
         elif json is None:
@@ -77,12 +77,12 @@ async def result(req):
 
 
 def resultsync(req: requests.Response):
-    if req.status_code != 200:
+    if not 200 <= req.status_code < 300:
         if not quiet:
             log.error({ 'request error': req.status_code, 'reason': req.reason, 'url': req.url })
         return Map({ 'error': req.status_code, 'reason': req.reason, 'url': req.url })
     else:
-        json = req.json()
+        json = req.json() if req.content else None
         if isinstance(json, list):
             res = json
         elif json is None:
