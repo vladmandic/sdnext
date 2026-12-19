@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from modules import errors, shared, scripts_manager, progress
 from modules.api import models, script, helpers
 from modules.processing import StableDiffusionProcessingTxt2Img, StableDiffusionProcessingImg2Img, process_images
+from modules.image.util import flatten
 from modules.paths import resolve_output_path
 
 
@@ -173,7 +174,7 @@ class APIGenerate:
         with self.queue_lock:
             p = StableDiffusionProcessingImg2Img(sd_model=shared.sd_model, **args)
             self.prepare_ip_adapter(img2imgreq, p)
-            p.init_images = [helpers.decode_base64_to_image(x) for x in init_images]
+            p.init_images = [helpers.decode_base64_to_image(x, preserve_transparency=True) for x in init_images]
             p.scripts = script_runner
             p.outpath_grids = resolve_output_path(shared.opts.outdir_grids, shared.opts.outdir_img2img_grids)
             p.outpath_samples = resolve_output_path(shared.opts.outdir_samples, shared.opts.outdir_img2img_samples)
@@ -185,6 +186,13 @@ class APIGenerate:
                 script_args = script.init_script_args(p, img2imgreq, self.default_script_arg_img2img, selectable_scripts, selectable_script_idx, script_runner)
                 p.script_args = tuple(script_args) # Need to pass args as tuple here
                 if selectable_scripts is not None:
+                    # Selected scripts can encode init images before processing.init() runs.
+                    fill = p.img2img_background_color
+                    if fill is None:
+                        fill = p.override_settings.get('img2img_background_color', shared.opts.img2img_background_color)
+                    for i, image in enumerate(p.init_images or []):
+                        if getattr(image, 'mode', None) == 'RGBA':
+                            p.init_images[i] = flatten(image, fill)
                     processed = scripts_manager.scripts_img2img.run(p, *script_args) # Need to pass args as list here
                 else:
                     processed = process_images(p)
