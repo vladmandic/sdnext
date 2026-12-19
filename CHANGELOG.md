@@ -1,5 +1,13 @@
 # Change Log for SD.Next
 
+## Update for 2026-12-19
+
+- **Installer**
+  - handle ip-adapters build on python==3.13 and higher
+- **API**
+  - request and response schema validation improvements
+  - default params handling improvements
+
 ## Update for 2026-12-18
 
 ### Highlights for 2026-12-18

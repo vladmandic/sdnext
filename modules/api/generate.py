@@ -43,25 +43,29 @@ class APIGenerate:
             sanitize_str(request.script_args)
 
     def prepare_face_module(self, request):
-        if getattr(request, "face", None) is not None and (not request.alwayson_scripts or "face" not in request.alwayson_scripts.keys()):
+        face = getattr(request, "face", None) or getattr(request, "face_id", None) # legacy A1111 img2img payloads send face_id
+        if face is not None and (not request.alwayson_scripts or "face" not in request.alwayson_scripts.keys()):
             request.script_name = "face"
             request.script_args = [
-                request.face.mode,
-                request.face.source_images,
-                request.face.ip_model,
-                request.face.ip_override_sampler,
-                request.face.ip_cache_model,
-                request.face.ip_strength,
-                request.face.ip_structure,
-                request.face.id_strength,
-                request.face.id_conditioning,
-                request.face.id_cache,
-                request.face.pm_trigger,
-                request.face.pm_strength,
-                request.face.pm_start,
-                request.face.fs_cache
+                face.mode,
+                face.source_images,
+                face.ip_model,
+                face.ip_override_sampler,
+                face.ip_cache_model,
+                face.ip_strength,
+                face.ip_structure,
+                face.id_strength,
+                face.id_conditioning,
+                face.id_cache,
+                face.pm_trigger,
+                face.pm_strength,
+                face.pm_start,
+                face.fs_cache
             ]
-            del request.face
+            if hasattr(request, "face"):
+                del request.face
+            if hasattr(request, "face_id"):
+                del request.face_id
 
     def prepare_ip_adapter(self, request, p):
         if hasattr(request, "ip_adapter") and request.ip_adapter:

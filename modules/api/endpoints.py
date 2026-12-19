@@ -149,8 +149,10 @@ def get_extra_network_detail(page: str, name: str):
                 'name': item.get('name', ''),
                 'type': pg.name,
                 'title': item.get('title', None),
+                'fullname': item.get('fullname', None),
                 'filename': item.get('filename', None),
                 'hash': item.get('shorthash', None) or item.get('hash'),
+                'preview': item.get('preview', None),
                 'alias': item.get('alias', None),
                 'size': item.get('size', None),
                 'mtime': mtime,
@@ -268,17 +270,26 @@ def get_checkpoint():
             checkpoint['hash'] = shared.sd_model.sd_checkpoint_info.shorthash
     return checkpoint
 
-def set_checkpoint(sd_model_checkpoint: str, dtype: str | None = None, force: bool = False):
-    """Load a checkpoint by name. Optionally set dtype and force a clean reload."""
+def set_checkpoint(req: models.ReqCheckpoint | None = None, sd_model_checkpoint: str | None = None, dtype: str | None = None, force: bool = False):
+    """Load a checkpoint by name.
+
+    Accepts a JSON body ({'model_name': ...} or the A1111-style {'sd_model_checkpoint': ...})
+    or legacy query parameters; body values take precedence over query values.
+    """
     from modules import sd_models, devices
+    name = (req.model_name if req else None) or (req.sd_model_checkpoint if req else None) or sd_model_checkpoint
+    dtype = dtype or (req.dtype if req else None)
+    force = bool(force or (req.force if req else False))
+    if not name:
+        raise HTTPException(status_code=400, detail="No checkpoint name provided")
     if force:
         sd_models.unload_model_weights(op='model')
     if dtype is not None:
         shared.opts.cuda_dtype = dtype
         devices.set_dtype()
-    shared.opts.sd_model_checkpoint = sd_model_checkpoint
+    shared.opts.sd_model_checkpoint = name
     model = sd_models.reload_model_weights()
-    return { 'ok': model is not None }
+    return models.ResCheckpoint(ok=model is not None)
 
 def post_refresh_checkpoints():
     """Rescan checkpoint directories and update the available models list."""
@@ -461,8 +472,11 @@ def get_latent_history():
 
 def post_latent_history(req: models.ReqLatentHistory):
     """Select a latent history entry by name. Returns the index of the selected entry."""
-    shared.history.index = shared.history.find(req.name)
-    return shared.history.index
+    index = shared.history.find(req.name)
+    if index < 0:
+        raise HTTPException(status_code=404, detail=f"Latent '{req.name}' not found")
+    shared.history.index = index
+    return index
 
 def post_watermark(req: models.ReqWatermark):
     """Apply a watermark to an image or visible image watermark to a video."""

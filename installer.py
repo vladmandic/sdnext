@@ -1555,10 +1555,11 @@ def install_build():
     # if python 3.13 or higher install the following build requirements
     if int(sys.version_info.minor) >= 13:
         install('scikit-build-core==1.1.2', ignore=True, quiet=True)
+        # poetry-core is the build backend for the IP-Adapter git+ install below, which needs --no-build-isolation on 3.13+
+        install('poetry-core==2.5.0', ignore=True, quiet=True)
     if int(sys.version_info.minor) >= 15:
         install('meson-python==0.22.1', ignore=True, quiet=True)
         install('meson==1.12.1', ignore=True, quiet=True)
-    # install('poetry-core==2.5.0', ignore=True, quiet=True)
     # install('maturin==1.16.0', ignore=True, quiet=True)
     ts('build', t_start)
 
@@ -1579,7 +1580,11 @@ def install_optional():
     install('omegaconf==2.4.0', ignore=True, quiet=True)
     install('antlr4-python3-runtime==4.13.2', ignore=True, quiet=True)
     install('imagecodecs==2026.11.11', ignore=True, quiet=True)
-    install('git+https://github.com/tencent-ailab/IP-Adapter.git', 'ip_adapter', ignore=True, quiet=True)
+    if int(sys.version_info.minor) >= 13:
+        # uv builds with a stale overlay under 3.13 without --no-build-isolation, so poetry-core must be pre-installed (see install_build)
+        install('git+https://github.com/tencent-ailab/IP-Adapter.git', 'ip_adapter', ignore=True, quiet=True, no_build_isolation=True)
+    else:
+        install('git+https://github.com/tencent-ailab/IP-Adapter.git', 'ip_adapter', ignore=True, quiet=True)
     # install('git+https://github.com/openai/CLIP.git', 'clip', quiet=True, no_build_isolation=True)
     ts('optional', t_start)
 

@@ -259,8 +259,7 @@ def register_api(api): # register api
             return JSONResponse(content=content)
         except Exception as e:
             log.error(f'Gallery: file="{file}" {e}')
-            content = { 'error': str(e) }
-            return JSONResponse(content=content)
+            return JSONResponse(content={'error': str(e)}, status_code=500)
 
     # @app.get("/sdapi/v1/browser/files", response_model=list)
     async def ht_files(folder: str):

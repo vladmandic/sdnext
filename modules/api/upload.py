@@ -90,6 +90,8 @@ async def put_upload(request: Request,
         raise HTTPException(status_code=400, detail="Upload failed") from e
 
 def post_upload(file: UploadFile, overwrite: str = Form(''), path: str = Form('')) -> ResUpload:
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Missing filename")
     fn = check_file(file.filename, path, overwrite)
     try:
         content = file.file.read()

@@ -143,11 +143,13 @@ class APIProcess:
         with self.queue_lock:
             items = shared.detailer.predict(req.model, req.model, image)
             for item in items:
+                if item.item is None: # a detector may report a box without a crop
+                    continue
                 images.append(encode_pil_to_base64(item.item))
                 scores.append(item.score)
                 classes.append(item.cls)
                 labels.append(item.label)
-                boxes.append(item.box)
+                boxes.append([int(coord) for coord in item.box])
         shared.state.end(jobid, api=False)
         return ResFace(classes=classes, labels=labels, scores=scores, boxes=boxes, images=images)
 

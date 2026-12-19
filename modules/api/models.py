@@ -162,20 +162,6 @@ class ItemExtraNetwork(BaseModel):
     version: str | None = Field(default=None, title="Model version or class", description="Model version string or architecture class")
     tags: str | None = Field(default=None, title="Tags", description="Pipe-separated tag list")
 
-class ItemExtraNetworkDetail(BaseModel):
-    name: str = Field(title="Name", description="Network short name")
-    type: str = Field(title="Type", description="Network type (lora, checkpoint, embedding, etc.)")
-    title: str | None = Field(default=None, title="Title", description="Display title")
-    filename: str | None = Field(default=None, title="Filename", description="Path to the network file")
-    hash: str | None = Field(default=None, title="Hash", description="Short hash identifier")
-    alias: str | None = Field(default=None, title="Alias", description="Short alias for prompt use")
-    size: int | None = Field(default=None, title="File size in bytes", description="File size in bytes on disk")
-    mtime: str | None = Field(default=None, title="Last modified ISO timestamp", description="Last modification time in ISO 8601 format")
-    version: str | None = Field(default=None, title="Model version or class", description="Model version string or architecture class")
-    tags: str | None = Field(default=None, title="Tags", description="Pipe-separated tag list")
-    description: str | None = Field(default=None, title="Description", description="Human-readable model description")
-    info: dict | None = Field(default=None, title="Sidecar JSON info", description="Metadata from sidecar JSON file")
-
 class ItemExtraNetworkFull(BaseModel):
     name: str = Field(title="Name", description="Network short name")
     type: str = Field(title="Type", description="Network type (lora, checkpoint, embedding, etc.)")
@@ -276,7 +262,7 @@ ReqTxt2Img = PydanticModelGenerator(
     [
         {"key": "sampler_index", "type": int | str, "default": 0},
         {"key": "sampler_name", "type": str, "default": "Default"},
-        {"key": "hr_sampler_name", "type": str, "default": "Same as primary"},
+        {"key": "hr_sampler_name", "type": str | None, "default": None},
         {"key": "script_name", "type": Optional[str], "default": ""},
         {"key": "script_args", "type": list, "default": []},
         {"key": "send_images", "type": bool, "default": True},
@@ -305,7 +291,7 @@ ReqImg2Img = PydanticModelGenerator(
     [
         {"key": "sampler_index", "type": int | str, "default": 0},
         {"key": "sampler_name", "type": str, "default": "Default"},
-        {"key": "hr_sampler_name", "type": str, "default": "Same as primary"},
+        {"key": "hr_sampler_name", "type": str | None, "default": None},
         {"key": "init_images", "type": list, "default": None},
         {"key": "denoising_strength", "type": float, "default": 0.5},
         {"key": "mask", "type": Optional[str], "default": None},
@@ -383,11 +369,20 @@ class ResPromptEnhance(BaseModel):
     prompt: str = Field(title="Prompt", description="Enhanced prompt")
     seed: int = Field(title="Seed", description="Seed used to generate the prompt")
 
+class ReqCheckpoint(BaseModel):
+    model_name: str | None = Field(default=None, title="Checkpoint", description="Checkpoint title or name to load")
+    sd_model_checkpoint: str | None = Field(default=None, title="Checkpoint", description="Alias of model_name, kept for A1111-compatible clients")
+    dtype: str | None = Field(default=None, title="Dtype", description="Optional dtype override applied before loading")
+    force: bool = Field(default=False, title="Force", description="Unload the current model first for a clean reload")
+
+class ResCheckpoint(BaseModel):
+    ok: bool = Field(title="OK", description="False if the checkpoint could not be loaded")
+
 class ReqProcessImage(ReqProcess):
     image: str = Field(..., title="Image", description="Image to work on, must be a Base64 string containing the image's data.")
 
 class ResProcessImage(ResProcess):
-    image: str = Field(default=None, title="Image", description="The generated image in base64 format.")
+    image: str | None = Field(default=None, title="Image", description="The generated image in base64 format.")
 
 class ReqProcessBatch(ReqProcess):
     imageList: list[FileData] = Field(title="Images", description="List of images to work on. Must be Base64 strings")

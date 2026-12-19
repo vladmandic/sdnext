@@ -75,8 +75,8 @@ if not hasattr(ReqControl, "__config__"):
 
 
 class ResControl(BaseModel):
-    images: list[str] = Field(default=None, title="Images", description="Base64-encoded generated output images")
-    processed: list[str] = Field(default=None, title="Processed", description="Base64-encoded preprocessor output images (control maps)")
+    images: list[str] | None = Field(default=None, title="Images", description="Base64-encoded generated output images")
+    processed: list[str] | None = Field(default=None, title="Processed", description="Base64-encoded preprocessor output images (control maps)")
     saved_images: list[str] = Field(default_factory=list, exclude=True, title="Saved images", description="Internal paths of saved output images")
     params: dict = Field(default={}, title="Settings", description="Echo of the request parameters used for generation")
     info: str = Field(default="", title="Info", description="Generation info string with seed, sampler, and pipeline details")
