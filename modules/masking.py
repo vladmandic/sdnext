@@ -357,18 +357,15 @@ def outpaint(input_image: Image.Image, outpaint_type: str = 'Edge'):
     y0, x0 = np.where(~empty) # non empty
     if x0.size == 0:
         return input_image.convert('RGB'), Image.new('L', input_image.size)
-    x1, x2 = min(x0), max(x0)
-    y1, y2 = min(y0), max(y0)
+    x1, x2 = min(x0), max(x0) + 1
+    y1, y2 = min(y0), max(y0) + 1
     cropped = image[y1:y2, x1:x2]
 
     mask = cv2.copyMakeBorder(cropped, y1, h0-y2, x1, w0-x2, cv2.BORDER_CONSTANT, value=(0, 0, 0))
-    mask = cv2.resize(mask, (w0, h0))
     mask = cv2.cvtColor(np.array(mask), cv2.COLOR_BGR2GRAY)
     mask = cv2.threshold(mask, 0, 255, cv2.THRESH_BINARY)[1]
     if outpaint_type == 'Edge':
-        bordered = cv2.copyMakeBorder(cropped, y1, h0-y2, x1, w0-x2, cv2.BORDER_REPLICATE)
-        bordered = cv2.resize(bordered, (w0, h0))
-        image = bordered
+        image = cv2.copyMakeBorder(cropped, y1, h0-y2, x1, w0-x2, cv2.BORDER_REPLICATE)
 
     image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
     image = Image.fromarray(image)
