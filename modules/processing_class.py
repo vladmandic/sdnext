@@ -767,7 +767,7 @@ class StableDiffusionProcessingImg2Img(StableDiffusionProcessing):
             crop_region = masking.expand_crop_region(crop_region, self.width, self.height, mask.width, mask.height)
             x1, y1, x2, y2 = crop_region
             crop_mask = mask.crop(crop_region)
-            self.image_mask = images.resize_image(resize_mode=2, im=crop_mask, width=self.width, height=self.height)
+            self.image_mask = images.resize_image(resize_mode=3, im=crop_mask, width=self.width, height=self.height) # same mode as the crop of the image below
             self.paste_to = (x1, y1, x2-x1, y2-y1)
         elif self.image_mask is not None: # full image inpaint
             self.image_mask = images.resize_image(resize_mode=self.resize_mode, im=self.image_mask, width=self.width, height=self.height)
