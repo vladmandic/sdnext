@@ -1809,7 +1809,7 @@ h2 {
 
 .credits-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 40px;
   padding-top: 42px;
 }

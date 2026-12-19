@@ -235,6 +235,10 @@ Download the latest `exe` from [SD.Next Launcher Releases](https://github.com/vl
 
 Start with the [documentation](https://vladmandic.github.io/sdnext-docs/). For feature history and release notes, see the [changelog](https://vladmandic.github.io/sdnext-docs/CHANGELOG/). For a side-by-side overview of image-generation apps, see the [app comparison](https://vladmandic.github.io/sdnext-docs/Compare/). Ask questions on [Discord](https://discord.gg/VjvR2tabEX) or [GitHub Discussions](https://github.com/vladmandic/sdnext/discussions); report bugs through [GitHub Issues](https://github.com/vladmandic/sdnext/issues).
 
+## License
+
+SD.Next is released under the [MIT License](https://github.com/vladmandic/sdnext/blob/master/LICENSE.txt). Models and other third-party assets are governed by their respective licenses and terms.
+
 ### Credits
 
 SD.Next builds on the original codebase from [AUTOMATIC1111 Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) and [HuggingFace Diffusers](https://github.com/huggingface/diffusers).
