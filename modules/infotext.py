@@ -50,7 +50,7 @@ def parse(infotext):
         idx = min(idxs) if len(idxs) > 0 else 0
         res = text[:idx]
         text = text[idx:]
-        res = res.strip("\n").strip()
+        res = res.strip().strip(" ,\n") # legacy inline fields can have comma delimiters
         debug(f'Params extract: keyword="{keyword}" idx={idx} res="{res}"')
         return res, text
 
@@ -76,15 +76,18 @@ def parse(infotext):
     if len(list(params)) == 0:
         params['Prompt'] = infotext
         return params
-    params['Prompt'] = prompt if len(prompt) > 0 else None
-    params['Negative prompt'] = negative if len(negative) > 0 else None
-    if len(template) > 0 and template != params['Prompt']:
-        params['Template'] = template
-    if len(negative_template) > 0 and negative_template != params['Negative prompt']:
-        params['Negative template'] = negative_template
+    # Literal fields take precedence over serialized parameters with the same name.
+    text_fields = {'Prompt': prompt or None, 'Negative prompt': negative or None}
+    if template and template != prompt:
+        text_fields['Template'] = template
+    if negative_template and negative_template != negative:
+        text_fields['Negative template'] = negative_template
+    params.update(text_fields)
     debug(f'Params: {params}')
 
     for key, val in params.copy().items():
+        if key in text_fields:
+            continue
         val = unquote(val).strip(" ,\n").replace('\\\n', '')
         size = re_size.match(val)
         if val.replace('.', '', 1).isdecimal(): # isdigit also accepts superscripts that int() rejects
