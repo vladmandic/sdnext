@@ -2,11 +2,19 @@
 
 ## Update for 2026-12-19
 
-- **Installer**
-  - handle ip-adapters build on python==3.13 and higher
+- **SDNQ**
+  - update to `sdnq==0.3.2`
 - **API**
   - request and response schema validation improvements
   - default params handling improvements
+  - response error codes handling improvements
+- **UI**
+  - rename NudeNet to Nude Detect
+- **Fixes**
+  - infotext: preserve literal quotes in restored prompts, thanks @Jackmeson1s
+  - install: handle ip-adapters build on python==3.13 and higher
+  - inpaint: fit the masked-only mask the same way as the image crop, thanks @HEOJUNFO
+  - outpaint: preserve the final content row and column, thanks @Jackmeson1s
 
 ## Update for 2026-12-18
 

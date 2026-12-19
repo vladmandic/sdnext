@@ -12,7 +12,7 @@ def create_ui(accordion=True):
     def update_ui(checked):
         return gr.update(visible=checked)
 
-    with gr.Accordion('NudeNet', open = False, elem_id='postprocess_nudenet_accordion') if accordion else gr.Group():
+    with gr.Accordion('Nude Detect', open = False, elem_id='postprocess_nudenet_accordion') if accordion else gr.Group():
         with gr.Row():
             copy = gr.Checkbox(label = 'Save copy', value = False)
             metadata = gr.Checkbox(label = 'Update metadata', value = True)
