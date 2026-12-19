@@ -292,8 +292,27 @@ class APIProcess:
     def set_upscalers(self, req: dict):
         reqDict = vars(req)
         script_args = reqDict.pop('script_args', None)
-        reqDict['extras_upscaler_1'] = reqDict.pop('upscaler_1', None)
-        reqDict['extras_upscaler_2'] = reqDict.pop('upscaler_2', None)
+        primary = reqDict.pop('upscaler_1', None)
+        secondary = reqDict.pop('upscaler_2', None)
+        visibility = reqDict['extras_upscaler_2_visibility']
+        if script_args and script_args.get('Upscale'):
+            # run_extras applies script overrides last. Consume the names here so they cannot undo validation.
+            if not isinstance(script_args['Upscale'], dict):
+                raise HTTPException(status_code=400, detail="Invalid Upscale arguments")
+            upscale = script_args['Upscale'].copy()
+            script_args['Upscale'] = upscale
+            primary = upscale.pop('upscaler_1_name', primary)
+            secondary = upscale.pop('upscaler_2_name', secondary)
+            visibility = upscale.get('upscaler_2_visibility', visibility)
+        names = [x.name for x in shared.sd_upscalers]
+        primary = helpers.validate_upscaler_name(primary, names)
+        if primary and primary != 'None' and secondary and secondary != 'None':
+            if not isinstance(visibility, (int, float)) or not 0 <= visibility <= 1:
+                raise HTTPException(status_code=400, detail="Invalid upscaler visibility")
+            if visibility > 0:
+                secondary = helpers.validate_upscaler_name(secondary, names)
+        reqDict['extras_upscaler_1'] = primary
+        reqDict['extras_upscaler_2'] = secondary
         return reqDict, script_args
 
     def extras_single_image_api(self, req: models.ReqProcessImage):
