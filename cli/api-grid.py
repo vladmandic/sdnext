@@ -85,13 +85,19 @@ def merge(images: list[Image.Image], horizontal: bool, labels: list[str] | None 
     w = max([i.size[0] for i in images])
     h = max([i.size[1] for i in images])
     image = Image.new('RGB', size = (cols * w, rows * h), color = 'black')
-    font = ImageFont.truetype('DejaVuSansMono', 1024 // 32)
+    font = None
+    if labels is not None and len(images) == len(labels):
+        font_size = 1024 // 32
+        try:
+            font = ImageFont.truetype('DejaVuSansMono', font_size)
+        except OSError:
+            font = ImageFont.load_default(size=font_size)
     for i, img in enumerate(images):
         x = i % cols * w
         y = i // cols * h
         img.thumbnail((w, h), Image.Resampling.LANCZOS)
         image.paste(img, box=(x, y))
-        if labels is not None and len(images) == len(labels):
+        if font is not None and labels is not None:
             ctx = ImageDraw.Draw(image)
             ctx.text((x + 1, y + 1), labels[i], font = font, fill = (0, 0, 0))
             ctx.text((x, y), labels[i], font = font, fill = (255, 255, 255))
