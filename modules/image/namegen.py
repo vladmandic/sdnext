@@ -205,6 +205,12 @@ class FilenameGenerator:
     def image_hash(self):
         if getattr(self, 'image', None) is None:
             return None
+        # Keep the original JPEG hashes for every mode supported by Pillow 13's JPEG writer.
+        if self.image.mode not in ("1", "L", "RGB", "RGBX", "CMYK", "YCbCr"):
+            image = self.image.copy().convert("RGBA") if self.image.mode in ("P", "PA") else self.image
+            digest = hashlib.sha256(f"{image.mode}:{image.size}:".encode())
+            digest.update(image.tobytes())
+            return digest.hexdigest()[:8]
         import base64
         from io import BytesIO
         buffered = BytesIO()
