@@ -1,6 +1,6 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-19
+## Update for 2026-12-20
 
 - **SDNQ**
   - update to `sdnq==0.3.2`
@@ -11,10 +11,13 @@
 - **UI**
   - rename NudeNet to Nude Detect
 - **Fixes**
-  - infotext: preserve literal quotes in restored prompts, thanks @Jackmeson1s
+  - grid: fallback to system font, thanks @Jackmeson1
+  - infotext: preserve literal quotes and tabs, thanks @Jackmeson1
+  - infotext: expanded handling for image hash generate, thanks @Jackmeson1
   - install: handle ip-adapters build on python==3.13 and higher
   - inpaint: fit the masked-only mask the same way as the image crop, thanks @HEOJUNFO
-  - outpaint: preserve the final content row and column, thanks @Jackmeson1s
+  - outpaint: preserve the final content row and column, thanks @Jackmeson1
+  - pixelart: clamp oversized blocks, thanks @Jackmeson1
 
 ## Update for 2026-12-18
 
@@ -147,7 +150,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 - **Fixes**:
   - api: cache remote motd content instead of fetching it on every request
   - api: cache remote motd fetch instead of blocking every request
-  - api: check relative upload paths under the data directory, thanks @Jackmeson1s
+  - api: check relative upload paths under the data directory, thanks @Jackmeson1
   - api: collapse newlines in client-supplied log entries
   - api: collapse newlines in client-supplied log strings
   - api: do not serve the secrets file through the file endpoint
