@@ -16,7 +16,7 @@ from modules.video_models.video_codecs import is_video_file
 
 
 debug = log.trace if os.environ.get('SD_BROWSER_DEBUG', None) is not None else lambda *args, **kwargs: None
-thumb_cache = {} # (path, mtime) -> content; bounded LRU to limit resident thumbnails
+thumb_cache = {} # file identity and thumbnail options -> content
 thumb_cache_order = []
 thumb_cache_limit = 256
 OPTS_FOLDERS = [
@@ -117,19 +117,21 @@ def register_api(api): # register api
 
     def get_image_thumbnail(filepath, exif: bool = True):
         try:
-            stat_size, stat_mtime = modelstats.stat(filepath)
-            if stat_size < 1024:
+            stat = os.stat(filepath)
+            if stat.st_size < 1024:
                 return {}
-            key = (filepath, stat_mtime, bool(exif))
+            h = shared.opts.extra_networks_card_size
+            fixed_width = shared.opts.browser_fixed_width
+            key = (filepath, stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_size, bool(exif), h, fixed_width)
             if key in thumb_cache: # reuse thumbnail; repeated gallery scrolls re-decode large images otherwise
                 return thumb_cache[key]
-            result = cache_thumb(key, _build_image_thumbnail(filepath, exif, stat_size, stat_mtime))
-            return result
+            result = _build_image_thumbnail(filepath, exif, stat, h, fixed_width)
+            return cache_thumb(key, result) if result else result
         except Exception as e:
             log.error(f'Gallery image failed: file="{filepath}" | Error: {e}')
             return {}
 
-    def _build_image_thumbnail(filepath, exif, stat_size, stat_mtime):
+    def _build_image_thumbnail(filepath, exif, stat, h, fixed_width):
         try:
             with Image.open(filepath) as image:
                 # 1. Grab original dimensions BEFORE draft mode alters them
@@ -140,8 +142,7 @@ def register_api(api): # register api
                 # 2. Extract EXIF data early
                 geninfo = images.read_info_from_image(image)[0] if exif else None
                 # 3. Calculate intended thumbnail size
-                h = shared.opts.extra_networks_card_size
-                w = shared.opts.extra_networks_card_size if shared.opts.browser_fixed_width else max(1, (width * h) // height)
+                w = h if fixed_width else max(1, (width * h) // height)
                 # 4. Apply JPEG Draft Mode which downsamples during load
                 if image.format == "JPEG":
                     image.draft("RGB", (w, h))
@@ -159,8 +160,8 @@ def register_api(api): # register api
                 'data': data_url,
                 'width': width,   # Original width sent to client
                 'height': height, # Original height sent to client
-                'size': stat_size,
-                'mtime': stat_mtime.timestamp() * 1000,
+                'size': stat.st_size,
+                'mtime': (stat.st_mtime_ns // 1_000_000_000) * 1000.0,
             }
             return content
         except Exception as e:
