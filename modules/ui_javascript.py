@@ -94,12 +94,16 @@ def html_css(css: list[str]):
     usercss = os.path.join(data_path, "user.css") if os.path.exists(os.path.join(data_path, "user.css")) else None
 
     if shared.cmd_opts.theme is not None:
-        if shared.cmd_opts.theme.lower().startswith('standard'):
+        # resolve theme type from cmd option; assume ModernUI if type is not specified
+        cmd_theme = shared.cmd_opts.theme.strip()
+        if '/' in cmd_theme:
+            cmd_theme = cmd_theme.split('/', 1)[0]
+        if cmd_theme.lower() == 'standard':
             shared.opts.theme_type = 'Standard'
-        elif shared.cmd_opts.theme.lower().startswith('modern'):
-            shared.opts.theme_type = 'Modern'
-        else:
+        elif cmd_theme.lower() in ('none', 'gradio', 'huggingface'):
             shared.opts.theme_type = 'None'
+        else:
+            shared.opts.theme_type = 'Modern'
 
     if shared.opts.theme_type == 'Standard':
         if shared.opts.gradio_theme == 'Default':

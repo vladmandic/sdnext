@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import git
 from modules import shared, errors
 from modules.logger import log
-from modules.paths import extensions_dir, extensions_builtin_dir
+from modules.paths import extensions_dir, extensions_builtin_dir, script_path
 
 
 extensions: list[Extension] = []
@@ -67,32 +67,56 @@ def temp_disable_extensions():
         'sd-extension-system-info'
     ]
     disabled = []
-    theme_type = shared.cmd_opts.theme if shared.cmd_opts.theme is not None else shared.opts.theme_type
-    theme_name = f'{theme_type.lower()}/{shared.opts.gradio_theme}'
-    if '/' not in theme_name: # set default themes per type
-        if theme_name == 'standard':
-            theme_name = 'standard/black-teal'
-        if theme_name == 'modern':
-            theme_name = 'modern/Default'
-        if theme_name == 'gradio':
-            theme_name = 'gradio/default'
-        if theme_name == 'huggingface':
-            theme_name = 'huggingface/default'
     if not shared.cmd_opts.enso:
         disabled.append('enso')
-    if theme_name.lower().startswith('standard'):
+
+    # resolve UI theme type and name; assume ModernUI theme if type is not specified
+    cmd_theme = shared.cmd_opts.theme.strip() if shared.cmd_opts.theme is not None else None
+    if cmd_theme:
+        if '/' in cmd_theme:
+            theme_type, theme_name = cmd_theme.split('/', 1)
+        elif cmd_theme.lower() in ('standard', 'modern', 'none', 'gradio', 'huggingface'):
+            theme_type, theme_name = cmd_theme, None
+        else:
+            theme_type, theme_name = 'modern', cmd_theme
+    else:
+        theme_type, theme_name = shared.opts.theme_type, shared.opts.gradio_theme
+    theme_type = theme_type.lower()
+
+    # match theme name case-insensitively against available theme files
+    theme_folder = None
+    if theme_type == 'standard':
+        theme_folder = os.path.join(script_path, 'ui', 'css')
+    elif theme_type == 'modern':
+        theme_folder = os.path.join(extensions_builtin_dir, 'sdnext-modernui', 'themes')
+    themes = []
+    if theme_folder is not None and os.path.isdir(theme_folder):
+        themes = [os.path.splitext(f)[0] for f in os.listdir(theme_folder) if f.endswith('.css')]
+    if theme_name and themes:
+        matched = next((x for x in themes if x.casefold() == theme_name.casefold()), None)
+        if matched is not None:
+            theme_name = matched
+
+    if theme_type == 'standard':
         shared.opts.data['theme_type'] = 'Standard'
-        shared.opts.data['gradio_theme'] = theme_name[9:]
+        shared.opts.data['gradio_theme'] = theme_name or 'black-teal'
         disabled.append('sdnext-modernui')
-    elif theme_name.lower().startswith('modern'):
+    elif theme_type == 'modern':
         shared.opts.data['theme_type'] = 'Modern'
-        shared.opts.data['gradio_theme'] = theme_name[7:]
-    elif theme_name.lower().startswith('huggingface') or theme_name.lower().startswith('gradio') or theme_name.lower().startswith('none'):
+        shared.opts.data['gradio_theme'] = theme_name or 'Default'
+    elif theme_type in ('gradio', 'huggingface'):
         shared.opts.data['theme_type'] = 'None'
-        shared.opts.data['gradio_theme'] = theme_name
+        shared.opts.data['gradio_theme'] = f'{theme_type}/{theme_name}' if theme_name else f'{theme_type}/default'
+        disabled.append('sdnext-modernui')
+    elif theme_type == 'none':
+        shared.opts.data['theme_type'] = 'None'
+        if theme_name and theme_name.split('/', 1)[0].lower() in ('gradio', 'huggingface'):
+            shared.opts.data['gradio_theme'] = theme_name
+        else:
+            shared.opts.data['gradio_theme'] = 'gradio/default'
         disabled.append('sdnext-modernui')
     else:
-        log.error(f'UI theme invalid: theme="{theme_name}" available={["standard/*", "modern/*", "none/*"]} fallback="standard/black-teal"')
+        log.error(f'UI theme invalid: theme="{cmd_theme}" available={["standard/*", "modern/*", "none/*"]} fallback="modern/Default"')
         shared.opts.data['theme_type'] = 'Modern'
         shared.opts.data['gradio_theme'] = 'Default'
 

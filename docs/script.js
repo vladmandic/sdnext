@@ -161,3 +161,145 @@ reducedMotion.addEventListener('change', (event) => {
   if (event.matches) setRotationPaused(true);
 });
 setRotationPaused(rotationPaused);
+
+const scriptLists = [
+  {
+    id: 'script-scroll-track',
+    scripts: [
+      { name: 'XYZ Grid', href: 'https://vladmandic.github.io/sdnext-docs/XYZ-Grid/' },
+      { name: 'APG: Adaptive Projected Guidance', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Tag Autocomplete', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'BLIP Diffusion: Controllable Generation and Editing', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Ctrl-X: Controlling Structure and Appearance', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Custom code', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'DemoFusion: High-Resolution Image Generation', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#demofusion' },
+      { name: 'Differential diffusion: Individual Pixel Strength', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Flux Tools', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'IP Adapters', href: 'https://vladmandic.github.io/sdnext-docs/IPAdapter/' },
+      { name: 'IP Instruct', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'InfiniteYou: Flexible Photo Recrafting', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'InstantIR: Image Restoration', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Face: Multiple ID Transfers', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#face-script' },
+      { name: 'Kohya HiRes Fix', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#kohya-hires-fix' },
+      { name: 'LBM: Latent Bridge Matching', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'LEdits: Limitless Image Editing', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Loopback', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Mixture-of-Diffusers: Tile Control', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#mixture-tiling' },
+      { name: 'Mixture Tiling: Scene Composition', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#mixture-tiling' },
+      { name: 'MuLan: Multi Language Prompts', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#mulan' },
+      { name: 'NudeNet', href: 'https://vladmandic.github.io/sdnext-docs/NudeNet/' },
+      { name: 'PixelSmith', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Prompt enhance', href: 'https://vladmandic.github.io/sdnext-docs/Prompt-Enhance/' },
+      { name: 'Prompt matrix', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#prompt-matrix' },
+      { name: 'Prompts from file', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#prompt-from-file' },
+      { name: 'PuLID: ID Customization', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Regional prompting', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#regional-prompting' },
+      { name: 'ResAdapter: Domain Consistent Resolution', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#resadapter' },
+      { name: 'ROCm: Advanced Config', href: 'https://vladmandic.github.io/sdnext-docs/AMD-ROCm/' },
+      { name: 'SLG: Skip Layer Guidance', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'SoftFill: Inpaint with Differential diffusion', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Story mode', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Style Aligned Image Generation', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'T-Gate: Accelerate via Gating Attention', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#t-gate' },
+      { name: 'LayerDiffuse: Transparent Image', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/#layerdiffuse' },
+      { name: 'FreeScale: Tuning-Free Scale Fusion', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'DAAM: Diffusion Attentive Attribution Maps', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'ConsiStory: Consistent Image Generation', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Asymmetric Tiling', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'CeeTeeDees I2I folder batch inference', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Video: ModelScope', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Video: AnimateDiff', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Video: Stable Video Diffusion', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Video: VGen Image-to-Video', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+    ],
+  },
+  {
+    id: 'process-scroll-track',
+    scripts: [
+      { name: 'Detailer', href: 'https://vladmandic.github.io/sdnext-docs/Detailer/' },
+      { name: 'Upscale', href: 'https://vladmandic.github.io/sdnext-docs/Process/' },
+      { name: 'Simple Upscale', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'SD Upscale', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'SD Ultimate Upscale', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'nVidia DLSS', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Remove background', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'NudeNet', href: 'https://vladmandic.github.io/sdnext-docs/NudeNet/' },
+      { name: 'SeedVR', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'KandinskySR', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Watermark', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Color Grading', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'PixelArt', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'HDR', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'HDR: Triple Exposure', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Create Video', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Outpainting', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Outpainting alternative', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+      { name: 'Automatic Color Inpaint', href: 'https://vladmandic.github.io/sdnext-docs/Scripts/' },
+    ],
+  },
+];
+
+scriptLists.forEach(({ id, scripts }) => {
+  const track = document.getElementById(id);
+  if (!track) return;
+  const fragment = document.createDocumentFragment();
+  [0, 1].forEach((copy) => {
+    scripts.forEach((script) => {
+      const item = document.createElement('a');
+      item.textContent = script.name;
+      item.href = script.href;
+      if (copy === 1) {
+        item.setAttribute('aria-hidden', 'true');
+        item.tabIndex = -1;
+      }
+      fragment.appendChild(item);
+    });
+  });
+  track.appendChild(fragment);
+});
+
+// Section titles fly in from the right when they enter the viewport.
+// Hidden state is applied here (not in CSS) so content stays visible without JS.
+if (!reducedMotion.matches) {
+  const revealTargets = document.querySelectorAll('.section-heading > div, .community-copy');
+  if ('IntersectionObserver' in window) {
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.4 });
+    revealTargets.forEach((target) => {
+      const bounds = target.getBoundingClientRect();
+      if (bounds.top < window.innerHeight && bounds.bottom > 0) return; // already visible on load
+      target.classList.add('is-reveal-ready');
+      revealObserver.observe(target);
+    });
+  }
+}
+
+// Card pointer effects: a spotlight follows the cursor inside cards,
+// with a subtle tilt toward the pointer. Skipped for touch and reduced motion.
+const cardPointerQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+if (cardPointerQuery.matches && !reducedMotion.matches) {
+  const interactiveCards = document.querySelectorAll('.feature-card, .model-category-card, .community-card');
+  interactiveCards.forEach((card) => {
+    card.addEventListener('pointermove', (event) => {
+      const bounds = card.getBoundingClientRect();
+      const x = event.clientX - bounds.left;
+      const y = event.clientY - bounds.top;
+      card.style.setProperty('--spot-x', `${x}px`);
+      card.style.setProperty('--spot-y', `${y}px`);
+      card.style.setProperty('--spot-opacity', '1');
+      const tiltX = ((y / bounds.height) - 0.5) * -3;
+      const tiltY = ((x / bounds.width) - 0.5) * 3;
+      card.style.transform = `perspective(900px) rotateX(${tiltX}deg) rotateY(${tiltY}deg) translateY(-2px)`;
+    });
+    card.addEventListener('pointerleave', () => {
+      card.style.setProperty('--spot-opacity', '0');
+      card.style.transform = '';
+    });
+  });
+}

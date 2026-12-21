@@ -1,7 +1,8 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-20
+## Update for 2026-12-21
 
+- Update [SD.Next Home](https://vladmandic.github.io/sdnext/)  
 - **SDNQ**
   - update to `sdnq==0.3.2`
 - **API**
@@ -11,13 +12,18 @@
 - **UI**
   - rename NudeNet to Nude Detect
 - **Fixes**
+  - cli: sdapi use correct endpoints, thanks @Jackmeson1
+  - cli: stop reporting successful interrupts as errors, thanks @Jackmeson1
   - grid: fallback to system font, thanks @Jackmeson1
-  - infotext: preserve literal quotes and tabs, thanks @Jackmeson1
   - infotext: expanded handling for image hash generate, thanks @Jackmeson1
-  - install: handle ip-adapters build on python==3.13 and higher
+  - infotext: preserve literal quotes and tabs, thanks @Jackmeson1
   - inpaint: fit the masked-only mask the same way as the image crop, thanks @HEOJUNFO
+  - install: handle ip-adapters build on python==3.13 and higher
+  - logger: serialize buffered log records as json, thanks @Jackmeson1
   - outpaint: preserve the final content row and column, thanks @Jackmeson1
   - pixelart: clamp oversized blocks, thanks @Jackmeson1
+  - ui: fallback to default theme
+  - vae: case-sensitive handling of models, thanks @Jackmeson1
 
 ## Update for 2026-12-18
 

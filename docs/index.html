@@ -23,6 +23,8 @@
     <meta name="twitter:image:alt" content="SD.Next logo and project description on a dark background with teal accents." />
     <title>SD.Next - Open-source web interface for generating and editing images and video</title>
     <link rel="preconnect" href="https://github.com" crossorigin />
+    <link rel="preconnect" href="https://img.shields.io" crossorigin />
+    <link rel="preconnect" href="https://vladmandic.github.io" crossorigin />
     <link rel="icon" href="https://github.com/vladmandic/sdnext/raw/dev/ui/assets/favicon.png" />
     <link rel="stylesheet" href="style.css" />
     <script src="script.js" defer></script>
@@ -36,10 +38,22 @@
         "description": "A state-of-the-art open-source web interface for generating and editing images and video with a wide range of diffusion models.",
         "image": "https://vladmandic.github.io/sdnext/og-image.png",
         "applicationCategory": "MultimediaApplication",
+        "applicationSubCategory": "Stable Diffusion web interface",
         "operatingSystem": "Windows, Linux, macOS",
         "installUrl": "https://vladmandic.github.io/sdnext-docs/Installation/",
+        "downloadUrl": "https://github.com/vladmandic/sdnext/releases",
         "license": "https://github.com/vladmandic/sdnext/blob/dev/LICENSE.txt",
-        "sameAs": "https://github.com/vladmandic/sdnext"
+        "author": {
+          "@type": "Person",
+          "name": "Vlado Mandic",
+          "url": "https://github.com/vladmandic"
+        },
+        "keywords": "stable diffusion, image generation, video generation, diffusion models, web UI",
+        "sameAs": [
+          "https://github.com/vladmandic/sdnext",
+          "https://vladmandic.github.io/sdnext-docs/",
+          "https://discord.gg/VjvR2tabEX"
+        ]
       }
     </script>
   </head>
@@ -68,12 +82,16 @@
         <a href="#supported-ai-models">Models</a>
         <a href="#supported-platforms-and-hardware">Platforms</a>
         <a href="#getting-started">Getting started</a>
-        <a href="#changelog">Changelog</a>
-        <a href="#docs-search">Search</a>
+        <a href="#built-in-extensions">Extensions</a>
         <a href="#community-and-support">Community</a>
       </nav>
       <div class="header-actions">
-        <a class="header-link" href="https://github.com/vladmandic/sdnext">Code <span aria-hidden="true">↗</span></a>
+        <a class="header-changelog" href="https://vladmandic.github.io/sdnext-docs/CHANGELOG/" aria-label="SD.Next changelog" title="Changelog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l2.5 2.5M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z"></path></svg>
+        </a>
+        <a class="header-github" href="https://github.com/vladmandic/sdnext" aria-label="SD.Next on GitHub" title="SD.Next on GitHub">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"></path></svg>
+        </a>
         <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
           <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
           <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.4A8.8 8.8 0 0 1 8.6 3.8 8.9 8.9 0 1 0 20.2 15.4Z"></path></svg>
@@ -164,56 +182,55 @@
           <p class="section-note">See <a href="#supported-workflows">supported workflows</a> and <a href="https://vladmandic.github.io/sdnext-docs/Platforms/">platform guides</a> for more details.</p>
         </div>
         <div class="feature-grid">
-          <article class="feature-card">
+          <article class="feature-card feature-card-generate">
             <span class="card-number">01</span>
             <span class="feature-icon icon-frame" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="6"></rect><circle cx="12" cy="12" r="2"></circle><path d="m6 24 7-7 5 5 3-3 5 5"></path></svg></span>
             <h3>Generate and edit</h3>
-            <p>Create <strong>images</strong> or <strong>videos</strong> from text or images; <em>edit, inpaint, outpaint, refine, detail</em></p>
-            <div class="card-orbit" aria-hidden="true"></div>
+            <p>Create <strong>images</strong> or <strong>videos</strong> from text or images; <em><a href="https://vladmandic.github.io/sdnext-docs/Features/">edit</a>, <a href="https://vladmandic.github.io/sdnext-docs/Outpaint/">inpaint</a>, <a href="https://vladmandic.github.io/sdnext-docs/Outpaint/">outpaint</a>, <a href="https://vladmandic.github.io/sdnext-docs/Detailer/">detail</a>, <a href="https://vladmandic.github.io/sdnext-docs/Reprocess/">refine</a></em> with <a href="https://vladmandic.github.io/sdnext-docs/Video/">video generation</a></p>
           </article>
-          <article class="feature-card">
+          <article class="feature-card feature-card-guide">
             <span class="card-number">02</span>
             <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3 19 12l9 4-9 4-3 9-4-9-9-4 9-4z"></path></svg></span>
             <h3>Guide generation</h3>
-            <p>Use LoRA, ControlNet, IP-Adapters, and Prompt enhancement</p>
+            <p>Use <a href="https://vladmandic.github.io/sdnext-docs/LoRA/">LoRA</a>, <a href="https://vladmandic.github.io/sdnext-docs/Control-HowTo/">ControlNet</a>, <a href="https://vladmandic.github.io/sdnext-docs/IPAdapter/">IP-Adapters</a>, and <a href="https://vladmandic.github.io/sdnext-docs/Prompt-Enhance/">Prompt enhancement</a></p>
           </article>
-          <article class="feature-card">
+          <article class="feature-card feature-card-enhance">
             <span class="card-number">03</span>
             <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M6 22 22 6l4 4L10 26H6z"></path><path d="m18 10 4 4M5 5v6M2 8h6M24 22v7m-3.5-3.5h7"></path></svg></span>
             <h3>Enhance and process</h3>
-            <p>Caption, Tag, Upscale, Interpolate, Colorize, and adjust images</p>
+            <p><a href="https://vladmandic.github.io/sdnext-docs/Caption/">Caption</a>, Tag, Upscale, Interpolate, Colorize, and adjust images via <a href="https://vladmandic.github.io/sdnext-docs/Process/">image processing</a></p>
           </article>
-          <article class="feature-card feature-card-models">
+          <article class="feature-card feature-card-models feature-card-workbench">
             <span class="card-number">04</span>
             <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 8h22v18H5zM10 4h12v4M10 13h12M10 18h8"></path></svg></span>
             <h3>Work with models</h3>
             <p>Browse <a href="https://vladmandic.github.io/sdnext-docs/Model-Support/">supported models</a>, auto-download from the reference list, or add your own; added models are detected automatically</p>
           </article>
-          <article class="feature-card">
+          <article class="feature-card feature-card-hardware">
             <span class="card-number">05</span>
             <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 4v24M4 16h24M7.5 7.5l17 17m0-17-17 17"></path><circle cx="16" cy="16" r="11"></circle></svg></span>
             <h3>Tune for your hardware</h3>
-            <p>Use <a href="https://github.com/Disty0/sdnq">SDNQ quantization and attention</a> and CPU/GPU offloading to manage memory</p>
+            <p>Use <a href="https://vladmandic.github.io/sdnext-docs/SDNQ-Quantization/">SDNQ quantization and attention</a> and <a href="https://vladmandic.github.io/sdnext-docs/Offload/">memory offloading</a> to manage resources</p>
           </article>
-          <article class="feature-card">
+          <article class="feature-card feature-card-yours">
             <span class="card-number">06</span>
             <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="4" y="5" width="24" height="17" rx="3"></rect><path d="M12 27h8m-4-5v5M10 10h12"></path></svg></span>
             <h3>Make it yours</h3>
-            <p>Choose from multiple <a href="https://vladmandic.github.io/sdnext-docs/Themes/">themes</a> and interface <a href="https://vladmandic.github.io/sdnext-docs/Dev-Locale">languages</a>, on <strong>desktop</strong> or <strong>mobile</strong></p>
+            <p>Choose from multiple <a href="https://vladmandic.github.io/sdnext-docs/Themes/">themes</a> and interface <a href="https://vladmandic.github.io/sdnext-docs/Dev-Locale/">languages</a>, on <strong>desktop</strong> or <strong>mobile</strong></p>
           </article>
-          <article class="feature-card feature-card-update">
+          <article class="feature-card feature-card-update feature-card-current">
             <span class="card-number">07</span>
             <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M27 11a11 11 0 0 0-19-4L5 10m0-6v6h6M5 21a11 11 0 0 0 19 4l3-3m0 6v-6h-6"></path></svg></span>
             <h3>Stay current</h3>
-            <p>The built-in installer manages dependencies and updates</p>
+            <p>The built-in installer manages dependencies and <a href="https://vladmandic.github.io/sdnext-docs/Update/">updates</a></p>
           </article>
-          <article class="feature-card">
+          <article class="feature-card feature-card-chat">
             <span class="card-number">08</span>
             <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 6h22v17H14l-7 5v-5H5z"></path><path d="M10 12h12m-12 5h8"></path></svg></span>
             <h3>Chat and sessions</h3>
             <p>Use conversational commands, persistent sessions, and snapshots for image generation and post-processing in <a href="https://vladmandic.github.io/sdnext-docs/Chat/">Chat</a></p>
           </article>
-          <article class="feature-card">
+          <article class="feature-card feature-card-api">
             <span class="card-number">09</span>
             <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="m11 9-6 7 6 7m10-14 6 7-6 7m-3-18-4 22"></path></svg></span>
             <h3>Automate and integrate</h3>
@@ -222,7 +239,7 @@
         </div>
       </section>
 
-      <section class="workflow-section section-space" id="supported-workflows">
+      <section class="workflow-section section-soft section-space" id="supported-workflows">
         <div class="section-shell">
           <div class="section-heading">
             <div>
@@ -232,12 +249,12 @@
             <p class="section-note">Extend workflows with custom scripts and extensions.</p>
           </div>
           <div class="workflow-list">
-            <article><span>01</span><div><h3>Generate</h3><p>Text-to-image, image-to-image, text-to-video, and image-to-video.</p></div><b aria-hidden="true">↗</b></article>
-            <article><span>02</span><div><h3>Edit</h3><p>Image editing, inpainting, outpainting, detailer, and hires/refine.</p></div><b aria-hidden="true">↗</b></article>
-            <article><span>03</span><div><h3>Guide</h3><p>LoRA, ControlNet, IP-Adapters, and prompt enhancement.</p></div><b aria-hidden="true">↗</b></article>
-            <article><span>04</span><div><h3>Caption</h3><p>Captioning and tagging.</p></div><b aria-hidden="true">↗</b></article>
-            <article><span>05</span><div><h3>Process</h3><p>Upscaling, interpolation, colorization, and filters.</p></div><b aria-hidden="true">↗</b></article>
-            <article><span>06</span><div><h3>Queue</h3><p>Schedule tasks or add them to the queue.</p></div><b aria-hidden="true">↗</b></article>
+            <article><span class="workflow-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3 19 12l9 4-9 4-3 9-4-9-9-4 9-4z"></path></svg></span><div><h3><a href="https://vladmandic.github.io/sdnext-docs/Getting-Started/">Generate</a></h3><p>Text-to-image, image-to-image, text-to-video, and image-to-video.</p></div><b aria-hidden="true">↗</b></article>
+            <article><span class="workflow-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M6 22 22 6l4 4L10 26H6z"></path><path d="m18 10 4 4M5 5v6M2 8h6M24 22v7m-3.5-3.5h7"></path></svg></span><div><h3><a href="https://vladmandic.github.io/sdnext-docs/Features/">Edit</a></h3><p>Image editing, <a href="https://vladmandic.github.io/sdnext-docs/Outpaint/">outpainting</a>, <a href="https://vladmandic.github.io/sdnext-docs/Detailer/">detailer</a>, and hires/refine.</p></div><b aria-hidden="true">↗</b></article>
+            <article><span class="workflow-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="12" cy="12" r="6"></circle><circle cx="21" cy="20" r="8"></circle><path d="m16.5 16.5 9 9"></path></svg></span><div><h3><a href="https://vladmandic.github.io/sdnext-docs/Networks/">Guide</a></h3><p>LoRA, ControlNet, IP-Adapters, and prompt enhancement.</p></div><b aria-hidden="true">↗</b></article>
+            <article><span class="workflow-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 6h22v17H14l-7 5v-5H5z"></path><path d="M10 12h12m-12 5h8"></path></svg></span><div><h3><a href="https://vladmandic.github.io/sdnext-docs/Caption/">Caption</a></h3><p>Captioning and tagging.</p></div><b aria-hidden="true">↗</b></article>
+            <article><span class="workflow-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="14" cy="14" r="8"></circle><path d="m20 20 7 7"></path><path d="M14 10v8M10 14h8"></path></svg></span><div><h3><a href="https://vladmandic.github.io/sdnext-docs/Process/">Process</a></h3><p>Upscaling, interpolation, colorization, and filters.</p></div><b aria-hidden="true">↗</b></article>
+            <article><span class="workflow-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"></circle><path d="M16 9v7l5 4"></path></svg></span><div><h3><a href="https://vladmandic.github.io/sdnext-docs/Scheduler/">Queue</a></h3><p>Schedule tasks or add them to the queue.</p></div><b aria-hidden="true">↗</b></article>
           </div>
         </div>
       </section>
@@ -246,7 +263,7 @@
         <div class="models-copy">
           <p class="eyebrow">03 / Supported AI Models</p>
           <h2>Supported AI Models</h2>
-          <p>SD.Next supports a broad and regularly updated range of models. See the <a href="https://vladmandic.github.io/sdnext-docs/Model-Support/">supported models</a> and <a href="https://vladmandic.github.io/sdnext-docs/Models/">model specifications</a>.</p>
+          <p>SD.Next supports a broad and regularly updated range of models. See the <a href="https://vladmandic.github.io/sdnext-docs/Model-Support/">supported models</a> and <a href="https://vladmandic.github.io/sdnext-docs/Models/">model specifications</a>. Learn how to validate, convert, and download models in the <a href="https://vladmandic.github.io/sdnext-docs/Models-Tab/">Models tab</a> guide, and check <a href="https://vladmandic.github.io/sdnext-docs/Gated/">gated access</a> for models that require approval.</p>
           <a class="text-link" href="https://vladmandic.github.io/sdnext-docs/Model-Support/">Supported models <span aria-hidden="true">↗</span></a>
         </div>
         <div class="model-art" aria-hidden="true">
@@ -340,7 +357,7 @@
               <h3>Video</h3>
               <span class="model-category-count">5 families</span>
             </div>
-            <p class="model-category-description">Popular open-weight, self-hosted video families in SD.Next's video registry.</p>
+            <p class="model-category-description">Popular open-weight, self-hosted video families in SD.Next's video registry; see the <a href="https://vladmandic.github.io/sdnext-docs/Video/">video guide</a> for recommendations and limitations.</p>
             <ul class="model-family-list">
               <li><a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">MiniMax H3</a></li>
               <li><a href="https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers">WAN Video</a></li>
@@ -381,7 +398,7 @@
         </div>
       </section>
 
-      <section class="platform-section section-space" id="supported-platforms-and-hardware">
+      <section class="platform-section section-soft section-space" id="supported-platforms-and-hardware">
         <div class="section-shell">
           <div class="section-heading">
             <div>
@@ -390,36 +407,46 @@
             </div>
             <p class="section-note">SD.Next supports a range of hardware, with GPU acceleration and CPU-only execution.</p>
           </div>
-          <div class="platform-grid">
-            <article><span class="platform-mark">01</span><h3>nVidia</h3><p>GPUs using <strong>CUDA</strong> libraries on both <em>Windows and Linux</em></p></article>
-            <article><span class="platform-mark">02</span><h3>AMD ROCm</h3><p>GPUs using <strong>ROCm</strong> libraries on both <em>Linux and Windows</em></p></article>
-            <article><span class="platform-mark">03</span><h3>AMD ZLUDA</h3><p>GPUs on Windows using <strong>ZLUDA</strong> libraries</p></article>
-            <article><span class="platform-mark">04</span><h3>Intel Arc</h3><p>GPUs using <strong>OneAPI</strong> with <em>IPEX XPU</em> libraries on both <em>Windows and Linux</em></p></article>
-            <article><span class="platform-mark">05</span><h3>OpenVINO</h3><p>Any <em>CPU/GPU</em> or device compatible with <strong>OpenVINO</strong> libraries on both <em>Windows and Linux</em></p></article>
-            <article><span class="platform-mark">06</span><h3>Apple Silicon</h3><p><em>Apple M1/M2</em> on <em>macOS</em> using built-in support in Torch with <strong>MPS</strong> optimizations</p></article>
+          <div class="feature-grid">
+            <article class="feature-card platform-card-nvidia">
+              <span class="card-number">01</span>
+              <h3><a href="https://vladmandic.github.io/sdnext-docs/nVidia/">nVidia</a></h3>
+              <p>GPUs using <strong>CUDA</strong> libraries on both <em>Windows and Linux</em></p>
+            </article>
+            <article class="feature-card platform-card-amd">
+              <span class="card-number">02</span>
+              <h3><a href="https://vladmandic.github.io/sdnext-docs/AMD-ROCm/">AMD ROCm</a></h3>
+              <p>GPUs using <strong>ROCm</strong> libraries on both <em>Linux and Windows</em></p>
+            </article>
+            <article class="feature-card platform-card-amd">
+              <span class="card-number">03</span>
+              <h3><a href="https://vladmandic.github.io/sdnext-docs/ZLUDA/">AMD ZLUDA</a></h3>
+              <p>GPUs on Windows using <strong>ZLUDA</strong> libraries</p>
+            </article>
+            <article class="feature-card platform-card-intel">
+              <span class="card-number">04</span>
+              <h3><a href="https://vladmandic.github.io/sdnext-docs/Intel-ARC/">Intel Arc</a></h3>
+              <p>GPUs using <strong>OneAPI</strong> with <em>IPEX XPU</em> libraries on both <em>Windows and Linux</em></p>
+            </article>
+            <article class="feature-card platform-card-openvino">
+              <span class="card-number">05</span>
+              <h3><a href="https://vladmandic.github.io/sdnext-docs/OpenVINO/">OpenVINO</a></h3>
+              <p>Any <em>CPU/GPU</em> or device compatible with <strong>OpenVINO</strong> libraries on both <em>Windows and Linux</em></p>
+            </article>
+            <article class="feature-card platform-card-apple">
+              <span class="card-number">06</span>
+              <h3><a href="https://vladmandic.github.io/sdnext-docs/MacOS-Python/">Apple Silicon</a></h3>
+              <p><em>Apple M1/M2</em> on <em>macOS</em> using built-in support in Torch with <strong>MPS</strong> optimizations</p>
+            </article>
           </div>
           <p class="docker-link">Plus <strong>Docker</strong> container recipes for: <a href="https://vladmandic.github.io/sdnext-docs/Docker/">CUDA, ROCm, Intel IPEX and OpenVINO</a></p>
-        </div>
-      </section>
-
-      <section class="video-section section-shell section-space" id="video">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">05 / Video</p>
-            <h2>SD.Next Screenshot Video</h2>
-          </div>
-        </div>
-        <div class="demo-video-window">
-          <video controls preload="metadata" playsinline poster="https://github.com/user-attachments/assets/97536dca-3d0d-4fcd-80ba-7cdd4dad47b1" aria-label="SD.Next Screenshot Video">
-            <source src="https://github.com/user-attachments/assets/3cdf8066-e708-40e1-8dae-79de88b8022b" type="video/mp4" />
-          </video>
         </div>
       </section>
 
       <section class="getting-started-section section-space" id="getting-started">
         <div class="section-shell getting-started-layout">
           <div class="getting-started-copy">
-            <p class="eyebrow">06 / Getting started</p>
+            <p class="eyebrow">05 / Getting started</p>
             <h2>Getting started</h2>
             <p>Follow the <a href="https://vladmandic.github.io/sdnext-docs/Installation/">installation guide</a> for prerequisites and platform-specific setup. Once installed, follow the <a href="https://vladmandic.github.io/sdnext-docs/Getting-Started/">Getting Started guide</a> to generate your first image. For advanced options, see <a href="https://vladmandic.github.io/sdnext-docs/Advanced-Install/">advanced installation</a> and <a href="https://vladmandic.github.io/sdnext-docs/CLI-Arguments/">command-line arguments</a>. There is also an <a href="https://www.youtube.com/watch?v=nWTnTyFTuAs">installation walkthrough</a>.</p>
             <div class="platform-guides">
@@ -475,14 +502,75 @@ export PYTHON=$(which python3.12)
         </div>
       </section>
 
-      <section class="changelog-section section-shell section-space" id="changelog">
-        <div class="changelog-window">
-          <div class="changelog-window-head">
-            <span>CHANGELOG.md</span>
-            <a href="https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md">Open full changelog <span aria-hidden="true">↗</span></a>
+      <section class="video-section section-soft section-space" id="video">
+        <div class="section-shell">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">06 / Video</p>
+              <h2>UI Walkthrough</h2>
+            </div>
           </div>
-          <div class="changelog-frame">
-            <iframe src="https://vladmandic.github.io/sdnext-docs/CHANGELOG/" title="SD.Next changelog" loading="lazy" referrerpolicy="no-referrer"></iframe>
+          <div class="demo-video-window">
+            <video controls preload="metadata" playsinline poster="https://github.com/user-attachments/assets/97536dca-3d0d-4fcd-80ba-7cdd4dad47b1" aria-label="SD.Next Screenshot Video">
+              <source src="https://github.com/user-attachments/assets/3cdf8066-e708-40e1-8dae-79de88b8022b" type="video/mp4" />
+            </video>
+          </div>
+        </div>
+      </section>
+
+      <section class="changelog-section section-space" id="changelog">
+        <div class="section-shell">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">07 / Changelog</p>
+              <h2>Changelog</h2>
+            </div>
+            <p class="section-note">Recent feature history and release notes.</p>
+          </div>
+          <div class="changelog-window">
+            <div class="changelog-window-head">
+              <span>CHANGELOG.md</span>
+              <a href="https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md">Open full changelog <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="changelog-frame">
+              <iframe src="https://vladmandic.github.io/sdnext-docs/CHANGELOG/" title="SD.Next changelog" loading="lazy" referrerpolicy="no-referrer"></iframe>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="extensions-section section-soft section-space" id="built-in-extensions">
+        <div class="section-shell">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">08 / Built-in Extensions</p>
+              <h2>Built-in Extensions</h2>
+            </div>
+            <p class="section-note">Enable scripts from the Scripts dropdown; see the <a href="https://vladmandic.github.io/sdnext-docs/Scripts/">Scripts</a> guide for details.</p>
+          </div>
+          <div class="extensions-grid">
+            <article class="model-category-card">
+              <div class="model-category-header">
+                <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M6 22 22 6l4 4L10 26H6z"></path><path d="m18 10 4 4M5 5v6M2 8h6"></path></svg></span>
+                <h3>Process scripts</h3>
+                <span class="model-category-count">19 scripts</span>
+              </div>
+              <p class="model-category-description">Post-processing tools from the Process tab, including upscaling, restoration, and color tools.</p>
+              <div class="script-scroll">
+                <div class="script-scroll-track" id="process-scroll-track"></div>
+              </div>
+            </article>
+            <article class="model-category-card">
+              <div class="model-category-header">
+                <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3 19 12l9 4-9 4-3 9-4-9-9-4 9-4z"></path></svg></span>
+                <h3>Generation scripts</h3>
+                <span class="model-category-count">45 scripts</span>
+              </div>
+              <p class="model-category-description">Generation and prompting scripts that extend the standard pipeline with additional control.</p>
+              <div class="script-scroll">
+                <div class="script-scroll-track" id="script-scroll-track"></div>
+              </div>
+            </article>
           </div>
         </div>
       </section>
@@ -490,7 +578,7 @@ export PYTHON=$(which python3.12)
       <section class="community-section section-shell section-space" id="community-and-support">
         <div class="community-card">
           <div class="community-copy">
-            <p class="eyebrow">07 / Community and Support</p>
+            <p class="eyebrow"><svg class="eyebrow-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 6h22v17H14l-7 5v-5H5z"></path><path d="M10 12h12m-12 5h8"></path></svg> 09 / Community and Support</p>
             <h2>Community and Support</h2>
             <p>Start with the <a href="https://vladmandic.github.io/sdnext-docs/">documentation</a>. For feature history and release notes, see the <a href="https://vladmandic.github.io/sdnext-docs/CHANGELOG/">changelog</a>. For a side-by-side overview of image-generation apps, see the <a href="https://vladmandic.github.io/sdnext-docs/Compare/">app comparison</a>. Ask questions on <a href="https://discord.gg/VjvR2tabEX">Discord</a> or <a href="https://github.com/vladmandic/sdnext/discussions">GitHub Discussions</a>; report bugs through <a href="https://github.com/vladmandic/sdnext/issues">GitHub Issues</a>.</p>
             <div class="community-actions">
@@ -504,7 +592,7 @@ export PYTHON=$(which python3.12)
           </div>
         </div>
         <div class="credits-row">
-          <div><h3>Legal</h3><p>SD.Next is released under the <a href="https://github.com/vladmandic/sdnext/blob/master/LICENSE.txt">MIT License</a>. Models and other third-party assets are governed by their respective licenses and terms, and their use is subject to local laws.</p></div>
+          <div><h3>Legal</h3><p>SD.Next is released under the <a href="https://github.com/vladmandic/sdnext/blob/dev/LICENSE.txt">Apache License 2.0</a>. Models and other third-party assets are governed by their respective licenses and terms, and their use is subject to local laws.</p></div>
           <div><h3>Contributing</h3><p>See <a href="https://vladmandic.github.io/sdnext-docs/Dev-Home/">Dev Home</a> for development and contribution guidelines.</p></div>
           <div><h3>Credits</h3><p>SD.Next builds on the original codebase from <a href="https://github.com/AUTOMATIC1111/stable-diffusion-webui">AUTOMATIC1111 Stable Diffusion WebUI</a> and <a href="https://github.com/huggingface/diffusers">HuggingFace Diffusers</a>.</p></div>
         </div>
@@ -516,8 +604,8 @@ export PYTHON=$(which python3.12)
         <img src="https://github.com/vladmandic/sdnext/raw/dev/ui/assets/logo-transparent.png" alt="" decoding="async" />
         <span>SD.Next</span>
       </a>
-      <p>SD.Next</p>
-      <div><a href="https://github.com/vladmandic/sdnext">Code</a><a href="https://vladmandic.github.io/sdnext-docs/">Docs</a><a href="https://github.com/vladmandic/sdnext/wiki">Wiki</a></div>
+      <p>Open source · released under the <a href="https://github.com/vladmandic/sdnext/blob/dev/LICENSE.txt">Apache License 2.0</a> · made by Vlad Mandic and contributors</p>
+      <div><a href="https://github.com/vladmandic/sdnext">Code</a><a href="https://vladmandic.github.io/sdnext-docs/">Docs</a><a href="https://vladmandic.github.io/sdnext-docs/CHANGELOG/">Changelog</a></div>
     </footer>
   </body>
 </html>

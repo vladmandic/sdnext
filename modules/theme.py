@@ -67,8 +67,10 @@ def list_locales():
 
 
 @lru_cache(maxsize=1024)
-def list_themes():
-    if opts.theme_type.lower() == 'none':
+def list_themes(theme_type: str | None = None):
+    if theme_type is None:
+        theme_type = opts.theme_type
+    if theme_type.lower() == 'none':
         gradio = ["gradio/default", "gradio/base", "gradio/glass", "gradio/monochrome", "gradio/soft"]
         huggingface = refresh_themes(no_update=True)
         huggingface = {x['id'] for x in huggingface if x['status'] == 'RUNNING' and 'test' not in x['id'].lower()}
@@ -90,21 +92,32 @@ def list_themes():
             themes.append('modern/Default')
         themes = sorted(themes)
     else:
-        log.error(f'UI themes: type={opts.theme_type} unknown')
+        log.error(f'UI themes: type={theme_type} unknown')
         themes = []
     return themes
 
 
+def match_theme(theme_name: str, themes: list[str]):
+    # match UI theme name ignoring case
+    return next((x for x in themes if x.casefold() == theme_name.casefold()), None)
+
+
 def reload_gradio_theme(_opts, _cmd_opts):
     global opts, gradio_theme # pylint: disable=global-statement
-    if _opts is not None:
-        opts = _opts
+    # resolve theme from cmd options only when present, otherwise use the persisted options
+    # passed by the caller; do not replace the namespace here so theme option updates are not lost
+    opts = _opts if _opts is not None else opts
     if _cmd_opts is not None:
         if _cmd_opts.theme is not None:
-            if '/' in _cmd_opts.theme:
-                opts.theme_type, opts.gradio_theme = _cmd_opts.theme.split('/', 1)
+            cmd_theme = _cmd_opts.theme.strip()
+            if '/' in cmd_theme:
+                opts.theme_type, opts.gradio_theme = cmd_theme.split('/', 1)
+            elif cmd_theme.lower() in ('standard', 'modern', 'none', 'gradio', 'huggingface'):
+                opts.theme_type = cmd_theme
             else:
-                opts.theme_type = _cmd_opts.theme
+                # assume ModernUI theme if type is not specified
+                opts.theme_type = 'modern'
+                opts.gradio_theme = cmd_theme
     theme_name = opts.gradio_theme
     default_font_params: FontParams = {
         'font':['Helvetica', 'ui-sans-serif', 'system-ui', 'sans-serif'],
@@ -112,7 +125,10 @@ def reload_gradio_theme(_opts, _cmd_opts):
     }
     gradio_theme = gr.themes.Base(**default_font_params)
     available_themes = list_themes()
-    if theme_name not in available_themes:
+    matched_theme = match_theme(theme_name, available_themes)
+    if matched_theme is not None:
+        theme_name = matched_theme # normalize theme name case
+    else:
         # log.error(f'UI theme invalid: type={opts.theme_type} theme="{theme_name}"')
         if opts.theme_type.lower() == 'standard':
             theme_name = 'black-teal'
