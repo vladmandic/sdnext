@@ -232,8 +232,13 @@ def get_version() -> str | None:
                 # hipconfig requires Perl
                 return os.path.basename(environment.path) or os.path.basename(os.path.dirname(environment.path))
             else:
-                result, _ = run(["hipconfig", "--version"], cwd=os.path.join(environment.path, 'bin'))
-                arr = result.stdout.split(".")
+                if os.path.exists(os.path.join(environment.path, ".info/version")):
+                    with open(os.path.join(environment.path, ".info/version"), "r", encoding="utf-8") as f:
+                        result = f.read().strip()
+                else:
+                    result, _ = run(["hipconfig", "--version"], cwd=os.path.join(environment.path, 'bin'))
+                    result = result.stdout
+                arr = result.split(".")
                 return f'{arr[0]}.{arr[1]}' if len(arr) >= 2 else None
         elif isinstance(environment, PythonPackageEnvironment):
             # If rocm-sdk package is installed, the hip library may be used by PyTorch.
