@@ -1643,6 +1643,23 @@ def install_requirements():
     ts('requirements', t_start)
 
 
+# intel/llvm#22853: persistent cache crashes on first JIT with intel-sycl-rt<2026.3.0
+def set_sycl_cache():
+    if 'SYCL_CACHE_PERSISTENT' in os.environ:
+        return
+    sycl_rt = package_version('intel-sycl-rt')
+    persistent = True
+    if sycl_rt is not None:
+        try:
+            from packaging.version import Version
+            persistent = Version(sycl_rt) >= Version('2026.3.0')
+        except Exception:
+            pass
+    os.environ['SYCL_CACHE_PERSISTENT'] = '1' if persistent else '0'
+    if not persistent:
+        log.warning(f'SYCL: persistent cache disabled: intel-sycl-rt={sycl_rt} is affected by intel/llvm#22853; upgrade to >=2026.3.0 or set SYCL_CACHE_PERSISTENT=1 to override')
+
+
 # set environment variables controlling the behavior of various libraries
 def set_environment():
     log.debug('Setting environment tuning')
@@ -1670,7 +1687,7 @@ def set_environment():
     os.environ.setdefault('RUNAI_STREAMER_LOG_LEVEL', 'DEBUG' if os.environ.get('SD_LOAD_DEBUG') else 'WARNING')
     os.environ.setdefault('RUNAI_STREAMER_MEMORY_LIMIT', '-1')
     os.environ.setdefault('SAFETENSORS_FAST_GPU', '1')
-    os.environ.setdefault('SYCL_CACHE_PERSISTENT', '1')
+    set_sycl_cache()
     os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '2')
     os.environ.setdefault('TF_ENABLE_ONEDNN_OPTS', '0')
     os.environ.setdefault('TOKENIZERS_PARALLELISM', '0')
