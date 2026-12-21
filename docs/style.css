@@ -1577,10 +1577,6 @@ h2 {
   line-height: 1.6;
 }
 
-.extensions-section {
-  /* borders handled by .section-soft */
-}
-
 .extensions-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1840,10 +1836,6 @@ h2 {
   bottom: 18%;
   left: 25%;
   color: var(--accent-blue);
-}
-
-.platform-section {
-  /* borders handled by .section-soft */
 }
 
 .platform-grid {
