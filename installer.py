@@ -883,9 +883,9 @@ def install_cuda():
     log.info('CUDA: nVidia toolkit detected')
     ts('cuda', t_start)
     if args.use_nightly:
-        cmd = os.environ.get('TORCH_COMMAND', '--upgrade --pre torch torchvision --index-url https://download.pytorch.org/whl/nightly/cu132 --extra-index-url https://download.pytorch.org/whl/nightly/cu130')
+        cmd = os.environ.get('TORCH_COMMAND', '--upgrade --pre torch torchvision --index-url https://download.pytorch.org/whl/nightly/cu132 --extra-index-url https://download.pytorch.org/whl/nightly/cu135')
     else:
-        cmd = os.environ.get('TORCH_COMMAND', 'torch==2.15.0+cu132 torchvision==0.29.2+cu132 --index-url https://download.pytorch.org/whl/cu132')
+        cmd = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+cu132 torchvision==0.29.2+cu132 --index-url https://download.pytorch.org/whl/cu132')
     return cmd
 
 
@@ -1657,7 +1657,7 @@ def set_sycl_cache():
             pass
     os.environ['SYCL_CACHE_PERSISTENT'] = '1' if persistent else '0'
     if not persistent:
-        log.warning(f'SYCL: persistent cache disabled: intel-sycl-rt={sycl_rt} is affected by intel/llvm#22853; upgrade to >=2026.3.0 or set SYCL_CACHE_PERSISTENT=1 to override')
+        log.warning(f'XPU: intel-sycl-rt detected={sycl_rt} required=2026.3.0 persistent cache disabled')
 
 
 # set environment variables controlling the behavior of various libraries

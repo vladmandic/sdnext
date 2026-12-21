@@ -3,8 +3,12 @@
 ## Update for 2026-12-21
 
 - Update [SD.Next Home](https://vladmandic.github.io/sdnext/)  
-- **SDNQ**
-  - update to `sdnq==0.3.2`
+- **Compute**
+  - update **CUDA** to `torch==2.16.0` with `cuda==13.2`
+  - update **CUDA/Nighly** to `torch==nightly` with `cuda==13.5`
+  - update **ROCm/Linux** to `torch==2.16.0` with `rocm==10.2`
+  - update **OpenVINO** to `torch==2.16.0` with `openvino==2026.5.1`
+  - update **SDNQ**to `sdnq==0.3.2`
 - **API**
   - request and response schema validation improvements
   - default params handling improvements
@@ -22,8 +26,10 @@
   - logger: serialize buffered log records as json, thanks @Jackmeson1
   - outpaint: preserve the final content row and column, thanks @Jackmeson1
   - pixelart: clamp oversized blocks, thanks @Jackmeson1
+  - rocm: correct rocm version detection on linux
   - ui: fallback to default theme
   - vae: case-sensitive handling of models, thanks @Jackmeson1
+  - xpu: handle persistent cache with intel-sycl-rt, thanks @lslusarczyk
 
 ## Update for 2026-12-18
 
