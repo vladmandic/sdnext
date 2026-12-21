@@ -99,29 +99,30 @@ def check_imagecodecs_capabilities() -> tuple[str, dict[str, bool]]:
     return version, capabilities
 
 
-def write_encoded_file(fn: str, encoded: bytes, exif_bytes: bytes | None, fmt: str) -> None:
-    if not encoded:
-        raise RuntimeError(f"fmt={fmt} empty encoded buffer")
-    if fmt == 'JXL':
-        encoded = jxl_build_container(encoded, exif_bytes)
-    elif fmt == 'AVIF':
-        encoded = avif_build_container(encoded, exif_bytes)
+def write_encoded_file(fn: str | bytes | os.PathLike, encoded: bytes, exif_bytes: bytes | None, fmt: str) -> None:
     with open(fn, 'wb') as f:
         f.write(encoded)
     if exif_bytes and fmt in {'JPEG', 'WEBP'}:
         import piexif
-        piexif.insert(exif_bytes, fn)
+        piexif.insert(exif_bytes, os.fspath(fn))
+    if debug_enabled:
+        log.trace(f'Save: fmt={fmt} bytes={len(encoded)}')
 
 
 def save_image_max(image, fn, fmt, exifinfo='', pnginfo=None, metadata=True, raw=None, lossless=False) -> None:
-    _, capabilities = check_imagecodecs_capabilities()
-    import imagecodecs
     fmt = (fmt or 'PNG').upper()
     if fmt == 'JPG':
         fmt = 'JPEG'
     elif fmt == 'JPEG2000':
         fmt = 'JP2'
 
+    encoded, exif_bytes = encode_image_max(image, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, lossless=lossless)
+    write_encoded_file(fn, encoded, exif_bytes, fmt)
+
+
+def encode_image_max(image, fmt, exifinfo='', pnginfo=None, metadata=True, raw=None, lossless=False) -> tuple[bytes, bytes | None]:
+    _, capabilities = check_imagecodecs_capabilities()
+    import imagecodecs
     pixels = image_to_float(image, raw=raw)
     stats = analyze_sdr_quality(pixels)
     log.debug(f'Image analysis: {stats}')
@@ -196,6 +197,10 @@ def save_image_max(image, fn, fmt, exifinfo='', pnginfo=None, metadata=True, raw
         raise ValueError(f"Image: fmt={fmt} unsupported format")
 
     exif_bytes = build_exif_bytes(exifinfo=exifinfo, metadata=metadata)
-    write_encoded_file(fn, encoded, exif_bytes, fmt)
-    if debug_enabled:
-        log.trace(f'Save: fmt={fmt} bytes={len(encoded)}')
+    if not encoded:
+        raise RuntimeError(f"fmt={fmt} empty encoded buffer")
+    if fmt == 'JXL':
+        encoded = jxl_build_container(encoded, exif_bytes)
+    elif fmt == 'AVIF':
+        encoded = avif_build_container(encoded, exif_bytes)
+    return encoded, exif_bytes

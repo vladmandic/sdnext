@@ -6,6 +6,7 @@ import queue
 import datetime as dt
 import threading
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 from PIL import Image
 from modules import shared, script_callbacks, errors, paths
@@ -70,6 +71,11 @@ def append_save_log(filename: str, exifinfo: str):
     log.info(f'Save: json="{fn}" records={idx + 1}')
 
 
+@lru_cache(maxsize=64)
+def _warn_save_fallback(fmt, reason):
+    log.warning(f'Save: fmt={fmt} using standard encoder ({reason}), HDR and maximum bit depth are not guaranteed')
+
+
 def save_image_to_file(image, fn, image_format, exifinfo='', pnginfo=None, metadata=True, raw=None, lossless:bool|None=None):
     fmt = (image_format or 'PNG').upper()
     if fmt == 'JPG':
@@ -78,13 +84,22 @@ def save_image_to_file(image, fn, image_format, exifinfo='', pnginfo=None, metad
         fmt = 'JP2'
     lossless = shared.opts.image_lossless if lossless is None else lossless
 
-    if shared.opts.image_advanced:
-        from modules.image.save_max import save_image_max
-        save_image_max(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, lossless=lossless)
-    else:
-        from modules.image.save_std import save_image_std
-        save_image_std(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, lossless=lossless)
-
+    if shared.opts.image_advanced and isinstance(fn, (str, bytes, os.PathLike)):
+        try:
+            from modules.image.save_max import check_imagecodecs_capabilities, encode_image_max, write_encoded_file
+            _, capabilities = check_imagecodecs_capabilities()
+            if not capabilities.get(fmt) and not (fmt == 'JPEG' and shared.opts.image_max_hdr and capabilities.get('UltraHDR')):
+                raise RuntimeError('advanced encoder unavailable')
+            encoded, exif_bytes = encode_image_max(image, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, lossless=lossless)
+        except Exception as e:
+            _warn_save_fallback(fmt, f'{type(e).__name__}: {e}')
+        else:
+            write_encoded_file(fn, encoded, exif_bytes, fmt)
+            return image
+    elif shared.opts.image_advanced:
+        _warn_save_fallback(fmt, 'advanced encoder requires a file path')
+    from modules.image.save_std import save_image_std
+    save_image_std(image, fn, fmt, exifinfo=exifinfo, pnginfo=pnginfo, metadata=metadata, raw=raw, lossless=lossless)
     return image
 
 
@@ -134,7 +149,7 @@ def atomically_save_image():
                 size = os.path.getsize(fn) if os.path.exists(fn) else 0
                 what = 'grid' if is_grid else 'image'
                 method = 'imagecodecs' if shared.opts.image_advanced else 'pil'
-                log.info(f'Save: {what}="{fn}" type={image_format} width={image.width} height={image.height} size={size} depth={shared.opts.image_max_depth} hdr={shared.opts.image_max_hdr} lossless={shared.opts.image_lossless} quality={shared.opts.image_quality} compression={shared.opts.image_compression} method={method} time={t:.3f}')
+                log.info(f'Save: {what}="{fn}" type={image_format} width={image.width} height={image.height} size={size} requested_depth={shared.opts.image_max_depth} requested_hdr={shared.opts.image_max_hdr} lossless={shared.opts.image_lossless} quality={shared.opts.image_quality} compression={shared.opts.image_compression} requested_method={method} time={t:.3f}')
                 savejob.outputs.append(fn)
 
                 if shared.opts.save_log_fn != '' and len(exifinfo) > 0:
