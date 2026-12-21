@@ -547,10 +547,15 @@ _options = vars(shared.parser)['_option_string_actions']
 for key in _options:
     if _options[key].dest != 'help':
         flag = _options[key]
-        _type = Optional[str]
-        if _options[key].default is not None:
-            _type = type(_options[key].default)
-        flags.update({flag.dest: (_type, Field(default=flag.default, description=flag.help))})
+        flag_default = flag.default
+        if flag.type is int and flag.nargs is None and isinstance(flag_default, str):
+            try:
+                flag_default = int(flag_default)
+            except ValueError:
+                # An explicit argument can bypass conversion of an invalid default.
+                flag_default = getattr(shared.cmd_opts, flag.dest, None)
+        _type = type(flag_default) if flag_default is not None else Optional[str]
+        flags.update({flag.dest: (_type, Field(default=flag_default, description=flag.help))})
 
 if PYDANTIC_V2:
     pydantic_config = ConfigDict(arbitrary_types_allowed=True, from_attributes=True, populate_by_name=True)
