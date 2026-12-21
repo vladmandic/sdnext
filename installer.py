@@ -1044,12 +1044,12 @@ def install_openvino():
     log.info('Backend: OpenVINO')
     os.environ.setdefault('PYTORCH_TRACING_MODE', 'TORCHFX')
     if sys.platform == 'darwin':
-        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.11.0 torchvision==0.26.0')
+        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0 torchvision==0.29.2')
     else:
-        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.11.0+cpu torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cpu')
+        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+cpu torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu')
 
     if not (args.skip_all or args.skip_requirements):
-        install(os.environ.get('OPENVINO_COMMAND', 'openvino==2026.4.1'), 'openvino')
+        install(os.environ.get('OPENVINO_COMMAND', 'openvino==2026.5.1'), 'openvino')
     ts('openvino', t_start)
     return torch_command
 
