@@ -318,8 +318,6 @@ def sampler_ui_defaults(name):
     defaults.update(model_defaults)
     defaults.update(sd_samplers_diffusers.config.get(name, {}))
     defaults.update(sampler.options)
-    if 'num_train_timesteps' in defaults:
-        values['schedulers_timesteps'] = str(defaults['num_train_timesteps'])
     if 'prediction_type' in defaults and 'Flow' in name and name not in sd_samplers_diffusers.flow_exclude:
         defaults['prediction_type'] = 'flow_prediction'
     if 'SGM' in name:
