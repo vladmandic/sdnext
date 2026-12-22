@@ -1073,7 +1073,7 @@ def install_vulkan():
         torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+cpu torchvision==0.29.2+cpu --index-url https://download.pytorch.org/whl/cpu')
 
     if not (args.skip_all or args.skip_requirements):
-        install(os.environ.get('TORCHVULKAN_COMMAND', 'torchvulkan'), 'torchvulkan', no_deps=True) # torch comes from torch_command
+        install(os.environ.get('TORCHVULKAN_COMMAND', 'torchvulkan'), 'torchvulkan', no_deps=True)
     ts('vulkan', t_start)
     return torch_command
 
@@ -1311,7 +1311,7 @@ def check_torch():
 
         if args.use_vulkan:
             try:
-                import torchvulkan # registers the vulkan device
+                import torchvulkan
                 if torchvulkan.is_available():
                     torch_info.set(type='vulkan', torchvulkan=torchvulkan.__version__)
                     for device in range(torchvulkan.device_count()):

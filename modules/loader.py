@@ -7,7 +7,7 @@ import types
 import logging
 import warnings
 import urllib3
-from modules import timer, errors
+from modules import timer, errors, cmd_args
 from modules.logger import log
 
 
@@ -76,6 +76,13 @@ try:
     log.debug(f'Load IPEX=={ipex.__version__}')
 except Exception:
     pass
+
+if '--use-vulkan' in cmd_args.get_argv() or cmd_args.env_flag('SD_USEVULKAN'):
+    try:
+        import torchvulkan # pylint: disable=import-error
+        log.debug(f'Load torchvulkan=={torchvulkan.__version__}')
+    except Exception as e:
+        log.error(f'Loader: torchvulkan import failed: {e}')
 
 try:
     # del torch._C._c10d_init

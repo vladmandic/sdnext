@@ -55,7 +55,7 @@ def has_rocm() -> bool:
 
 
 def has_vulkan() -> bool:
-    return bool(hasattr(torch, 'vulkan') and torch.vulkan.is_available()) # torch.vulkan is registered by importing torchvulkan
+    return bool(hasattr(torch, 'vulkan') and torch.vulkan.is_available())
 
 
 def has_zluda() -> bool:
@@ -395,7 +395,7 @@ def test_bf16():
             from modules.intel.openvino import test_openvino_bf16
             bf16_ok = test_openvino_bf16(opts)
             return bf16_ok
-        elif backend == 'vulkan' and not torch.vulkan.get_device_properties(device).has_bf16: # torchvulkan emulates bf16 on gpus without native support, prefer fp16 there
+        elif backend == 'vulkan' and not torch.vulkan.get_device_properties(device).has_bf16:
             bf16_ok = False
             return bf16_ok
         elif backend == 'rocm' or backend == 'zluda':
