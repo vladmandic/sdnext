@@ -327,12 +327,14 @@ class APIControl:
                         output_info += item
                     else:
                         pass
-                if shared.state.interrupted:
+                if shared.state.error: # a failed stop carries its own message; interrupted/skipped flags alone report their status
+                    error = shared.state.error
+                elif shared.state.interrupted:
                     error = 'interrupted'
                 elif shared.state.skipped:
                     error = 'skipped'
                 else:
-                    error = shared.state.error # read under the lock: the next job's begin clears it
+                    error = ''
             except Exception:
                 progress.finish_task(jobid)
                 shared.state.end(jobid, api=False)

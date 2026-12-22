@@ -19,6 +19,8 @@
   - api: correct typecast for int types, thanks @Jackmeson1
   - cli: sdapi use correct endpoints, thanks @Jackmeson1
   - cli: stop reporting successful interrupts as errors, thanks @Jackmeson1
+  - gallery: improved cache invalidation, thanks @Jackmeson1
+  - generate: keep returning a previous error on valid new requests, thanks @Jackmeson1
   - grid: fallback to system font, thanks @Jackmeson1
   - image: advanced image save to file-like targets
   - image: bump openexr version to use pre-built wheels, thanks @kirtasshh
