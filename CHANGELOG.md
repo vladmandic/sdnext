@@ -1,6 +1,6 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-21
+## Update for 2026-12-22
 
 - Update [SD.Next Home](https://vladmandic.github.io/sdnext/)  
 - **Compute**
@@ -16,9 +16,12 @@
 - **UI**
   - rename NudeNet to Nude Detect
 - **Fixes**
+  - api: correct typecast for int types, thanks @Jackmeson1
   - cli: sdapi use correct endpoints, thanks @Jackmeson1
   - cli: stop reporting successful interrupts as errors, thanks @Jackmeson1
   - grid: fallback to system font, thanks @Jackmeson1
+  - image: advanced image save to file-like targets
+  - image: bump openexr version to use pre-built wheels, thanks @kirtasshh
   - infotext: expanded handling for image hash generate, thanks @Jackmeson1
   - infotext: preserve literal quotes and tabs, thanks @Jackmeson1
   - inpaint: fit the masked-only mask the same way as the image crop, thanks @HEOJUNFO
@@ -27,6 +30,8 @@
   - outpaint: preserve the final content row and column, thanks @Jackmeson1
   - pixelart: clamp oversized blocks, thanks @Jackmeson1
   - rocm: correct rocm version detection on linux
+  - samplers: align ui beta schedule choices, thanks @kirtasshh
+  - samplers: validate timesteps, thanks @kirtasshh
   - ui: fallback to default theme
   - vae: case-sensitive handling of models, thanks @Jackmeson1
   - xpu: handle persistent cache with intel-sycl-rt, thanks @lslusarczyk

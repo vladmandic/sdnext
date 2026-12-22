@@ -19,7 +19,12 @@ def install_exr():
     install(f'OpenEXR=={OPENEXR_VERSION}', 'OpenEXR', quiet=True)
 
 
-def save_exr(path: str, rgb: np.ndarray, gamut: str = 'Rec.2020') -> None:
+def ascii_metadata(text: str) -> str:
+    """EXR string attributes are ASCII by spec; cast unicode to visible \\x and \\u escapes so it survives every reader."""
+    return text.encode('ascii', 'backslashreplace').decode('ascii')
+
+
+def save_exr(path: str, rgb: np.ndarray, gamut: str = 'Rec.2020', exifinfo: str = '') -> None:
     rgb = np.asarray(rgb, dtype=np.float32)
     if rgb.ndim != 3 or rgb.shape[2] != 3:
         raise ValueError(f'expected HxWx3 RGB image, got {rgb.shape}')
@@ -31,6 +36,8 @@ def save_exr(path: str, rgb: np.ndarray, gamut: str = 'Rec.2020') -> None:
         'type': OpenEXR.scanlineimage, # pylint: disable=c-extension-no-member
         'chromaticities': tuple(value for point in primaries for value in point),
     }
+    if exifinfo:
+        header['description'] = ascii_metadata(str(exifinfo))
     channels = {name: np.ascontiguousarray(rgb[:, :, index], dtype=np.float32) for index, name in enumerate(('R', 'G', 'B'))}
     with OpenEXR.File(header, channels) as output: # pylint: disable=c-extension-no-member
         output.write(path)
@@ -57,12 +64,17 @@ class EXRImageFile(ImageFile.ImageFile):
                 else np.ones((height, width), dtype=np.float32)
                 for name in names
             ]
+        with OpenEXR.File(self.fp) as exr_file: # pylint: disable=c-extension-no-member
+            description = exr_file.header().get('description', '') # metadata written by save_exr lands in image.info
         rgba_f32 = np.stack(planes, axis=-1)
         u8 = (np.clip(rgba_f32, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
 
         self._size = (width, height)
         self._mode = "RGBA" if has_alpha else "RGB"
         self.tile = []
+        if description:
+            from modules.image.metadata import unescape_ascii_metadata as _unescape # keep modules lazy-free at import time
+            self.info['parameters'] = _unescape(description)
         self._decoded_bytes = u8.tobytes()
 
     def load(self):

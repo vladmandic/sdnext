@@ -1,3 +1,4 @@
+import io
 import os
 from functools import lru_cache
 import numpy as np
@@ -99,18 +100,25 @@ def check_imagecodecs_capabilities() -> tuple[str, dict[str, bool]]:
     return version, capabilities
 
 
-def write_encoded_file(fn: str, encoded: bytes, exif_bytes: bytes | None, fmt: str) -> None:
+def write_encoded_file(fn, encoded: bytes, exif_bytes: bytes | None, fmt: str) -> None:
     if not encoded:
         raise RuntimeError(f"fmt={fmt} empty encoded buffer")
     if fmt == 'JXL':
         encoded = jxl_build_container(encoded, exif_bytes)
     elif fmt == 'AVIF':
         encoded = avif_build_container(encoded, exif_bytes)
-    with open(fn, 'wb') as f:
-        f.write(encoded)
     if exif_bytes and fmt in {'JPEG', 'WEBP'}:
         import piexif
-        piexif.insert(exif_bytes, fn)
+        inserted = io.BytesIO()
+        piexif.insert(exif_bytes, encoded, inserted) # insert operates on encoded bytes so the target is left untouched
+        encoded = inserted.getvalue()
+    if hasattr(fn, 'write'): # a file-like target receives the bytes directly or rewrites a path in place
+        fn.seek(0)
+        fn.truncate()
+        fn.write(encoded)
+    else:
+        with open(fn, 'wb') as f:
+            f.write(encoded)
 
 
 def save_image_max(image, fn, fmt, exifinfo='', pnginfo=None, metadata=True, raw=None, lossless=False) -> None:
@@ -149,10 +157,11 @@ def save_image_max(image, fn, fmt, exifinfo='', pnginfo=None, metadata=True, raw
     elif fmt == 'WEBP':
         encoded = imagecodecs.webp_encode(scale_uint(pixels, 8), level=float(effort), lossless=lossless)
     elif fmt == 'TIFF':
+        description = exifinfo if exifinfo.isascii() else exifinfo.encode('latin-1', errors='replace') # imagecodecs encodes the description as ASCII; latin-1 bytes keep accents readable back
         if opts.image_max_depth:
-            encoded = imagecodecs.tiff_encode(scale_uint(pixels, 16), compression='adobe_deflate', description=exifinfo)
+            encoded = imagecodecs.tiff_encode(scale_uint(pixels, 16), compression='adobe_deflate', description=description)
         else:
-            encoded = imagecodecs.tiff_encode(scale_uint(pixels, 8), compression='adobe_deflate', description=exifinfo)
+            encoded = imagecodecs.tiff_encode(scale_uint(pixels, 8), compression='adobe_deflate', description=description)
     elif fmt == 'JP2':
         if opts.image_max_depth:
             encoded = imagecodecs.jpeg2k_encode(scale_uint(pixels, 16), level=0 if lossless else opts.image_quality, reversible=lossless)
@@ -191,6 +200,8 @@ def save_image_max(image, fn, fmt, exifinfo='', pnginfo=None, metadata=True, raw
         else:
             rgb = np.asarray(image.convert('RGB'), dtype=np.float32) / 255.0
             pixels = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+        if exifinfo and metadata:
+            warn_once('Save: EXR via imagecodecs drops metadata; generation text kept in .txt sidecar only')
         encoded = imagecodecs.exr_encode(pixels, compression='ZIP', colorinteropid='lin_rec709_scene')
     else:
         raise ValueError(f"Image: fmt={fmt} unsupported format")

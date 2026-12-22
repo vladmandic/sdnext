@@ -5,6 +5,18 @@ from PIL import Image, ExifTags, TiffTags
 from PIL.TiffImagePlugin import IFDRational
 
 
+_UNESCAPE_RE = re.compile(r'\\x([0-9a-fA-F]{1,2})|\\u([0-9a-fA-F]{4})')
+
+
+def unescape_ascii_metadata(text: str) -> str:
+    """Reverses the backslashreplace cast from the EXR writer; plain text passes through untouched."""
+    def convert(match: re.Match) -> str:
+        if match.group(1) is not None:
+            return chr(int(match.group(1), 16))
+        return chr(int(match.group(2), 16))
+    return _UNESCAPE_RE.sub(convert, text)
+
+
 def safe_decode_string(s: bytes, *, ascii_tag: bool = False, exif_tag: bool = True):
     preferred = {
         b'ASCII\x00\x00\x00': ('ascii',),
@@ -151,6 +163,10 @@ def read_info_from_image(image: Image.Image | str, watermark: bool = False) -> t
             image.load()
         except Exception:
             return '', {}
+    try:
+        image.load() # metadata such as png text chunks is only populated into image.info after load
+    except Exception:
+        pass
 
     tags = {TiffTags.TAGS.get(tag): image.tag_v2[tag] for tag in image.tag_v2} if hasattr(image, 'tag_v2') else {} # ty: ignore[not-iterable]
     items = dict(image.info) if image.info else {}  # copy so popping doesn't mutate the source image's info dict
