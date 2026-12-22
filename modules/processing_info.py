@@ -183,7 +183,9 @@ def create_infotext(p: StableDiffusionProcessing, all_prompts=None, all_seeds=No
     if getattr(p, 'sampler_name', None) is not None and p.sampler_name.lower() != 'default':
         _eta_delta = get_opt('eta_noise_seed_delta')
         args["Sampler eta delta"] = _eta_delta if _eta_delta != 0 and sd_samplers_common.is_sampler_using_eta_noise_seed_delta(p) else None
-        args['Sampler timesteps'] = get_opt('schedulers_timesteps') if get_opt('schedulers_timesteps') != shared.opts.data_labels.get('schedulers_timesteps').default else None
+        from modules.sd_samplers_diffusers import parse_timesteps
+        _timesteps = get_opt('schedulers_timesteps')
+        args['Sampler timesteps'] = _timesteps if len(parse_timesteps(_timesteps)) > 0 else None # only record override that is actually applied
         args['Sampler spacing'] = get_opt('schedulers_timestep_spacing') if get_opt('schedulers_timestep_spacing') != shared.opts.data_labels.get('schedulers_timestep_spacing').default else None
         args['Sampler sigma'] = get_opt('schedulers_sigma') if get_opt('schedulers_sigma') != shared.opts.data_labels.get('schedulers_sigma').default else None
         args['Sampler order'] = get_opt('schedulers_solver_order') if get_opt('schedulers_solver_order') != shared.opts.data_labels.get('schedulers_solver_order').default else None
