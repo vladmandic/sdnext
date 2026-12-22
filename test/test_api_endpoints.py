@@ -7,7 +7,33 @@ from fastapi import FastAPI
 from pydantic import TypeAdapter, ValidationError
 
 from modules import shared
-from modules.api import endpoints, models
+from modules.api import endpoints, models, server
+
+
+class TestAPICommandFlags(unittest.IsolatedAsyncioTestCase):
+    path = '/sdapi/v1/cmd-flags'
+
+    def make_app(self):
+        app = FastAPI()
+        app.add_api_route(self.path, server.get_cmd_flags, methods=['GET'], response_model=models.FlagsModel)
+        return app
+
+    async def test_cmd_flags_returns_parsed_port(self):
+        transport = httpx.ASGITransport(app=self.make_app(), raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url='http://test') as client:
+            response = await client.get(self.path)
+        self.assertEqual(response.status_code, 200, response.text[:300])
+        flags = response.json()
+        self.assertIs(type(flags['port']), int)
+        self.assertEqual(flags['port'], shared.cmd_opts.port)
+        self.assertEqual(flags['data_dir'], shared.cmd_opts.data_dir)
+
+    def test_cmd_flags_openapi_declares_integer_port(self):
+        schema = self.make_app().openapi()
+        response = schema['paths'][self.path]['get']['responses']['200']['content']['application/json']['schema']
+        properties = schema['components']['schemas'][response['$ref'].rsplit('/', 1)[-1]]['properties']
+        self.assertEqual(properties['port']['type'], 'integer')
+        self.assertEqual(properties['data_dir']['type'], 'string')
 
 
 class TestAPIEnumerators(unittest.TestCase):
