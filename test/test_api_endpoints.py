@@ -36,6 +36,32 @@ class TestAPICommandFlags(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(properties['data_dir']['type'], 'string')
 
 
+class TestAPILog(unittest.IsolatedAsyncioTestCase):
+    path = '/sdapi/v1/log'
+
+    async def assert_post_log(self, payload, expected_line):
+        app = FastAPI()
+        app.add_api_route(self.path, server.post_log, methods=['POST'], status_code=204)
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        with self.assertLogs(server.log, level='INFO') as captured:
+            async with httpx.AsyncClient(transport=transport, base_url='http://test') as client:
+                response = await client.post(self.path, json=payload)
+            self.assertEqual(response.status_code, 204, response.text)
+        self.assertEqual([record.getMessage() for record in captured.records], [expected_line])
+
+    async def test_json_object(self):
+        await self.assert_post_log({'message': 'x', 'json': {'a': 1}}, "UI x: {'a': 1}")
+
+    async def test_multiline_json_object(self):
+        await self.assert_post_log(
+            {'message': 'line one\nline two', 'json': {'a': 'line  one\nline two'}},
+            "UI line one line two: {'a': 'line  one\\nline two'}",
+        )
+
+    async def test_empty_json_object(self):
+        await self.assert_post_log({'message': 'x', 'json': {}}, 'UI x: {}')
+
+
 class TestAPIEnumerators(unittest.TestCase):
     def test_schedulers_list_concrete_entries(self):
         schedulers = endpoints.get_schedulers()
