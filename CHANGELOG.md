@@ -2,6 +2,9 @@
 
 ## Update for 2026-12-22
 
+**Service pack release**
+*Note*: it includes update to `torch` version as well as fix to `torch` regression regarding multithreaded work causing major performance degradations on CUDA systems  
+
 - Update [SD.Next Home](https://vladmandic.github.io/sdnext/)  
 - **Compute**
   - update **CUDA** to `torch==2.16.0` with `cuda==13.2`
@@ -37,6 +40,8 @@
   - ui: fallback to default theme
   - vae: case-sensitive handling of models, thanks @Jackmeson1
   - xpu: handle persistent cache with intel-sycl-rt, thanks @lslusarczyk
+  - threads: extend anyio worker idle time
+  - threads: wrap all gpu execution calls to a named gpu thread
 
 ## Update for 2026-12-18
 

@@ -152,6 +152,10 @@ def get_units(*values):
 
 
 def generate_click_generator(job_id: str, state: str, active_tab: str, scheduler: str, *args): # pylint: disable=inconsistent-return-statements
+    yield from call_queue.run_generator_on_gpu_thread(generate_click_generator_inner(job_id, state, active_tab, scheduler, *args))
+
+
+def generate_click_generator_inner(job_id: str, state: str, active_tab: str, scheduler: str, *args): # pylint: disable=inconsistent-return-statements
     from modules.control.run import generate
     if scheduler == 'scheduled':
         for results in generate(state, scheduler, units, helpers.input_source, helpers.input_init, helpers.input_mask, active_tab, True, *args):

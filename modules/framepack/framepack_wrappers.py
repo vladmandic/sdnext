@@ -1,6 +1,7 @@
 import os
 import re
 import random
+import functools
 import numpy as np
 import torch
 import gradio as gr
@@ -112,7 +113,12 @@ def unload_model():
     yield gr.update(), gr.update(), 'Model unloaded'
 
 
-def run_framepack(task_id, _ui_state, init_image, end_image, start_weight, end_weight, vision_weight, prompt, system_prompt, optimized_prompt, section_prompt, negative_prompt, styles, seed, resolution, duration, latent_ws, steps, cfg_scale, cfg_distilled, cfg_rescale, shift, use_teacache, use_cfgzero, use_preview, mp4_fps, mp4_codec, mp4_sf, mp4_video, mp4_frames, mp4_thumb, mp4_opt, mp4_ext, mp4_interpolate, mp4_scale, mp4_upscaler, vae_type, variant, vlm_enhance, vlm_model, vlm_system_prompt, *_args, **_kwargs):
+def run_framepack(*args, **kwargs):
+    # pinned so the pipe and upscaler convs share one cuDNN thread-local plan cache
+    yield from call_queue.run_generator_on_gpu_thread(_run_framepack(*args, **kwargs))
+
+
+def _run_framepack(task_id, _ui_state, init_image, end_image, start_weight, end_weight, vision_weight, prompt, system_prompt, optimized_prompt, section_prompt, negative_prompt, styles, seed, resolution, duration, latent_ws, steps, cfg_scale, cfg_distilled, cfg_rescale, shift, use_teacache, use_cfgzero, use_preview, mp4_fps, mp4_codec, mp4_sf, mp4_video, mp4_frames, mp4_thumb, mp4_opt, mp4_ext, mp4_interpolate, mp4_scale, mp4_upscaler, vae_type, variant, vlm_enhance, vlm_model, vlm_system_prompt, *_args, **_kwargs):
     variant = variant or 'Bi-Directional'
     if variant == 'None':
         log.error('FramePack: no model selected')
@@ -209,3 +215,7 @@ def run_framepack(task_id, _ui_state, init_image, end_image, start_weight, end_w
             shared.state.end(videojob)
     yield gr.update(), gr.update(), 'Generate finished'
     return
+
+
+# expose the real signature to inspect-based argument binding (gradio, scheduler)
+functools.update_wrapper(run_framepack, _run_framepack)

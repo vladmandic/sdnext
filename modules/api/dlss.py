@@ -97,7 +97,9 @@ class APIDLSS:
         pp = PostprocessedImage(image=image, video=req.video, save_output=False)
         kwargs = req.model_dump(exclude={'image', 'video'})
         with self.queue_lock: # serialize with generations so the DLSS pipelines do not compete for gpu/VRAM mid-sampling
-            result = progress.run_tracked_task(
+            from modules import call_queue # pylint: disable=import-outside-toplevel
+            result = call_queue.run_on_gpu_thread(
+                progress.run_tracked_task,
                 f'task(api-dlss-{uuid4().hex})',
                 'DLSS',
                 dlss_run, None, pp, **kwargs,

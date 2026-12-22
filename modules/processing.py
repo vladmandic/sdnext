@@ -134,6 +134,11 @@ def get_processed(*args, **kwargs):
 
 
 def process_images(p: StableDiffusionProcessing) -> Processed | None:
+    from modules import call_queue # pylint: disable=import-outside-toplevel
+    return call_queue.run_on_gpu_thread(_process_images, p)
+
+
+def _process_images(p: StableDiffusionProcessing) -> Processed | None:
     timer.process.reset()
     debug(f'Process images: class={p.__class__.__name__} {vars(p)}')
     if shared.sd_model is None:

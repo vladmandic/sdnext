@@ -210,7 +210,8 @@ class APIProcess:
             )
 
             with self.queue_lock:
-                result, _raw = shared.detailer.restore(np.array(image), p)
+                from modules import call_queue # pylint: disable=import-outside-toplevel
+                result, _raw = call_queue.run_on_gpu_thread(shared.detailer.restore, np.array(image), p)
 
             annotated_b64 = None
             if isinstance(result, list) and len(result) > 0:
@@ -320,7 +321,9 @@ class APIProcess:
         reqDict, script_args = self.set_upscalers(req)
         reqDict['image'] = helpers.decode_base64_to_image(reqDict['image'])
         with self.queue_lock:
-            result = progress.run_tracked_task(
+            from modules import call_queue # pylint: disable=import-outside-toplevel
+            result = call_queue.run_on_gpu_thread(
+                progress.run_tracked_task,
                 f'task(api-process-{uuid4().hex})',
                 'Process',
                 postprocessing.run_extras,
@@ -339,7 +342,9 @@ class APIProcess:
         image_list = reqDict.pop('imageList', [])
         image_folder = [helpers.decode_base64_to_image(x.data) for x in image_list]
         with self.queue_lock:
-            result = progress.run_tracked_task(
+            from modules import call_queue # pylint: disable=import-outside-toplevel
+            result = call_queue.run_on_gpu_thread(
+                progress.run_tracked_task,
                 f'task(api-process-{uuid4().hex})',
                 'Process',
                 postprocessing.run_extras,

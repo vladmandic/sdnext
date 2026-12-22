@@ -3,12 +3,28 @@ import sys
 import html
 import threading
 import time
+import concurrent.futures
 from modules import shared, progress, errors, timer
 from modules.logger import log
 
 
 _queue_lock = threading.Lock() # internal
 _queue_debug = os.environ.get('SD_QUEUE_DEBUG', None) is not None
+_gpu_executor = None
+_gpu_thread = None
+
+
+def _extend_anyio_worker_idle():
+    # anyio evicts worker threads idle for more than 10s by default, so the next gradio call can land on a new thread
+    # this can cause repeated cuDNN benchmark searches since pytorch v8 benchmark cache is thread-local
+    try:
+        from anyio._backends import _asyncio # pylint: disable=import-outside-toplevel
+        _asyncio.WorkerThread.MAX_IDLE_TIME = max(int(_asyncio.WorkerThread.MAX_IDLE_TIME), 60)
+    except Exception:
+        pass
+
+
+_extend_anyio_worker_idle()
 
 
 class Queue:
@@ -37,6 +53,49 @@ def get_lock():
 
 def is_locked():
     return _queue_lock.locked()
+
+
+def get_gpu_executor():
+    # single long-lived worker thread, so thread-local state stays warm between generations
+    global _gpu_executor, _gpu_thread # pylint: disable=global-statement
+    if _gpu_executor is None:
+        _gpu_executor = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix='SDNextGPU')
+        _gpu_thread = _gpu_executor.submit(lambda: threading.current_thread()).result()
+        log.debug(f'Queue: GPU thread={_gpu_thread.name}')
+    return _gpu_executor
+
+
+def is_gpu_thread():
+    return _gpu_thread is not None and threading.current_thread() is _gpu_thread
+
+
+def run_on_gpu_thread(func, *args, **kwargs):
+    # pytorch cuDNN v8 keeps execution plans in a thread-local cache, so dispatching generations to any worker thread
+    # repeats the benchmark search for every conv shape; running on one pinned thread preserves the cached plans
+    if is_gpu_thread(): # already pinned, run inline to avoid nested dispatch
+        return func(*args, **kwargs)
+    return get_gpu_executor().submit(func, *args, **kwargs).result()
+
+
+def run_generator_on_gpu_thread(gen):
+    # pinned equivalent for generator functions: each step is resumed on the gpu thread so the cache stays warm
+    if is_gpu_thread():
+        yield from gen
+        return
+    executor = get_gpu_executor()
+    while True:
+        future = executor.submit(next, gen, _sentinel)
+        value = future.result()
+        if value is _sentinel:
+            try:
+                gen.close()
+            except (StopIteration, StopAsyncIteration):
+                pass
+            return
+        yield value
+
+
+_sentinel = object() # default value passed to next() so generator exhaustion is detected
 
 
 def wrap_queued_call(func):
