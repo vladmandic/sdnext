@@ -54,6 +54,10 @@ def has_rocm() -> bool:
     return bool(torch.version.hip is not None and torch.cuda.is_available())
 
 
+def has_vulkan() -> bool:
+    return bool(hasattr(torch, 'vulkan') and torch.vulkan.is_available()) # torch.vulkan is registered by importing torchvulkan
+
+
 def has_zluda() -> bool:
     if not cuda_ok:
         return False
@@ -80,6 +84,8 @@ def get_backend(shared_cmd_opts):
     args = shared_cmd_opts
     if args.use_openvino:
         name = 'openvino'
+    elif args.use_vulkan and has_vulkan():
+        name = 'vulkan'
     elif has_xpu():
         name = 'ipex'
     elif has_zluda():
@@ -129,6 +135,15 @@ def get_gpu_info():
                     'capabilities': get_openvino_capabilities(),
                     'devices': devices,
                     'openvino': get_package_version("openvino"),
+                }
+            elif backend == 'vulkan':
+                props = torch.vulkan.get_device_properties(torch.vulkan.current_device())
+                return {
+                    'device': f'"{props.name}"',
+                    'count': torch.vulkan.device_count(),
+                    'api': props.api_version,
+                    'driver': props.driver_version,
+                    'torchvulkan': get_package_version('torchvulkan'),
                 }
             else:
                 return {}
@@ -182,6 +197,9 @@ def get_cuda_device_string():
 def get_optimal_device_name():
     if backend == 'openvino':
         return "cpu"
+    if backend == 'vulkan':
+        from modules.shared import cmd_opts
+        return f"vulkan:{cmd_opts.device_id}" if cmd_opts.device_id is not None else "vulkan"
     if cuda_ok:
         return get_cuda_device_string()
     if has_mps() and backend != 'openvino':
@@ -376,6 +394,9 @@ def test_bf16():
         elif backend == 'openvino':
             from modules.intel.openvino import test_openvino_bf16
             bf16_ok = test_openvino_bf16(opts)
+            return bf16_ok
+        elif backend == 'vulkan' and not torch.vulkan.get_device_properties(device).has_bf16: # torchvulkan emulates bf16 on gpus without native support, prefer fp16 there
+            bf16_ok = False
             return bf16_ok
         elif backend == 'rocm' or backend == 'zluda':
             agent = None
