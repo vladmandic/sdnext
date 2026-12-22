@@ -1,6 +1,11 @@
+import sys
 import numpy as np
 from PIL import Image, ImageFile
 
+
+# 3.5.x is the first release that accepts file objects (used by the PIL reader/writer below)
+# 3.5.3+ ships wheels for python 3.11-3.15 but requires python>=3.11; 3.5.2 is the last release with python 3.10 wheels
+OPENEXR_VERSION = '3.5.5' if sys.version_info >= (3, 11) else '3.5.2'
 
 _CHROMATICITIES = {
     'rec.709': ((0.640, 0.330), (0.300, 0.600), (0.150, 0.060), (0.3127, 0.3290)),
@@ -11,7 +16,7 @@ _CHROMATICITIES = {
 
 def install_exr():
     from installer import install
-    install('OpenEXR==3.3.5', 'OpenEXR', quiet=True)
+    install(f'OpenEXR=={OPENEXR_VERSION}', 'OpenEXR', quiet=True)
 
 
 def save_exr(path: str, rgb: np.ndarray, gamut: str = 'Rec.2020') -> None:
