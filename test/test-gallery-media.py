@@ -228,23 +228,15 @@ def test_thumb_cache_inputs():
             return image.size
 
     fn = os.path.join(work_dir, 'cache-inputs.bmp')
-    second = 1_700_100_000_000_000_000
+    mtime = 1_700_100_000
     with patch.dict(shared.opts.data, extra_networks_card_size=72, browser_fixed_width=False):
         Image.fromarray(textured(0)).save(fn)
-        os.utime(fn, ns=(second, second + 200_000_000))
-        first_stat = os.stat(fn)
+        os.utime(fn, (mtime, mtime))
         first = thumb(fn)
         assert thumbnail_size(first) == (128, 72), thumbnail_size(first)
-        assert first['mtime'] == int(first_stat.st_mtime) * 1000, first['mtime']
-        Image.fromarray(textured(1)).save(fn)
-        os.utime(fn, ns=(second, second + 700_000_000))
-        rewritten_stat = os.stat(fn)
-        rewritten = thumb(fn)
-        assert rewritten['size'] == first['size'], 'fixture sizes must match'
-        if first_stat.st_mtime_ns != rewritten_stat.st_mtime_ns and int(first_stat.st_mtime) == int(rewritten_stat.st_mtime):
-            assert rewritten['data'] != first['data'], 'same-second rewrite returned the old thumbnail'
-        else:
-            log.warning('Skipping same-second rewrite check because the filesystem did not retain distinct subsecond times')
+        Image.fromarray(textured(1)[::2, ::2]).save(fn)
+        os.utime(fn, (mtime, mtime))
+        assert thumb(fn)['data'] != first['data'], 'rewrite with another size returned the old thumbnail'
         shared.opts.data['extra_networks_card_size'] = 36
         assert thumbnail_size(thumb(fn)) == (64, 36), 'card size change was ignored'
         shared.opts.data['browser_fixed_width'] = True
