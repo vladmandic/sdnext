@@ -174,9 +174,9 @@ SD.Next supports a range of hardware, with GPU acceleration and CPU-only executi
 - *nVidia* GPUs using **CUDA** libraries on both *Windows and Linux*  
 - *AMD* GPUs using **ROCm** libraries on both *Linux and Windows*
 - *AMD* GPUs on Windows using **ZLUDA** libraries
-- *Intel Arc* GPUs using **OneAPI** with *IPEX XPU* libraries on both *Windows and Linux*  
-- Any *CPU/GPU* or device compatible with **OpenVINO** libraries on both *Windows and Linux*  
-- Any *GPU* with a **Vulkan** driver using [torchvulkan](https://github.com/zainsharief/torchvulkan) on both *Windows and Linux* (`--use-vulkan`)  
+- *Intel Arc* GPUs using **OneAPI** with *IPEX XPU* libraries on both *Windows and Linux*
+- Any *CPU/GPU* or device compatible with **OpenVINO** libraries on both *Windows and Linux*
+- Any *GPU* with a **Vulkan** driver using [torchvulkan](https://github.com/zainsharief/torchvulkan) on both *Windows and Linux*
 - *Apple Silicon* using built-in support in Torch with **MPS** optimizations
 
 Plus **Docker** container recipes for: [CUDA, ROCm, Intel IPEX and OpenVINO](https://vladmandic.github.io/sdnext-docs/Docker/)

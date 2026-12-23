@@ -1860,7 +1860,8 @@ h2 {
 .platform-card-amd::before,
 .platform-card-intel::before,
 .platform-card-apple::before,
-.platform-card-openvino::before {
+.platform-card-openvino::before,
+.platform-card-vulkan::before {
   position: absolute;
   right: 16px;
   bottom: 16px;
@@ -1898,6 +1899,11 @@ h2 {
   height: 130px;
 }
 
+.platform-card-vulkan::before {
+  width: 168px;
+  height: 45px;
+}
+
 .platform-card-nvidia::before {
   background-image: url('https://upload.wikimedia.org/wikipedia/commons/e/e1/NVidia-Logo.svg');
 }
@@ -1916,6 +1922,10 @@ h2 {
 
 .platform-card-openvino::before {
   background-image: url('https://upload.wikimedia.org/wikipedia/commons/4/45/OpenVINO_logo.svg');
+}
+
+.platform-card-vulkan::before {
+  background-image: url('https://upload.wikimedia.org/wikipedia/commons/f/fe/Vulkan_logo.svg');
 }
 
 /* Vendor-color card gradients */
@@ -1954,11 +1964,19 @@ h2 {
     var(--surface);
 }
 
+.platform-card-vulkan {
+  background:
+    radial-gradient(circle at 100% 0, rgb(196 30 58 / 12%), transparent 55%),
+    radial-gradient(circle at 0 100%, rgb(196 30 58 / 6%), transparent 45%),
+    var(--surface);
+}
+
 .platform-card-nvidia:hover,
 .platform-card-amd:hover,
 .platform-card-intel:hover,
 .platform-card-openvino:hover,
-.platform-card-apple:hover {
+.platform-card-apple:hover,
+.platform-card-vulkan:hover {
   border-color: transparent;
 }
 
@@ -1967,6 +1985,7 @@ h2 {
 .platform-card-intel:hover { border-color: rgb(0 104 181 / 45%); }
 .platform-card-openvino:hover { border-color: rgb(0 113 200 / 45%); }
 .platform-card-apple:hover { border-color: rgb(0 113 227 / 45%); }
+.platform-card-vulkan:hover { border-color: rgb(196 30 58 / 45%); }
 
 .platform-mark {
   display: block;

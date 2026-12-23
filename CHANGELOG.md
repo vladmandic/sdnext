@@ -1,12 +1,26 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-22
+## Update for 2026-12-23
 
-**Service pack release**
-*Note*: it includes update to `torch` version as well as fix to `torch` regression regarding multithreaded work causing major performance degradations on CUDA systems  
+### Highlights for 2026-12-23
+
+Primarily a **Service pack release** with over 30 fixes  
+And also a few new major updates:
+- new compute backend: **Vulkan**!
+- update to `torch` version
+
+See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
+
+[Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
+
+
+### Details for 2026-12-23
 
 - Update [SD.Next Home](https://vladmandic.github.io/sdnext/)  
 - **Compute**
+  - add **Vulkan** backend support, thanks @zainsharief  
+    uses [torchvulkan](https://github.com/zainsharief/torchvulkan) library  
+    enable with `--use-vulkan` (and add `--reinstall` if needed)  
   - update **CUDA** to `torch==2.16.0` with `cuda==13.2`
   - update **CUDA/Nighly** to `torch==nightly` with `cuda==13.5`
   - update **ROCm/Linux** to `torch==2.16.0` with `rocm==10.2`
@@ -20,13 +34,18 @@
   - rename NudeNet to Nude Detect
 - **Fixes**
   - api: correct typecast for int types, thanks @Jackmeson1
+  - api: accept json objects in the log endpoint, thanks @Jackmeson1
+  - api: keep the current checkpoint when lookup fails, thanks @Jackmeson1
   - cli: sdapi use correct endpoints, thanks @Jackmeson1
   - cli: stop reporting successful interrupts as errors, thanks @Jackmeson1
   - gallery: improved cache invalidation, thanks @Jackmeson1
   - generate: keep returning a previous error on valid new requests, thanks @Jackmeson1
   - grid: fallback to system font, thanks @Jackmeson1
+  - grid: include every value in a range without a count, thanks @whoashish115
   - image: advanced image save to file-like targets
   - image: bump openexr version to use pre-built wheels, thanks @kirtasshh
+  - image: honor image quality in advanced lossy webp, thanks @Jackmeson1
+  - image: keep non-latin-1 prompts in advanced png saves, thanks @Jackmeson1
   - infotext: expanded handling for image hash generate, thanks @Jackmeson1
   - infotext: preserve literal quotes and tabs, thanks @Jackmeson1
   - inpaint: fit the masked-only mask the same way as the image crop, thanks @HEOJUNFO
@@ -36,8 +55,10 @@
   - pixelart: clamp oversized blocks, thanks @Jackmeson1
   - reference: fix anima links
   - rocm: correct rocm version detection on linux
+  - rocm: correct gfx version on rx9000, thanks @IxMxAMAR
   - samplers: align ui beta schedule choices, thanks @kirtasshh
   - samplers: validate timesteps, thanks @kirtasshh
+  - samplers: keep last value of timesteps override and sliders, thanks @kirtasshh
   - ui: fallback to default theme
   - vae: case-sensitive handling of models, thanks @Jackmeson1
   - xpu: handle persistent cache with intel-sycl-rt, thanks @lslusarczyk
