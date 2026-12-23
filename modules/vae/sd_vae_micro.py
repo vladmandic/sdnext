@@ -82,7 +82,7 @@ def decode(latents: torch.Tensor) -> torch.Tensor:
                 warn_once(RuntimeError(f'MicroDecoder: repo="{repo_id}" target={vae_cls} file="{model_path}" not found'))
                 return latents
 
-        state_dict = safetensors.torch.load_file(model_path, device=str(devices.device))
+        state_dict = safetensors.torch.load_file(model_path, device=str(devices.device) if devices.backend != "vulkan" else "cpu")
         hidden_dim = state_dict["in_proj.0.weight"].shape[0] if "in_proj.0.weight" in state_dict else 256 # dynamically detect hidden_dim from checkpoint weights if present
         in_ch = state_dict["in_proj.0.weight"].shape[1] if "in_proj.0.weight" in state_dict else in_channels
         num_up = sum(1 for k in state_dict if k.startswith("up_blocks.") and k.endswith(".conv.weight"))
