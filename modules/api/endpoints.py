@@ -276,19 +276,24 @@ def set_checkpoint(req: models.ReqCheckpoint | None = None, sd_model_checkpoint:
     Accepts a JSON body ({'model_name': ...} or the A1111-style {'sd_model_checkpoint': ...})
     or legacy query parameters; body values take precedence over query values.
     """
-    from modules import sd_models, devices
+    from modules import sd_checkpoint, sd_models, devices
     name = (req.model_name if req else None) or (req.sd_model_checkpoint if req else None) or sd_model_checkpoint
     dtype = dtype or (req.dtype if req else None)
     force = bool(force or (req.force if req else False))
     if not name:
         raise HTTPException(status_code=400, detail="No checkpoint name provided")
+    info = None
+    if name != 'None' and not shared.cmd_opts.freeze: # frozen settings keep the configured checkpoint
+        info = sd_checkpoint.select_checkpoint(sd_model_checkpoint=name)
+        if info is None: # unknown name: keep the loaded model and the setting
+            return models.ResCheckpoint(ok=False)
     if force:
         sd_models.unload_model_weights(op='model')
     if dtype is not None:
         shared.opts.cuda_dtype = dtype
         devices.set_dtype()
     shared.opts.sd_model_checkpoint = name
-    model = sd_models.reload_model_weights()
+    model = sd_models.reload_model_weights(info=info)
     return models.ResCheckpoint(ok=model is not None)
 
 def post_refresh_checkpoints():
