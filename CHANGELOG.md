@@ -34,6 +34,7 @@
   - logger: serialize buffered log records as json, thanks @Jackmeson1
   - outpaint: preserve the final content row and column, thanks @Jackmeson1
   - pixelart: clamp oversized blocks, thanks @Jackmeson1
+  - reference: fix anima links
   - rocm: correct rocm version detection on linux
   - samplers: align ui beta schedule choices, thanks @kirtasshh
   - samplers: validate timesteps, thanks @kirtasshh
