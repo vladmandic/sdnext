@@ -14,6 +14,7 @@ Covers:
 - an exception in the pass leaves the grid in place
 
 ``dlss_run`` and ``process_samples`` are stubs. No model, no running server.
+The precision cases call the real ``dlss_run`` with stubbed pipelines and sessions.
 
 Usage:
     python test/test-dlss-batch.py
@@ -23,6 +24,7 @@ import os
 import sys
 import time
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, script_dir)
@@ -201,6 +203,39 @@ def test_failed_pass_keeps_the_grid():
     return True
 
 
+def pipeline_dtypes(device):
+    """Precision dlss_run requests for each pipeline by default."""
+    import torch
+    from modules import devices
+    from scripts.dlss import dlss_model, dlss_run
+
+    _, pp, _ = job(2, grid=False)
+    framegen = Mock(side_effect=lambda frame: [frame], options=SimpleNamespace(factor=2))
+    with (
+        patch.object(devices, 'device', torch.device(device)),
+        patch.object(devices, 'torch_gc'),
+        patch.object(dlss_model, '_resolve_model_path', side_effect=lambda name: name),
+        patch.object(dlss_model, '_get_vsr_pipeline') as superres,
+        patch.object(dlss_model, '_get_nr_pipeline') as neuralrender,
+        patch.object(dlss_model, '_get_fg_pipeline') as framegen_pipeline,
+        patch.object(dlss_run, 'DLSSVSRTemporalSession', return_value=lambda frame: frame),
+        patch.object(dlss_run, 'DLSSNRTemporalSession', return_value=lambda frame: frame),
+        patch.object(dlss_run, 'DLSSFGSession', return_value=framegen),
+    ):
+        dlss_run.dlss_run(None, pp, dlss_enabled=['SuperRes', 'NeuralRender', 'FrameGen'])
+    return [str(factory.call_args.args[-1]) for factory in (superres, neuralrender, framegen_pipeline)]
+
+
+def test_superres_uses_float32_on_cpu():
+    dtypes = pipeline_dtypes('cpu')
+    assert dtypes == ['torch.float32', 'torch.float16', 'torch.float16'], dtypes
+
+
+def test_accelerator_keeps_float16():
+    dtypes = pipeline_dtypes('cuda')
+    assert dtypes == ['torch.float16'] * 3, dtypes
+
+
 def run_all():
     log.warning('=== DLSS over a finished job ===')
     cat = category('dlss-batch')
@@ -210,6 +245,13 @@ def run_all():
         test_job_without_grid_passes_every_image,
         test_dlss_off_leaves_images,
         test_failed_pass_keeps_the_grid,
+    ]:
+        run_test(cat, fn)
+
+    cat = category('dlss-precision')
+    for fn in [
+        test_superres_uses_float32_on_cpu,
+        test_accelerator_keeps_float16,
     ]:
         run_test(cat, fn)
 
