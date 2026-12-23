@@ -155,7 +155,7 @@ def save_image_max(image, fn, fmt, exifinfo='', pnginfo=None, metadata=True, raw
             encoded = imagecodecs.png_encode(scale_uint(pixels, 8), level=effort)
         encoded = png_inject_metadata(encoded, pnginfo=pnginfo, exifinfo=exifinfo, metadata=metadata)
     elif fmt == 'WEBP':
-        encoded = imagecodecs.webp_encode(scale_uint(pixels, 8), level=float(effort), lossless=lossless)
+        encoded = imagecodecs.webp_encode(scale_uint(pixels, 8), level=float(effort if lossless else opts.image_quality), lossless=lossless)
     elif fmt == 'TIFF':
         description = exifinfo if exifinfo.isascii() else exifinfo.encode('latin-1', errors='replace') # imagecodecs encodes the description as ASCII; latin-1 bytes keep accents readable back
         if opts.image_max_depth:

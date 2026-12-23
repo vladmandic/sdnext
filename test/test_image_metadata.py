@@ -217,6 +217,30 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
                         decoded = getattr(imagecodecs, decoder_name)(path.read_bytes())
                         np.testing.assert_array_equal(decoded, expected_pixels[fmt])
 
+    def test_imagecodecs_lossy_webp_uses_image_quality(self):
+        import imagecodecs
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from modules.image.save_max import save_image_max
+
+        if not getattr(imagecodecs.WEBP, 'available', False):
+            self.skipTest('imagecodecs WebP encoder is unavailable')
+        pixels = np.random.default_rng(0).integers(0, 256, (96, 96, 3), dtype=np.uint8)
+        source = Image.fromarray(pixels)
+        options = SimpleNamespace(image_quality=20, image_optimize=False, image_compression=5, image_max_depth=False, image_max_hdr=False)
+        outputs = {}
+        with tempfile.TemporaryDirectory() as temp_dir, patch('modules.image.save_max.opts', options):
+            path = Path(temp_dir) / 'lossy.webp'
+            for quality in (20, 95):
+                with self.subTest(quality=quality):
+                    options.image_quality = quality
+                    save_image_max(source, str(path), 'WEBP', metadata=False, lossless=False)
+                    outputs[quality] = path.read_bytes()
+                    self.assertEqual(outputs[quality], imagecodecs.webp_encode(pixels, level=float(quality), lossless=False))
+            save_image_max(source, str(path), 'WEBP', metadata=False, lossless=True)
+            np.testing.assert_array_equal(imagecodecs.webp_decode(path.read_bytes()), pixels) # lossless keeps its effort level
+        self.assertNotEqual(outputs[20], outputs[95])
+
     def test_imagecodecs_heif_lossless_uses_supported_sample_depth(self):
         import imagecodecs
         from types import SimpleNamespace
