@@ -72,6 +72,7 @@ args = Dot({
     'use_cuda': False,
     'use_rocm': False,
     'use_openvino': False,
+    'use_vulkan': False,
     'experimental': False,
     'test': False,
     'tls_selfsign': False,
@@ -1063,6 +1064,20 @@ def install_openvino():
     return torch_command
 
 
+def install_vulkan():
+    t_start = time.time()
+    log.info('Backend: Vulkan')
+    if sys.platform == 'darwin':
+        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0 torchvision==0.29.2')
+    else:
+        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+cpu torchvision==0.29.2+cpu --index-url https://download.pytorch.org/whl/cpu')
+
+    if not (args.skip_all or args.skip_requirements):
+        install(os.environ.get('TORCHVULKAN_COMMAND', 'torchvulkan'), 'torchvulkan', no_deps=True)
+    ts('vulkan', t_start)
+    return torch_command
+
+
 def install_torch_addons():
     t_start = time.time()
     triton_command = os.environ.get('TRITON_COMMAND', None)
@@ -1147,11 +1162,11 @@ def check_torch():
     if args.profile:
         pr = cProfile.Profile()
         pr.enable()
-    allow_cuda = not (args.use_rocm or args.use_ipex or args.use_openvino)
-    allow_rocm = not (args.use_cuda or args.use_ipex or args.use_openvino)
-    allow_ipex = not (args.use_cuda or args.use_rocm or args.use_openvino)
-    allow_openvino = not (args.use_cuda or args.use_rocm or args.use_ipex)
-    log.debug(f'Torch overrides: cuda={args.use_cuda} rocm={args.use_rocm} ipex={args.use_ipex} openvino={args.use_openvino} zluda={args.use_zluda}')
+    allow_cuda = not (args.use_rocm or args.use_ipex or args.use_openvino or args.use_vulkan)
+    allow_rocm = not (args.use_cuda or args.use_ipex or args.use_openvino or args.use_vulkan)
+    allow_ipex = not (args.use_cuda or args.use_rocm or args.use_openvino or args.use_vulkan)
+    allow_openvino = not (args.use_cuda or args.use_rocm or args.use_ipex or args.use_vulkan)
+    log.debug(f'Torch overrides: cuda={args.use_cuda} rocm={args.use_rocm} ipex={args.use_ipex} openvino={args.use_openvino} zluda={args.use_zluda} vulkan={args.use_vulkan}')
     # log.debug(f'Torch allowed: cuda={allow_cuda} rocm={allow_rocm} ipex={allow_ipex} openvino={allow_openvino}')
     torch_command = os.environ.get('TORCH_COMMAND', '')
 
@@ -1181,6 +1196,8 @@ def check_torch():
             torch_command = install_ipex()
         elif allow_openvino and args.use_openvino:
             torch_command = install_openvino()
+        elif args.use_vulkan:
+            torch_command = install_vulkan()
         # then try auto-detect
         elif is_cuda_available:
             torch_command = install_cuda()
@@ -1291,6 +1308,25 @@ def check_torch():
                     log.info(f'Torch detected: {gpu}')
             except Exception as e:
                 log.error(f'Torch: type=cuda/rocm {e}')
+
+        if args.use_vulkan:
+            try:
+                import torchvulkan
+                if torchvulkan.is_available():
+                    torch_info.set(type='vulkan', torchvulkan=torchvulkan.__version__)
+                    for device in range(torchvulkan.device_count()):
+                        props = torchvulkan.get_device_properties(device)
+                        gpu = {
+                            'gpu': props.name,
+                            'vram': round(props.total_memory / 1024 / 1024),
+                            'api': props.api_version,
+                        }
+                        gpu_info.append(gpu)
+                        log.info(f'Torch detected: {gpu}')
+                else:
+                    log.warning('Torch: Vulkan is selected but torchvulkan found no Vulkan device')
+            except Exception as e:
+                log.error(f'Torch: type=vulkan {e}')
 
         if hasattr(torch, "accelerator") and torch.accelerator.is_available():
             try:
