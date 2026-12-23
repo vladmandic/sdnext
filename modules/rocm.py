@@ -149,10 +149,8 @@ class Agent:
     def get_gfx_version(self) -> str | None:
         if self.gfx_version is None:
             return None
-        elif self.gfx_version >= 0x1201 and self.gfx_version < 0x1250:
-            return "12.5.0"
-        elif self.gfx_version >= 0x1200 and self.gfx_version < 0x1201:
-            return "12.0.1"
+        elif self.gfx_version >= 0x1200:
+            return None # 12.0.1 is RX 9070, 12.0.0 is RX 9060
         elif self.gfx_version >= 0x1100 and self.gfx_version < 0x1200:
             return "11.0.0"
         elif self.gfx_version == 0x1010:
