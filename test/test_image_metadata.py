@@ -360,6 +360,30 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
         self.assertGreater(max(info['boostmax']), 1.0)
         self.assertIn('Ultra HDR test', piexif.helper.UserComment.load(exif['Exif'][piexif.ExifIFD.UserComment]))
 
+    def test_imagecodecs_png_text_keeps_non_latin1_characters(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from modules.image.save_max import save_image_max
+
+        source = Image.new('RGB', (16, 16), 'navy')
+        text = 'café Привет 你好'
+        options = SimpleNamespace(image_quality=85, image_optimize=False, image_compression=5, image_max_depth=False, image_max_hdr=False)
+        with tempfile.TemporaryDirectory() as temp_dir, patch('modules.image.save_max.opts', options):
+            path = Path(temp_dir) / 'advanced.png'
+            save_image_max(source, str(path), 'PNG', pnginfo={'parameters': text})
+            with Image.open(path) as image:
+                image.load()
+                self.assertEqual(image.info.get('parameters'), text)
+            save_image_max(source, str(path), 'PNG', pnginfo={'parameters': text}, metadata=False)
+            with Image.open(path) as image:
+                image.load()
+                self.assertNotIn('parameters', image.info)
+
+    def test_png_text_chunk_invalid_characters(self):
+        from modules.image.save_max_meta import png_make_text_chunk
+        self.assertEqual(png_make_text_chunk('Title', 'ca\x00fé')[4:-4], b'tEXtTitle\x00caf\xe9')
+        self.assertEqual(png_make_text_chunk('Title', '你\x00好\ud800')[4:-4], b'iTXtTitle' + bytes(5) + '你好?'.encode('utf-8'))
+
 
 if __name__ == '__main__':
     unittest.main()

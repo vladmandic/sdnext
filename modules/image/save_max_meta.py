@@ -20,9 +20,16 @@ def build_exif_bytes(exifinfo='', metadata=True) -> bytes | None:
 
 def png_make_text_chunk(keyword: str, text: str) -> bytes:
     key_bytes = keyword.encode('latin-1', errors='replace')[:79]
-    val_bytes = text.encode('latin-1', errors='replace')
-    chunk_type = b'tEXt'
-    chunk_data = key_bytes + b'\x00' + val_bytes
+    text = text.replace('\x00', '') # PNG forbids NULs in both text formats
+    try:
+        val_bytes = text.encode('latin-1')
+    except UnicodeEncodeError:
+        chunk_type = b'iTXt'
+        # Uncompressed text with an empty language tag and translated keyword.
+        chunk_data = key_bytes + b'\x00\x00\x00\x00\x00' + text.encode('utf-8', errors='replace')
+    else:
+        chunk_type = b'tEXt'
+        chunk_data = key_bytes + b'\x00' + val_bytes
     crc = zlib.crc32(chunk_type + chunk_data) & 0xFFFFFFFF
     return struct.pack('>I', len(chunk_data)) + chunk_type + chunk_data + struct.pack('>I', crc)
 
