@@ -44,6 +44,19 @@ def guess_by_size(fn, current_guess):
     return new_guess or current_guess
 
 
+def guess_by_keys(fn, current_guess):
+    new_guess = None
+    if os.path.isfile(fn) and fn.endswith('.safetensors'):
+        keys = model_tools.get_safetensor_keys(fn) # reads header only
+        if any(k.startswith('cond_stage_model.transformer.') for k in keys):
+            new_guess = 'Stable Diffusion 1.5'
+        elif any(k.startswith('conditioner.embedders.1.') for k in keys) and not current_guess.startswith('Stable Diffusion XL'): # keep xl variants
+            new_guess = 'Stable Diffusion XL'
+        if debug_load:
+            log.trace(f'Autodetect: method=keys file="{fn}" previous="{current_guess}" current="{new_guess}"')
+    return new_guess or current_guess
+
+
 def guess_by_name(fn, current_guess):
     new_guess = None
     if 'instaflow' in fn.lower():
@@ -283,12 +296,12 @@ def guess_by_model_index(fn: str, name: str, current_guess: str):
 def guess_variant(fn, current_guess):
     new_guess = None
     if 'inpaint' in fn.lower():
-        if current_guess == 'Stable Diffusion':
+        if current_guess in ('Stable Diffusion', 'Stable Diffusion 1.5'):
             new_guess = 'Stable Diffusion Inpaint'
         elif current_guess == 'Stable Diffusion XL':
             new_guess = 'Stable Diffusion XL Inpaint'
     elif 'instruct' in fn.lower():
-        if current_guess == 'Stable Diffusion':
+        if current_guess in ('Stable Diffusion', 'Stable Diffusion 1.5'):
             new_guess = 'Stable Diffusion Instruct'
         elif current_guess == 'Stable Diffusion XL':
             new_guess = 'Stable Diffusion XL Instruct'
@@ -313,6 +326,10 @@ def detect_pipeline(ckpt, op: str = 'model'):
             guess = guess_by_size(f, guess)
             if debug_load:
                 log.trace(f'Autodetect: type=size guess="{guess}" file="{f}"')
+
+            guess = guess_by_keys(f, guess)
+            if debug_load:
+                log.trace(f'Autodetect: type=keys guess="{guess}" file="{f}"')
 
             guess = guess_by_name(f, guess)
             if debug_load:
