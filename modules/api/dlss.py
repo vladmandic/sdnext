@@ -87,13 +87,27 @@ class APIDLSS:
 
         Image input returns the processed image; video input writes an output file and returns its path."""
         from scripts.dlss.dlss_run import dlss_run # pylint: disable=import-outside-toplevel
-        if not req.dlss_enabled or (isinstance(req.dlss_enabled, str) and len(req.dlss_enabled.strip()) == 0):
+        operations = req.dlss_enabled
+        if isinstance(operations, str):
+            operations = [op.strip() for op in operations.split(',')]
+        recognized = set()
+        for op in operations: # match dlss_run's order for overlapping names
+            name = op.lower()
+            if 'neural' in name or name == 'n':
+                recognized.add('NeuralRender')
+            elif 'frame' in name or name in ('fg', 'f'):
+                recognized.add('FrameGen')
+            elif 'super' in name or 'vsr' in name or name == 's':
+                recognized.add('SuperRes')
+        if not recognized:
             raise HTTPException(status_code=422, detail="dlss_enabled must list at least one operation: NeuralRender, SuperRes, FrameGen")
         image = helpers.decode_base64_to_image(req.image) if req.image else None
         if image is None and not req.video:
             raise HTTPException(status_code=422, detail="image or video is required")
         if req.video and not os.path.isfile(req.video):
             raise HTTPException(status_code=422, detail=f'video file not found: {req.video}')
+        if image is not None and recognized == {'FrameGen'}:
+            raise HTTPException(status_code=422, detail="FrameGen alone requires a video with at least two frames. Omit the image.")
         pp = PostprocessedImage(image=image, video=req.video, save_output=False)
         kwargs = req.model_dump(exclude={'image', 'video'})
         with self.queue_lock: # serialize with generations so the DLSS pipelines do not compete for gpu/VRAM mid-sampling
