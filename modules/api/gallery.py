@@ -4,6 +4,7 @@ import time
 import base64
 from secrets import compare_digest
 from urllib.parse import quote, unquote
+from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.websockets import WebSocket, WebSocketState
@@ -258,6 +259,8 @@ def register_api(api): # register api
             else:
                 content = await run_in_threadpool(get_image_thumbnail, fn, exif)
             return JSONResponse(content=content)
+        except HTTPException as e:
+            return JSONResponse(content={'error': str(e)}, status_code=e.status_code)
         except Exception as e:
             log.error(f'Gallery: file="{file}" {e}')
             return JSONResponse(content={'error': str(e)}, status_code=500)
