@@ -84,10 +84,11 @@ def select_from_weighted_list(inner: str) -> str:
     weighted: dict[str, float] = {}
 
     for p in parts:
-        name, weight = _split_weight(p)
+        name, weight = _split_weight(p.rstrip(':')) # weight may end with a colon: 'name:weight:'
         try:
             w = float(weight)
         except Exception:
+            name = p # not a weight, so the colon is part of the text
             w = 1.0
         weighted[name] = weighted.get(name, 0.0) + max(0.0, w)
 
