@@ -1,8 +1,8 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-23
+## Update for 2026-12-24
 
-### Highlights for 2026-12-23
+### Highlights for 2026-12-24
 
 Primarily a **Service pack release** with over 30 fixes  
 And also a few new major updates:
@@ -14,7 +14,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
 
-### Details for 2026-12-23
+### Details for 2026-12-24
 
 - Update [SD.Next Home](https://vladmandic.github.io/sdnext/)  
 - **Compute**
@@ -33,8 +33,8 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 - **UI**
   - rename NudeNet to Nude Detect
 - **Fixes**
-  - api: correct typecast for int types, thanks @Jackmeson1
   - api: accept json objects in the log endpoint, thanks @Jackmeson1
+  - api: correct typecast for int types, thanks @Jackmeson1
   - api: keep the current checkpoint when lookup fails, thanks @Jackmeson1
   - cli: sdapi use correct endpoints, thanks @Jackmeson1
   - cli: stop reporting successful interrupts as errors, thanks @Jackmeson1
@@ -51,19 +51,23 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - inpaint: fit the masked-only mask the same way as the image crop, thanks @HEOJUNFO
   - install: handle ip-adapters build on python==3.13 and higher
   - logger: serialize buffered log records as json, thanks @Jackmeson1
+  - model: correctly detect sd15 checkpoints with vae in fp32
+  - namegen: use fixed folder names
   - outpaint: preserve the final content row and column, thanks @Jackmeson1
   - pixelart: clamp oversized blocks, thanks @Jackmeson1
   - reference: fix anima links
-  - rocm: correct rocm version detection on linux
   - rocm: correct gfx version on rx9000, thanks @IxMxAMAR
+  - rocm: correct rocm version detection on linux
   - samplers: align ui beta schedule choices, thanks @kirtasshh
-  - samplers: validate timesteps, thanks @kirtasshh
   - samplers: keep last value of timesteps override and sliders, thanks @kirtasshh
-  - ui: fallback to default theme
-  - vae: case-sensitive handling of models, thanks @Jackmeson1
-  - xpu: handle persistent cache with intel-sycl-rt, thanks @lslusarczyk
+  - samplers: validate timesteps, thanks @kirtasshh
+  - scripts: apply styles and detailer options in prompts from file, thanks @whoashish115
   - threads: extend anyio worker idle time
   - threads: wrap all gpu execution calls to a named gpu thread
+  - ui: fallback to default theme
+  - vae: case-sensitive handling of models, thanks @Jackmeson1
+  - vae: restore vae dtype after job-scoped upcast
+  - xpu: handle persistent cache with intel-sycl-rt, thanks @lslusarczyk
 
 ## Update for 2026-12-18
 

@@ -17,7 +17,7 @@ def guess_by_size(fn, current_guess):
         elif (size >= 316 and size <= 324) or (size >= 156 and size <= 164): # 320 or 160
             log.warning(f'Model detected as VAE model, but attempting to load as model: file="{fn}" size={size} MB')
             new_guess = 'VAE'
-        elif (size >= 2002 and size <= 2038): # 2032
+        elif (size >= 2002 and size <= 2038) or (size >= 2190 and size <= 2197): # 2032, 2193 = SD15 with fp32 VAE and EMA tensors
             new_guess = 'Stable Diffusion 1.5'
         elif (size >= 3138 and size <= 3142): #3140
             new_guess = 'Stable Diffusion XL'

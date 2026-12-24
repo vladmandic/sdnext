@@ -336,11 +336,13 @@ class FilenameGenerator:
             return path, checked_path, cuts
 
         def available(dirs, value, tail, ending, number='[seq]', *, check_devices=True):
+            # Collision detection applies to the image name only. Directories are reused as given:
+            # an existing folder is a destination, not a collision, so it never receives a -N suffix.
             counter = 0
             while True:
                 suffix = f'-{counter}' if counter else ''
                 path, checked, cuts = destination(dirs, value, tail + suffix + ending, number, check_devices=check_devices)
-                if not (os.path.lexists(path) or (checked != path and os.path.lexists(checked))):
+                if not (os.path.isfile(path) or (checked != path and os.path.isfile(checked))):
                     return checked, cuts, suffix
                 counter += 1
 
