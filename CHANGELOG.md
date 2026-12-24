@@ -38,7 +38,11 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - api: keep the current checkpoint when lookup fails, thanks @Jackmeson1
   - cli: sdapi use correct endpoints, thanks @Jackmeson1
   - cli: stop reporting successful interrupts as errors, thanks @Jackmeson1
+  - cli: preserve exif in txt2img output, thanks @Jackmeson1
+  - dlss: enable cpu support, thanks @Jackmeson1
+  - dlss: return 422 for invalid operation selections, thanks @Jackmeson1
   - gallery: improved cache invalidation, thanks @Jackmeson1
+  - gallery: preserve thumbnail validation status codes, thanks @Jackmeson1
   - generate: keep returning a previous error on valid new requests, thanks @Jackmeson1
   - grid: fallback to system font, thanks @Jackmeson1
   - grid: include every value in a range without a count, thanks @whoashish115
