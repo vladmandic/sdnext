@@ -23,6 +23,10 @@ def process_boolean_tag(tag):
     return True if (tag == "true") else False
 
 
+def process_list_tag(tag):
+    return [x.strip() for x in tag.split(",") if len(x.strip()) > 0]
+
+
 prompt_tags = {
     "sd_model": None,
     "outpath_samples": process_string_tag,
@@ -30,7 +34,7 @@ prompt_tags = {
     "prompt_for_display": process_string_tag,
     "prompt": process_string_tag,
     "negative_prompt": process_string_tag,
-    "styles": process_string_tag,
+    "styles": process_list_tag,
     "seed": process_int_tag,
     "sampler_index": process_int_tag,
     "sampler_name": process_string_tag,
@@ -72,6 +76,8 @@ def cmdargs(line):
         val = args[pos+1]
         if tag == "sampler_name":
             val = sd_samplers.samplers_map.get(val.lower(), None)
+        if tag == "detailer":
+            tag = "detailer_enabled" # name of the processing attribute
         res[tag] = func(val)
         pos += 2
     return res
