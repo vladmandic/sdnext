@@ -23,9 +23,11 @@ class TestPromptsFromFile(unittest.TestCase):
 
         def process_images(p):
             jobs.append(p)
+            if '<lora:' in p.prompt: # what lora activation does
+                p.extra_generation_params['LoRA networks'] = p.prompt.split(':')[1]
             return SimpleNamespace(all_seeds=[], all_prompts=[], all_negative_prompts=[], images=[], infotexts=[], index_of_first_image=0)
 
-        p = SimpleNamespace(**{'seed': 1, 'n_iter': 1, 'batch_size': 1, 'styles': [], 'detailer_enabled': False, **params})
+        p = SimpleNamespace(**{'seed': 1, 'n_iter': 1, 'batch_size': 1, 'styles': [], 'detailer_enabled': False, 'extra_generation_params': {}, **params})
         with (
             patch.object(prompts_from_file, 'process_images', process_images),
             patch.object(prompts_from_file, 'get_processed', Mock()),
@@ -50,6 +52,12 @@ class TestPromptsFromFile(unittest.TestCase):
         self.assertEqual([job.detailer_enabled for job in jobs], [True, False, False])
         jobs = self.run_lines('--prompt cat --detailer false\n--prompt cat', detailer_enabled=True)
         self.assertEqual([job.detailer_enabled for job in jobs], [False, True])
+
+    def test_metadata_of_a_line_stays_with_it(self):
+        params = {'Mask blur': 4}
+        jobs = self.run_lines('cat <lora:ink:1>\ncat', extra_generation_params=params)
+        self.assertEqual([job.extra_generation_params for job in jobs], [{'Mask blur': 4, 'LoRA networks': 'ink'}, {'Mask blur': 4}])
+        self.assertEqual(params, {'Mask blur': 4})
 
     def test_other_options_are_unchanged(self):
         job = self.run_lines('--prompt a cat --steps 30 --cfg_scale 7.5 --seed -1 --tiling true')[0]

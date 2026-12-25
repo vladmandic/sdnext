@@ -142,6 +142,7 @@ class PromptsFromFileScript(scripts_manager.Script):
         infotexts = []
         for args in jobs:
             copy_p = copy.copy(p)
+            copy_p.extra_generation_params = copy.copy(p.extra_generation_params) # processing writes per-image keys, such as the loaded loras, into it
             for k, v in args.items():
                 setattr(copy_p, k, v)
             proc = process_images(copy_p)
