@@ -1,10 +1,10 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-24
+## Update for 2026-12-25
 
-### Highlights for 2026-12-24
+### Highlights for 2026-12-25
 
-Primarily a **Service pack release** with over 30 fixes  
+Primarily a **Service pack release** with over 40 fixes  
 And also a few new major updates:
 - new compute backend: **Vulkan**!
 - update to `torch` version
@@ -14,7 +14,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
 
-### Details for 2026-12-24
+### Details for 2026-12-25
 
 - Update [SD.Next Home](https://vladmandic.github.io/sdnext/)  
 - **Compute**
@@ -36,9 +36,9 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - api: accept json objects in the log endpoint, thanks @Jackmeson1
   - api: correct typecast for int types, thanks @Jackmeson1
   - api: keep the current checkpoint when lookup fails, thanks @Jackmeson1
+  - cli: preserve exif in txt2img output, thanks @Jackmeson1
   - cli: sdapi use correct endpoints, thanks @Jackmeson1
   - cli: stop reporting successful interrupts as errors, thanks @Jackmeson1
-  - cli: preserve exif in txt2img output, thanks @Jackmeson1
   - dlss: enable cpu support, thanks @Jackmeson1
   - dlss: return 422 for invalid operation selections, thanks @Jackmeson1
   - gallery: improved cache invalidation, thanks @Jackmeson1
@@ -66,6 +66,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - samplers: keep last value of timesteps override and sliders, thanks @kirtasshh
   - samplers: validate timesteps, thanks @kirtasshh
   - scripts: apply styles and detailer options in prompts from file, thanks @whoashish115
+  - styles: improved handling of style presets, thanks @whoashish115
   - threads: extend anyio worker idle time
   - threads: wrap all gpu execution calls to a named gpu thread
   - ui: fallback to default theme
