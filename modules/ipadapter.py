@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 clip_loaded = None
 adapters_loaded = []
+adapters_applied = False
 CLIP_ID = "h94/IP-Adapter"
 OPEN_ID = "openai/clip-vit-large-patch14"
 SIGLIP_ID = 'google/siglip-so400m-patch14-384'
@@ -155,7 +156,8 @@ def group_offload_strip(pipe) -> bool:
 
 
 def unapply(pipe, unload: bool = False): # pylint: disable=arguments-differ
-    if len(adapters_loaded) == 0:
+    global adapters_applied # pylint: disable=global-statement
+    if len(adapters_loaded) == 0 or not adapters_applied:
         return
     stripped = group_offload_strip(pipe)
     try:
@@ -176,6 +178,7 @@ def unapply(pipe, unload: bool = False): # pylint: disable=arguments-differ
             module.set_default_attn_processor()
     except Exception as e:
         log.error(f'IP adapter unapply: {e}')
+    adapters_applied = False
     if stripped:
         sd_models.set_diffuser_offload(pipe, op='model')
 
@@ -346,7 +349,7 @@ def apply(pipe, p: processing.StableDiffusionProcessing, adapter_names=None, ada
         adapter_scales = [1.0]
     if adapter_names is None:
         adapter_names = []
-    global adapters_loaded # pylint: disable=global-statement
+    global adapters_loaded, adapters_applied # pylint: disable=global-statement
     # overrides
     if hasattr(p, 'ip_adapter_names'):
         if isinstance(p.ip_adapter_names, str):
@@ -392,6 +395,7 @@ def apply(pipe, p: processing.StableDiffusionProcessing, adapter_names=None, ada
 
     # main code
     stripped = False
+    changed = False
     try:
         t0 = time.time()
         repos = [adapter.get('repo', None) for adapter in adapters if adapter.get('repo', 'none') != 'none']
@@ -412,6 +416,7 @@ def apply(pipe, p: processing.StableDiffusionProcessing, adapter_names=None, ada
         stripped = group_offload_strip(pipe)
         pipe.load_ip_adapter(repos, **kwargs)
         adapters_loaded = names
+        changed = True
         if hasattr(p, 'ip_adapter_layers'):
             pipe.set_ip_adapter_scale(p.ip_adapter_layers)
             ip_str = ';'.join(adapter_names) + ':' + json.dumps(p.ip_adapter_layers)
@@ -443,6 +448,8 @@ def apply(pipe, p: processing.StableDiffusionProcessing, adapter_names=None, ada
         log.error(f'IP adapter load: adapters={adapter_names} repo={repos} folders={subfolders} names={names} {e}')
         errors.display(e, 'IP adapter: type=adapter')
     finally:
+        if changed:
+            adapters_applied = True
         if stripped:
             sd_models.set_diffuser_offload(pipe, op='model')
     return True
