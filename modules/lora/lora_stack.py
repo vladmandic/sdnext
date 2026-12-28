@@ -377,11 +377,12 @@ def apply_selection(layer_name, entry, winner):
         return
     if entry['kind'] == 'factor':
         (s0, s1), (t0, t1), transposed = entry['segments']
-        up = module.svd_up.data
+        up = module.svd_up
         keep_seg, drop_seg = ((t0, t1), (s0, s1)) if winner == 1 else ((s0, s1), (t0, t1))
         stash = entry['stash'][winner]
-        segment_view(up, keep_seg[0], keep_seg[1], transposed).copy_(stash.to(device=up.device, dtype=up.dtype))
-        segment_view(up, drop_seg[0], drop_seg[1], transposed).zero_()
+        with torch.no_grad():
+            segment_view(up, keep_seg[0], keep_seg[1], transposed).copy_(stash.to(device=up.device, dtype=up.dtype))
+            segment_view(up, drop_seg[0], drop_seg[1], transposed).zero_()
     else:
         weight_selection(module, entry, winner)
 
