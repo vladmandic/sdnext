@@ -568,7 +568,10 @@ class PromptEnhanceScript(scripts_manager.Script):
                     gen_kwargs['top_k'] = int(top_k)
                 if top_p > 0:
                     gen_kwargs['top_p'] = float(top_p)
-                gen_kwargs['cache_implementation'] = 'static'
+                if devices.has_triton():
+                    gen_kwargs['cache_implementation'] = 'static'
+                else:
+                    log.debug('Prompt enhance: no working triton install; using default cache implementation')
                 model_options = self.options.models.get(self.model, {})
                 """
                 kv_cache = transformers.StaticCache(
@@ -609,7 +612,16 @@ class PromptEnhanceScript(scripts_manager.Script):
                 if devices.device.type == 'cuda':
                     torch.cuda.synchronize(devices.device)
                 generate_t0 = time.perf_counter()
-                outputs = self.llm.generate(**inputs, **gen_kwargs)
+                try:
+                    outputs = self.llm.generate(**inputs, **gen_kwargs)
+                except Exception as ge:
+                    # torch.compile-based model paths need a working triton install (missing on some platforms).
+                    if 'triton' in str(ge).lower() and 'cache_implementation' in gen_kwargs:
+                        log.warning(f'Prompt enhance: generate requires triton; retrying without static cache: {ge}'.splitlines()[0])
+                        gen_kwargs.pop('cache_implementation')
+                        outputs = self.llm.generate(**inputs, **gen_kwargs)
+                    else:
+                        raise
                 generation_ids = getattr(outputs, 'sequences', outputs)
                 sequence_lengths = getattr(outputs, 'sequence_lengths', None)
                 generation_end = int(sequence_lengths[0]) if sequence_lengths is not None else generation_ids.shape[-1]

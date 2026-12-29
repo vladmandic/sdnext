@@ -102,6 +102,8 @@ class FilenameGenerator:
         'model_name': lambda self: shared.sd_model.sd_checkpoint_info.model_name if shared.sd_loaded and getattr(shared.sd_model, 'sd_checkpoint_info', None) is not None else '',
         'model_type': lambda self: shared.sd_model_type if shared.sd_loaded else '',
         'model_hash': lambda self: shared.sd_model.sd_checkpoint_info.shorthash if shared.sd_loaded and getattr(shared.sd_model, 'sd_checkpoint_info', None) is not None else '',
+        'unet': lambda self: self.unet_name(),
+        'unet_name': lambda self: self.unet_name(),
         # network info
         'lora': lambda self: self.p and getattr(self.p, 'extra_generation_params', {}).get('LoRA networks', ''),
         'styles': lambda self: (self.p and ",".join([style for style in self.p.styles if not style == "None"])) or "None",
@@ -201,6 +203,14 @@ class FilenameGenerator:
                 else:
                     outres = outres if default == "" else f'{outres}{default}'
         return outres
+
+    def unet_name(self):
+        if not shared.sd_loaded:
+            return ''
+        unet = shared.opts.sd_unet
+        if unet is not None and len(unet) > 2 and unet != 'Default':
+            return os.path.splitext(os.path.basename(unet))[0]
+        return ''
 
     def image_hash(self):
         if getattr(self, 'image', None) is None:

@@ -1,10 +1,10 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-25
+## Update for 2026-12-29
 
-### Highlights for 2026-12-25
+### Highlights for 2026-12-29
 
-Primarily a **Service pack release** with over 40 fixes  
+Primarily a **Service pack release** with close to 50 fixes  
 And also a few new major updates:
 - new compute backend: **Vulkan**!
 - update to `torch` version
@@ -14,7 +14,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
 
-### Details for 2026-12-25
+### Details for 2026-12-29
 
 - Update [SD.Next Home](https://vladmandic.github.io/sdnext/)  
 - **Compute**
@@ -30,12 +30,15 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - request and response schema validation improvements
   - default params handling improvements
   - response error codes handling improvements
-- **UI**
+- **Other**
   - rename NudeNet to Nude Detect
+  - add `[unet]` as filename template token
 - **Fixes**
+  - a1111: add compatibility shim for `infotext_utils`
   - api: accept json objects in the log endpoint, thanks @Jackmeson1
   - api: correct typecast for int types, thanks @Jackmeson1
   - api: keep the current checkpoint when lookup fails, thanks @Jackmeson1
+  - cli: improve bool checks, thanks @monlex13
   - cli: preserve exif in txt2img output, thanks @Jackmeson1
   - cli: sdapi use correct endpoints, thanks @Jackmeson1
   - cli: stop reporting successful interrupts as errors, thanks @Jackmeson1
@@ -46,6 +49,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - generate: keep returning a previous error on valid new requests, thanks @Jackmeson1
   - grid: fallback to system font, thanks @Jackmeson1
   - grid: include every value in a range without a count, thanks @whoashish115
+  - hidiffusion: improve removal of hidiffusion, thanks @lslusarczyk
   - image: advanced image save to file-like targets
   - image: bump openexr version to use pre-built wheels, thanks @kirtasshh
   - image: honor image quality in advanced lossy webp, thanks @Jackmeson1
@@ -54,11 +58,13 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - infotext: preserve literal quotes and tabs, thanks @Jackmeson1
   - inpaint: fit the masked-only mask the same way as the image crop, thanks @HEOJUNFO
   - install: handle ip-adapters build on python==3.13 and higher
+  - ipadapter: correct unapply, thanks @lslusarczyk
   - logger: serialize buffered log records as json, thanks @Jackmeson1
   - model: correctly detect sd15 checkpoints with vae in fp32
   - namegen: use fixed folder names
   - outpaint: preserve the final content row and column, thanks @Jackmeson1
   - pixelart: clamp oversized blocks, thanks @Jackmeson1
+  - prompt enhance: warn on missing triton and fallback
   - reference: fix anima links
   - rocm: correct gfx version on rx9000, thanks @IxMxAMAR
   - rocm: correct rocm version detection on linux
