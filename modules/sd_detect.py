@@ -50,8 +50,6 @@ def guess_by_keys(fn, current_guess):
         keys = model_tools.get_safetensor_keys(fn) # reads header only
         if any(k.startswith('cond_stage_model.transformer.') for k in keys):
             new_guess = 'Stable Diffusion 1.5'
-        elif any(k.startswith('conditioner.embedders.1.') for k in keys) and not current_guess.startswith('Stable Diffusion XL'): # keep xl variants
-            new_guess = 'Stable Diffusion XL'
         if debug_load:
             log.trace(f'Autodetect: method=keys file="{fn}" previous="{current_guess}" current="{new_guess}"')
     return new_guess or current_guess
