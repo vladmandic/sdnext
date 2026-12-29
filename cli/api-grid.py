@@ -39,6 +39,14 @@ class Server: # set server and save options here or use command line arguments
     labels: bool = False
 
 
+def boolean(value: str) -> bool: # argparse passes a string and bool('False') is True
+    if value.lower() in ('true', 'yes', 'on', '1'):
+        return True
+    if value.lower() in ('false', 'no', 'off', '0', ''):
+        return False
+    raise argparse.ArgumentTypeError(f'expected true or false, got "{value}"')
+
+
 logging.basicConfig(level = logging.INFO, format = '%(asctime)s %(levelname)s: %(message)s')
 log = logging.getLogger(__name__)
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -169,9 +177,9 @@ if __name__ == "__main__":
     parser.add_argument('--y', type=str, required=False, default=None, help='file to use for y-axis values')
     parser.add_argument('--folder', type=str, required=False, default='/tmp', help='folder to use for saving images')
     parser.add_argument('--name', type=str, required=False, default=str(round(time.time())), help='name prefix to use for saving images and grids')
-    parser.add_argument('--image', type=bool, required=False, default=False, help='save individual images')
-    parser.add_argument('--grid', type=bool, required=False, default=True, help='save image grids')
-    parser.add_argument('--labels', type=bool, required=False, default=True, help='draw image labels')
+    parser.add_argument('--image', type=boolean, required=False, default=False, help='save individual images')
+    parser.add_argument('--grid', type=boolean, required=False, default=True, help='save image grids')
+    parser.add_argument('--labels', type=boolean, required=False, default=True, help='draw image labels')
     parser.add_argument('--url', type=str, required=False, default='http://127.0.0.1:7860', help='server url')
     parser.add_argument('--user', type=str, required=False, default=None, help='server user')
     parser.add_argument('--password', type=str, required=False, default=None, help='server password')
