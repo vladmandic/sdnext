@@ -50,6 +50,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - grid: fallback to system font, thanks @Jackmeson1
   - grid: include every value in a range without a count, thanks @whoashish115
   - hidiffusion: improve removal of hidiffusion, thanks @lslusarczyk
+  - hires: fix dtype detection in z-image
   - image: advanced image save to file-like targets
   - image: bump openexr version to use pre-built wheels, thanks @kirtasshh
   - image: honor image quality in advanced lossy webp, thanks @Jackmeson1

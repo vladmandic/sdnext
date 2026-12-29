@@ -209,7 +209,7 @@ class FilenameGenerator:
             return ''
         unet = shared.opts.sd_unet
         if unet is not None and len(unet) > 2 and unet != 'Default':
-            return os.path.splitext(os.path.basename(unet))[0]
+            return os.path.splitext(os.path.basename(unet.replace('\\', '/')))[0]
         return ''
 
     def image_hash(self):

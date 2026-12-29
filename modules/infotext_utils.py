@@ -5,8 +5,8 @@
 # and `modules/infotext.py`. Some third-party extensions still import `infotext_utils`
 # (e.g. `from modules import script_callbacks, infotext_utils as send`), so this module
 # re-exports the commonly used names under their original spelling.
-from modules.infotext import parse as parse_generation_parameters, mapping as infotext_to_setting_name_mapping # noqa: F401
-from modules.generation_parameters_copypaste import ( # noqa: F401
+from modules.infotext import parse as parse_generation_parameters, mapping as infotext_to_setting_name_mapping # pylint: disable=unused-import
+from modules.generation_parameters_copypaste import ( # pylint: disable=unused-import
     paste_fields,
     field_names,
     image_from_url_text,
@@ -33,7 +33,7 @@ def infotext_to_image_settings(p, infotext: str):
     """
     from modules.logger import log
     params = parse_generation_parameters(infotext)
-    label_map = {label: param for label, param in infotext_to_setting_name_mapping}
+    label_map = dict(infotext_to_setting_name_mapping)
     for key, val in params.items():
         attr = label_map.get(key, key)
         attr = attr.replace(' ', '_').replace('-', '_').lower()
