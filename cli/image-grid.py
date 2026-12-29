@@ -43,13 +43,15 @@ def grid(images, labels = None, width = 0, height = 0, border = 0, square = Fals
         size[0] = cols * w + cols * border
     else:
         size[0] = width
-        w = round(width / cols)
+        w = width // cols - border
     if height == 0:
         h = max([i.size[1] for i in images])
         size[1] = rows * h + rows * border
     else:
         size[1] = height
-        h = round(height / rows)
+        h = height // rows - border
+    if w < 1 or h < 1:
+        raise ValueError('Grid dimensions must leave at least one pixel per image after the border')
     size = tuple(size)
     image = Image.new('RGB', size = size, color = 'black') # pylint: disable=redefined-outer-name
     font = None
