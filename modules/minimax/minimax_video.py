@@ -1,5 +1,6 @@
 import os
 import time
+import functools
 from PIL import Image
 import numpy as np
 from modules.logger import log
@@ -76,7 +77,12 @@ def prepare_inputs(workflow: str | None, init_image: Image.Image | None, last_im
     return task_args
 
 
-def generate(task_id, _ui_state,
+def generate(*args, **kwargs):
+    # pinned so the pipe and upscaler convs share one cuDNN thread-local plan cache
+    return call_queue.run_on_gpu_thread(_generate, *args, **kwargs)
+
+
+def _generate(task_id, _ui_state,
              model,
              workflow,
              prompt, styles,
@@ -259,3 +265,7 @@ def generate(task_id, _ui_state,
 
         ui_text = f'Video | File {video_file} | Frames {num_frames} | Resolution {resolution} | f/s {fps} | it/s {its} ' + f"<div class='performance'><p>{summary} {memory}</p></div>"
         return video_file, ui_text
+
+
+# expose the real signature to inspect-based argument binding (gradio, scheduler)
+functools.update_wrapper(generate, _generate)

@@ -258,7 +258,8 @@ def dlss_run(p: StableDiffusionProcessing | None,
             elif ('super' in op_lower) or ('vsr' in op_lower) or (op_lower == 's'):
                 ss_model_path = _resolve_model_path(SS_MODEL)
                 if ss_model_path:
-                    vsr_pipe: DLSSVSRPipeline = _get_vsr_pipeline(ss_model_path, dlss_graph, dtype)
+                    vsr_dtype = torch.float32 if devices.device.type == 'cpu' else dtype
+                    vsr_pipe: DLSSVSRPipeline = _get_vsr_pipeline(ss_model_path, dlss_graph, vsr_dtype)
                     active_pipelines.append(vsr_pipe)
                     ss_opt_profile = ss_profile if ss_profile and ss_profile != 'None' else 'Ultra'
                     vsr_options = DLSSVSRTemporalOptions(

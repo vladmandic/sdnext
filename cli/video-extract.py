@@ -42,12 +42,12 @@ def extract(src: str, dst: str, rate: float = 0.015, fps: float = 0, start = 0, 
     log.info({ 'extract': { 'source': src, **video } })
 
     ssstart = f' -ss {start}' if start > 0 else ''
-    ssend = f' -to {video.duration - end}' if start > 0 else ''
+    ssend = f' -to {video.duration - end}' if end > 0 else ''
     filename = pathlib.Path(src).stem
     if rate > 0:
         cmd = f"ffmpeg -hide_banner -y -loglevel info {ssstart} {ssend} -i \"{src}\" -filter:v \"select='gt(scene,{rate})',metadata=print\" -vsync vfr -frame_pts 1 \"{dst}{filename}-%05d.jpg\""
     elif fps > 0:
-        cmd = f"ffmpeg -hide_banner -y -loglevel info {ssstart} {ssend} -i \"{src}\" -r {fps} -vsync vfr -frame_pts 1 \"{dst}{filename}-%05d.jpg\""
+        cmd = f"ffmpeg -hide_banner -y -loglevel info {ssstart} {ssend} -i \"{src}\" -filter:v \"fps={fps}\" -vsync vfr -frame_pts 1 \"{dst}{filename}-%05d.jpg\""
     else:
         log.error({ 'extract': 'requires either rate or fps' })
         return 0

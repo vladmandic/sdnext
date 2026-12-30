@@ -1,5 +1,93 @@
 # Change Log for SD.Next
 
+## Update for 2026-12-30
+
+### Highlights for 2026-12-30
+
+Primarily a **Service pack release** with close to 50 fixes  
+And also a few new major updates:
+- new compute backend: **Vulkan**!
+- update to `torch` version
+
+See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) below for full details...
+
+[Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
+
+### Details for 2026-12-30
+
+- Update [SD.Next Home](https://vladmandic.github.io/sdnext/)  
+- **Compute**
+  - add **Vulkan** backend support, thanks @zainsharief  
+    uses [torchvulkan](https://github.com/zainsharief/torchvulkan) library  
+    enable with `--use-vulkan` (and add `--reinstall` if needed)  
+  - update **CUDA** to `torch==2.16.0` with `cuda==13.2`
+  - update **CUDA/Nighly** to `torch==nightly` with `cuda==13.5`
+  - update **ROCm/Linux** to `torch==2.16.0` with `rocm==10.2`
+  - update **OpenVINO** to `torch==2.16.0` with `openvino==2026.5.1`
+  - update **SDNQ**to `sdnq==0.3.2`
+- **API**
+  - request and response schema validation improvements
+  - default params handling improvements
+  - response error codes handling improvements
+- [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher)
+  - update [release](https://github.com/vladmandic/sdnext-launcher/releases)
+  - support for Vulkan
+  - update packages to latest versions
+- **Other**
+  - rename NudeNet to Nude Detect
+  - add `[unet]` as filename template token
+- **Fixes**
+  - a1111: add compatibility shim for `infotext_utils`
+  - api: accept json objects in the log endpoint, thanks @Jackmeson1
+  - api: correct typecast for int types, thanks @Jackmeson1
+  - api: improve path validation to correctly handle symlinks and allowed folders
+  - api: keep the current checkpoint when lookup fails, thanks @Jackmeson1
+  - cli: handle border for image grids, thanks @Honorllq
+  - cli: improve bool checks, thanks @monlex13
+  - cli: include the response body in the sdapi info fixture, thanks @Honorllq
+  - cli: preserve exif in txt2img output, thanks @Jackmeson1
+  - cli: sdapi use correct endpoints, thanks @Jackmeson1
+  - cli: stop reporting successful interrupts as errors, thanks @Jackmeson1
+  - dlss: enable cpu support, thanks @Jackmeson1
+  - dlss: return 422 for invalid operation selections, thanks @Jackmeson1
+  - gallery: improved cache invalidation, thanks @Jackmeson1
+  - gallery: preserve thumbnail validation status codes, thanks @Jackmeson1
+  - gallery: secure file access over websocket connections
+  - generate: keep returning a previous error on valid new requests, thanks @Jackmeson1
+  - grid: fallback to system font, thanks @Jackmeson1
+  - grid: include every value in a range without a count, thanks @whoashish115
+  - hidiffusion: improve removal of hidiffusion, thanks @lslusarczyk
+  - hires: fix dtype detection in z-image
+  - image: advanced image save to file-like targets
+  - image: bump openexr version to use pre-built wheels, thanks @kirtasshh
+  - image: honor image quality in advanced lossy webp, thanks @Jackmeson1
+  - image: keep non-latin-1 prompts in advanced png saves, thanks @Jackmeson1
+  - infotext: expanded handling for image hash generate, thanks @Jackmeson1
+  - infotext: preserve literal quotes and tabs, thanks @Jackmeson1
+  - inpaint: fit the masked-only mask the same way as the image crop, thanks @HEOJUNFO
+  - install: handle ip-adapters build on python==3.13 and higher
+  - ipadapter: correct unapply, thanks @lslusarczyk
+  - logger: serialize buffered log records as json, thanks @Jackmeson1
+  - model: correctly detect sd15 checkpoints with vae in fp32
+  - namegen: use fixed folder names
+  - outpaint: preserve the final content row and column, thanks @Jackmeson1
+  - pixelart: clamp oversized blocks, thanks @Jackmeson1
+  - prompt enhance: warn on missing triton and fallback
+  - reference: fix anima links
+  - rocm: correct gfx version on rx9000, thanks @IxMxAMAR
+  - rocm: correct rocm version detection on linux
+  - samplers: align ui beta schedule choices, thanks @kirtasshh
+  - samplers: keep last value of timesteps override and sliders, thanks @kirtasshh
+  - samplers: validate timesteps, thanks @kirtasshh
+  - scripts: apply styles and detailer options in prompts from file, thanks @whoashish115
+  - styles: improved handling of style presets, thanks @whoashish115
+  - threads: extend anyio worker idle time
+  - threads: wrap all gpu execution calls to a named gpu thread
+  - ui: fallback to default theme
+  - vae: case-sensitive handling of models, thanks @Jackmeson1
+  - vae: restore vae dtype after job-scoped upcast
+  - xpu: handle persistent cache with intel-sycl-rt, thanks @lslusarczyk
+
 ## Update for 2026-12-18
 
 ### Highlights for 2026-12-18
@@ -131,7 +219,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 - **Fixes**:
   - api: cache remote motd content instead of fetching it on every request
   - api: cache remote motd fetch instead of blocking every request
-  - api: check relative upload paths under the data directory, thanks @Jackmeson1s
+  - api: check relative upload paths under the data directory, thanks @Jackmeson1
   - api: collapse newlines in client-supplied log entries
   - api: collapse newlines in client-supplied log strings
   - api: do not serve the secrets file through the file endpoint

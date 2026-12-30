@@ -13,6 +13,7 @@ from modules.sd_samplers_common import SamplerData, flow_models
 debug = os.environ.get('SD_SAMPLER_DEBUG', None) is not None
 debug_log = log.trace if debug else lambda *args, **kwargs: None
 scheduler_overrides = {}  # set by sd_samplers.create_sampler() before constructor call
+timesteps_warned = None
 flow_exclude = ['PeRFlow']
 hijack_unipc()
 # init_hijack()
@@ -425,6 +426,22 @@ def get_override(key):
     return getattr(shared.opts, key, None)
 
 
+def parse_timesteps(value) -> list[int]:
+    """Parse timesteps override; returns empty list unless it contains at least 3 valid integer timesteps."""
+    global timesteps_warned # pylint: disable=global-statement
+    text = str(value or '').strip()
+    timesteps = [int(x) for x in re.split(r'[,\s]+', text) if x.isdigit()]
+    if len(timesteps) >= 3:
+        timesteps_warned = None
+        return timesteps
+    if len(text) == 0:
+        timesteps_warned = None
+    elif text != timesteps_warned:
+        log.warning(f'Sampler: timesteps="{text}" ignored: override requires at least 3 values')
+        timesteps_warned = text
+    return []
+
+
 class DiffusionSampler:
     def __init__(self, name, constructor, model, **kwargs):
         if name == 'Default':
@@ -474,8 +491,7 @@ class DiffusionSampler:
             elif sched_beta == 'sigmoid':
                 self.config['beta_schedule'] = 'sigmoid'
 
-        timesteps = re.split(',| ', get_override('schedulers_timesteps'))
-        timesteps = [int(x) for x in timesteps if x.isdigit()]
+        timesteps = parse_timesteps(get_override('schedulers_timesteps'))
         sched_sigma = get_override('schedulers_sigma')
         if len(timesteps) == 0:
             sigma_applied = sched_sigma == 'default'  # 'default' is always valid; track whether a chosen method actually applies

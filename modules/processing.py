@@ -3,7 +3,7 @@ import json
 import time
 import numpy as np
 from PIL import Image, ImageOps
-from modules import shared, devices, errors, images, scripts_manager, memstats, script_callbacks, extra_networks, sd_models, sd_checkpoint, sd_vae, processing_helpers, processing_grading, timer, masking
+from modules import shared, devices, errors, images, scripts_manager, memstats, script_callbacks, extra_networks, sd_models, sd_checkpoint, sd_vae, processing_helpers, processing_grading, processing_vae, timer, masking
 from modules.logger import log
 from modules.attention import context as attention_context
 from modules.sd_hijack_hypertile import context_hypertile_vae, context_hypertile_unet
@@ -134,6 +134,11 @@ def get_processed(*args, **kwargs):
 
 
 def process_images(p: StableDiffusionProcessing) -> Processed | None:
+    from modules import call_queue # pylint: disable=import-outside-toplevel
+    return call_queue.run_on_gpu_thread(_process_images, p)
+
+
+def _process_images(p: StableDiffusionProcessing) -> Processed | None:
     timer.process.reset()
     debug(f'Process images: class={p.__class__.__name__} {vars(p)}')
     if shared.sd_model is None:
@@ -233,6 +238,7 @@ def process_images(p: StableDiffusionProcessing) -> Processed | None:
         attention_context.end()
         if shared.sd_loaded:
             sd_models.offload_ondemand(shared.sd_model, reason='end') # a pass that raised or was interrupted inside an entry point skipped the seam that returns its component
+        processing_vae.restore_vae_dtype(shared.sd_model) # undo the job-scoped VAE upcast so the next job does not inherit fp32 weights
         script_callbacks.after_process_callback(p)
 
         if p.override_settings_restore_afterwards: # restore opts to original state

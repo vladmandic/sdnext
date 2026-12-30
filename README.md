@@ -174,8 +174,9 @@ SD.Next supports a range of hardware, with GPU acceleration and CPU-only executi
 - *nVidia* GPUs using **CUDA** libraries on both *Windows and Linux*  
 - *AMD* GPUs using **ROCm** libraries on both *Linux and Windows*
 - *AMD* GPUs on Windows using **ZLUDA** libraries
-- *Intel Arc* GPUs using **OneAPI** with *IPEX XPU* libraries on both *Windows and Linux*  
-- Any *CPU/GPU* or device compatible with **OpenVINO** libraries on both *Windows and Linux*  
+- *Intel Arc* GPUs using **OneAPI** with *IPEX XPU* libraries on both *Windows and Linux*
+- Any *CPU/GPU* or device compatible with **OpenVINO** libraries on both *Windows and Linux*
+- Any *GPU* with a **Vulkan** driver using [torchvulkan](https://github.com/zainsharief/torchvulkan) on both *Windows and Linux*
 - *Apple Silicon* using built-in support in Torch with **MPS** optimizations
 
 Plus **Docker** container recipes for: [CUDA, ROCm, Intel IPEX and OpenVINO](https://vladmandic.github.io/sdnext-docs/Docker/)
@@ -234,6 +235,10 @@ Download the latest `exe` from [SD.Next Launcher Releases](https://github.com/vl
 ## Community and Support
 
 Start with the [documentation](https://vladmandic.github.io/sdnext-docs/). For feature history and release notes, see the [changelog](https://vladmandic.github.io/sdnext-docs/CHANGELOG/). For a side-by-side overview of image-generation apps, see the [app comparison](https://vladmandic.github.io/sdnext-docs/Compare/). Ask questions on [Discord](https://discord.gg/VjvR2tabEX) or [GitHub Discussions](https://github.com/vladmandic/sdnext/discussions); report bugs through [GitHub Issues](https://github.com/vladmandic/sdnext/issues).
+
+## License
+
+SD.Next is released under the [MIT License](https://github.com/vladmandic/sdnext/blob/master/LICENSE.txt). Models and other third-party assets are governed by their respective licenses and terms.
 
 ### Credits
 

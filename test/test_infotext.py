@@ -1,6 +1,8 @@
 """Tests for prompt boundaries in saved generation metadata."""
 
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from modules import infotext
 
@@ -70,7 +72,7 @@ class TestInfotext(unittest.TestCase):
                 self.assertEqual((parsed.get('Prompt'), parsed.get('Negative prompt'), parsed.get('Template'), parsed.get('Steps')), (prompt, None, template, 20))
 
     def test_plain_and_single_line_legacy(self):
-        for separator in ('\n', ' '):
+        for separator in ('\n', ' ', ', '):
             with self.subTest(separator=separator):
                 parsed = infotext.parse(separator.join(('a cat on a mat', 'Negative prompt: blurry', PARAMETERS)))
                 self.assertEqual(parsed, {
@@ -82,3 +84,47 @@ class TestInfotext(unittest.TestCase):
         # styles.apply_styles_to_extra re-parses the leaked prompt to recover a leading key such as Model
         parsed = infotext.parse('Model: first, Steps: 30, MODEL: second')
         self.assertEqual(parsed, {'Prompt': 'Model: first', 'Negative prompt': None, 'Steps': 30, 'MODEL': 'second'})
+
+    @staticmethod
+    def parse_written_infotext(prompt, negative, *, template='', negative_template='', comments=None):
+        from modules import processing, processing_info  # pylint: disable=import-outside-toplevel
+
+        p = processing.StableDiffusionProcessing(prompt=prompt, negative_prompt=negative, seed=1234, sampler_name='Default')
+        p.all_templates = [template]
+        p.all_negative_templates = [negative_template]
+        model = SimpleNamespace(sd_checkpoint_info=None)
+        shared = SimpleNamespace(sd_model=model, opts=processing_info.shared.opts)
+        with patch.multiple(processing_info, shared=shared, args={}, infotext=''):
+            written = processing.create_infotext(p, comments=comments)
+        return infotext.parse(written)
+
+    def test_fully_quoted_prompts_round_trip(self):
+        prompt = '"a cat"'
+        negative = '"blurry"'
+        comment = '"draft", label: blue'
+        parsed = self.parse_written_infotext(prompt, negative, comments=[comment])
+        self.assertEqual(parsed['Comment'], comment)
+        for field, text in (('Prompt', prompt), ('Negative prompt', negative)):
+            with self.subTest(field=field):
+                self.assertEqual(parsed[field], text)
+
+    def test_prompt_punctuation_round_trip(self):
+        prompt = 'first line \\\nsecond line,'
+        negative = ', blurry edges,'
+        parsed = self.parse_written_infotext(prompt, negative, template=prompt, negative_template=negative)
+        self.assertEqual((parsed['Prompt'], parsed['Negative prompt']), (prompt, negative))
+        self.assertNotIn('Template', parsed)
+        self.assertNotIn('Negative template', parsed)
+
+    def test_parameter_like_prompt_fields_stay_text(self):
+        parsed = infotext.parse(f'1234\nNegative prompt: False\nTemplate: 640x480\nNegative template: 0.5\n{PARAMETERS}')
+        self.assertEqual((parsed['Steps'], parsed['Seed'], parsed['Size-1'], parsed['Size-2']), (20, 1234, 512, 512))
+        for field, text in (('Prompt', '1234'), ('Negative prompt', 'False'), ('Template', '640x480'), ('Negative template', '0.5')):
+            with self.subTest(field=field):
+                self.assertEqual(parsed[field], text)
+                self.assertNotIn(f'{field}-1', parsed)
+                self.assertNotIn(f'{field}-2', parsed)
+
+    def test_prompt_and_template_parameter_precedence(self):
+        parsed = infotext.parse('"a poster"\nNegative prompt: blurry\nSteps: 20, Prompt: 640x480, Template: "draft, revision two"')
+        self.assertEqual(parsed, {'Prompt': '"a poster"', 'Negative prompt': 'blurry', 'Steps': 20, 'Template': 'draft, revision two'})

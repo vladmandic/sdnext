@@ -17,7 +17,7 @@ def guess_by_size(fn, current_guess):
         elif (size >= 316 and size <= 324) or (size >= 156 and size <= 164): # 320 or 160
             log.warning(f'Model detected as VAE model, but attempting to load as model: file="{fn}" size={size} MB')
             new_guess = 'VAE'
-        elif (size >= 2002 and size <= 2038): # 2032
+        elif (size >= 2002 and size <= 2038) or (size >= 2190 and size <= 2197): # 2032, 2193 = SD15 with fp32 VAE and EMA tensors
             new_guess = 'Stable Diffusion 1.5'
         elif (size >= 3138 and size <= 3142): #3140
             new_guess = 'Stable Diffusion XL'
@@ -41,6 +41,17 @@ def guess_by_size(fn, current_guess):
             new_guess = 'FLUX'
         if debug_load:
             log.trace(f'Autodetect: method=size file="{fn}" size={size} previous="{current_guess}" current="{new_guess}"')
+    return new_guess or current_guess
+
+
+def guess_by_keys(fn, current_guess):
+    new_guess = None
+    if os.path.isfile(fn) and fn.endswith('.safetensors'):
+        keys = model_tools.get_safetensor_keys(fn) # reads header only
+        if any(k.startswith('cond_stage_model.transformer.') for k in keys):
+            new_guess = 'Stable Diffusion 1.5'
+        if debug_load:
+            log.trace(f'Autodetect: method=keys file="{fn}" previous="{current_guess}" current="{new_guess}"')
     return new_guess or current_guess
 
 
@@ -283,12 +294,12 @@ def guess_by_model_index(fn: str, name: str, current_guess: str):
 def guess_variant(fn, current_guess):
     new_guess = None
     if 'inpaint' in fn.lower():
-        if current_guess == 'Stable Diffusion':
+        if current_guess in ('Stable Diffusion', 'Stable Diffusion 1.5'):
             new_guess = 'Stable Diffusion Inpaint'
         elif current_guess == 'Stable Diffusion XL':
             new_guess = 'Stable Diffusion XL Inpaint'
     elif 'instruct' in fn.lower():
-        if current_guess == 'Stable Diffusion':
+        if current_guess in ('Stable Diffusion', 'Stable Diffusion 1.5'):
             new_guess = 'Stable Diffusion Instruct'
         elif current_guess == 'Stable Diffusion XL':
             new_guess = 'Stable Diffusion XL Instruct'
@@ -313,6 +324,10 @@ def detect_pipeline(ckpt, op: str = 'model'):
             guess = guess_by_size(f, guess)
             if debug_load:
                 log.trace(f'Autodetect: type=size guess="{guess}" file="{f}"')
+
+            guess = guess_by_keys(f, guess)
+            if debug_load:
+                log.trace(f'Autodetect: type=keys guess="{guess}" file="{f}"')
 
             guess = guess_by_name(f, guess)
             if debug_load:

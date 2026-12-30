@@ -94,11 +94,12 @@ def ram_stats():
 def gpu_stats():
     global fail_once # pylint: disable=global-statement
     try:
-        free, total = torch.cuda.mem_get_info()
+        device_module = torch.vulkan if devices.backend == 'vulkan' else torch.cuda
+        free, total = device_module.mem_get_info()
         gpu['used'] = gb(total - free)
         gpu['total'] = gb(total)
         gpu['available'] = gb(free)
-        stats = dict(torch.cuda.memory_stats())
+        stats = dict(device_module.memory_stats())
         if stats.get('num_ooms', 0) > 0:
             shared.state.oom = True
         gpu['active'] = gb(stats.get('active_bytes.all.current', 0))

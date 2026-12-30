@@ -220,8 +220,9 @@ class State:
         self.results = []
 
     def begin(self, title="", task_id=0, api=None) -> int:
-        import modules.devices
+        self.error = '' # clear here, not in clear(): the error outlives stage and job ends so handlers read it after the end calls
         self.clear()
+        import modules.devices
         self.started = True
         self.job_history += 1
         self.total_jobs += 1

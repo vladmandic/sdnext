@@ -43,23 +43,30 @@ def grid(images, labels = None, width = 0, height = 0, border = 0, square = Fals
         size[0] = cols * w + cols * border
     else:
         size[0] = width
-        w = round(width / cols)
+        w = width // cols - border
     if height == 0:
         h = max([i.size[1] for i in images])
         size[1] = rows * h + rows * border
     else:
         size[1] = height
-        h = round(height / rows)
+        h = height // rows - border
+    if w < 1 or h < 1:
+        raise ValueError('Grid dimensions must leave at least one pixel per image after the border')
     size = tuple(size)
     image = Image.new('RGB', size = size, color = 'black') # pylint: disable=redefined-outer-name
-    font_size = round(w / 40) if params.font == 0 else params.font
-    font = ImageFont.truetype('DejaVuSansMono', font_size)
+    font = None
+    if labels is not None and len(images) == len(labels):
+        font_size = max(1, round(w / 40)) if params.font == 0 else params.font
+        try:
+            font = ImageFont.truetype('DejaVuSansMono', font_size)
+        except OSError:
+            font = ImageFont.load_default(size=font_size)
     for i, img in enumerate(images): # pylint: disable=redefined-outer-name
         x = (i % cols * w) + (i % cols * border)
         y = (i // cols * h) + (i // cols * border)
         img.thumbnail((w, h), Image.Resampling.HAMMING)
         image.paste(img, box=(x + int(border / 2), y + int(border / 2)))
-        if labels is not None and len(images) == len(labels):
+        if font is not None and labels is not None:
             ctx = ImageDraw.Draw(image)
             label = wrap(labels[i], font, w)
             ctx.text((x + 1 + round(w / 200), y + 1 + round(w / 200)), label, font = font, fill = (0, 0, 0))

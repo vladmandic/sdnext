@@ -102,6 +102,8 @@ class FilenameGenerator:
         'model_name': lambda self: shared.sd_model.sd_checkpoint_info.model_name if shared.sd_loaded and getattr(shared.sd_model, 'sd_checkpoint_info', None) is not None else '',
         'model_type': lambda self: shared.sd_model_type if shared.sd_loaded else '',
         'model_hash': lambda self: shared.sd_model.sd_checkpoint_info.shorthash if shared.sd_loaded and getattr(shared.sd_model, 'sd_checkpoint_info', None) is not None else '',
+        'unet': lambda self: self.unet_name(),
+        'unet_name': lambda self: self.unet_name(),
         # network info
         'lora': lambda self: self.p and getattr(self.p, 'extra_generation_params', {}).get('LoRA networks', ''),
         'styles': lambda self: (self.p and ",".join([style for style in self.p.styles if not style == "None"])) or "None",
@@ -202,9 +204,23 @@ class FilenameGenerator:
                     outres = outres if default == "" else f'{outres}{default}'
         return outres
 
+    def unet_name(self):
+        if not shared.sd_loaded:
+            return ''
+        unet = shared.opts.sd_unet
+        if unet is not None and len(unet) > 2 and unet != 'Default':
+            return os.path.splitext(os.path.basename(unet.replace('\\', '/')))[0]
+        return ''
+
     def image_hash(self):
         if getattr(self, 'image', None) is None:
             return None
+        # Keep the original JPEG hashes for every mode supported by Pillow 13's JPEG writer.
+        if self.image.mode not in ("1", "L", "RGB", "RGBX", "CMYK", "YCbCr"):
+            image = self.image.copy().convert("RGBA") if self.image.mode in ("P", "PA") else self.image
+            digest = hashlib.sha256(f"{image.mode}:{image.size}:".encode())
+            digest.update(image.tobytes())
+            return digest.hexdigest()[:8]
         import base64
         from io import BytesIO
         buffered = BytesIO()
@@ -330,11 +346,13 @@ class FilenameGenerator:
             return path, checked_path, cuts
 
         def available(dirs, value, tail, ending, number='[seq]', *, check_devices=True):
+            # Collision detection applies to the image name only. Directories are reused as given:
+            # an existing folder is a destination, not a collision, so it never receives a -N suffix.
             counter = 0
             while True:
                 suffix = f'-{counter}' if counter else ''
                 path, checked, cuts = destination(dirs, value, tail + suffix + ending, number, check_devices=check_devices)
-                if not (os.path.lexists(path) or (checked != path and os.path.lexists(checked))):
+                if not (os.path.isfile(path) or (checked != path and os.path.isfile(checked))):
                     return checked, cuts, suffix
                 counter += 1
 

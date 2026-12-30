@@ -73,9 +73,9 @@ pipelines = {
 
     # pipelines with custom code that is fetched online
     'InstaFlow': OnlinePipeline,
-    'Anima': OnlinePipeline,
 
     # sdnext custom pipelines are dynamically imported and redefined later
+    'Anima': None,
     'BriaFibo': None,
     'FLite': None,
     'FLEX': None,

@@ -107,6 +107,36 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
             info, _items = metadata.read_info_from_image(str(path))
         self.assertEqual(info, text)
 
+    def test_exif_infotext_preserves_internal_whitespace(self):
+        from unittest.mock import patch
+        from modules.image import save
+
+        multiline = 'café\t\t你好  \r\n\tSteps: 12, Seed: 42'
+        cases = (
+            ('tab', 'word\ttab', 'word\ttab'),
+            ('mixed whitespace', multiline, multiline),
+            ('padding', ' \t\x00word\x00\x01\x02\x03\x04\t\x05\x06\x07\x08tab\x00\t ', 'word\ttab'),
+        )
+        Image.init()
+        with (
+            tempfile.TemporaryDirectory() as temp_dir,
+            Image.new('RGB', (16, 16), 'white') as source,
+            patch.dict(save.shared.opts.data, image_advanced=False),
+        ):
+            for extension, fmt in (('jpg', 'JPEG'), ('webp', 'WEBP'), ('avif', 'AVIF')):
+                if fmt != 'JPEG' and fmt not in Image.SAVE:
+                    with self.subTest(format=fmt):
+                        self.skipTest(f'{fmt} encoder is unavailable')
+                    continue
+                path = Path(temp_dir) / f'prompt.{extension}'
+                for case, text, expected in cases:
+                    with self.subTest(format=fmt, case=case):
+                        save.save_image_to_file(source, str(path), fmt, exifinfo=text)
+                        with Image.open(path) as image:
+                            info, items = images.read_info_from_image(image)
+                        self.assertEqual(info, expected)
+                        self.assertEqual(items.get('parameters'), expected)
+
     def test_imagecodecs_capabilities_use_codec_availability(self):
         import imagecodecs
         from modules.image.save_max import FORMAT_CODEC_MAP, check_imagecodecs_capabilities
@@ -186,6 +216,30 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
                         save_image_max(source, str(path), fmt, metadata=False)
                         decoded = getattr(imagecodecs, decoder_name)(path.read_bytes())
                         np.testing.assert_array_equal(decoded, expected_pixels[fmt])
+
+    def test_imagecodecs_lossy_webp_uses_image_quality(self):
+        import imagecodecs
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from modules.image.save_max import save_image_max
+
+        if not getattr(imagecodecs.WEBP, 'available', False):
+            self.skipTest('imagecodecs WebP encoder is unavailable')
+        pixels = np.random.default_rng(0).integers(0, 256, (96, 96, 3), dtype=np.uint8)
+        source = Image.fromarray(pixels)
+        options = SimpleNamespace(image_quality=20, image_optimize=False, image_compression=5, image_max_depth=False, image_max_hdr=False)
+        outputs = {}
+        with tempfile.TemporaryDirectory() as temp_dir, patch('modules.image.save_max.opts', options):
+            path = Path(temp_dir) / 'lossy.webp'
+            for quality in (20, 95):
+                with self.subTest(quality=quality):
+                    options.image_quality = quality
+                    save_image_max(source, str(path), 'WEBP', metadata=False, lossless=False)
+                    outputs[quality] = path.read_bytes()
+                    self.assertEqual(outputs[quality], imagecodecs.webp_encode(pixels, level=float(quality), lossless=False))
+            save_image_max(source, str(path), 'WEBP', metadata=False, lossless=True)
+            np.testing.assert_array_equal(imagecodecs.webp_decode(path.read_bytes()), pixels) # lossless keeps its effort level
+        self.assertNotEqual(outputs[20], outputs[95])
 
     def test_imagecodecs_heif_lossless_uses_supported_sample_depth(self):
         import imagecodecs
@@ -305,6 +359,30 @@ class TestImageMetadataRoundtrip(unittest.TestCase):
         self.assertEqual(decoded.shape, (16, 16, 4))
         self.assertGreater(max(info['boostmax']), 1.0)
         self.assertIn('Ultra HDR test', piexif.helper.UserComment.load(exif['Exif'][piexif.ExifIFD.UserComment]))
+
+    def test_imagecodecs_png_text_keeps_non_latin1_characters(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from modules.image.save_max import save_image_max
+
+        source = Image.new('RGB', (16, 16), 'navy')
+        text = 'café Привет 你好'
+        options = SimpleNamespace(image_quality=85, image_optimize=False, image_compression=5, image_max_depth=False, image_max_hdr=False)
+        with tempfile.TemporaryDirectory() as temp_dir, patch('modules.image.save_max.opts', options):
+            path = Path(temp_dir) / 'advanced.png'
+            save_image_max(source, str(path), 'PNG', pnginfo={'parameters': text})
+            with Image.open(path) as image:
+                image.load()
+                self.assertEqual(image.info.get('parameters'), text)
+            save_image_max(source, str(path), 'PNG', pnginfo={'parameters': text}, metadata=False)
+            with Image.open(path) as image:
+                image.load()
+                self.assertNotIn('parameters', image.info)
+
+    def test_png_text_chunk_invalid_characters(self):
+        from modules.image.save_max_meta import png_make_text_chunk
+        self.assertEqual(png_make_text_chunk('Title', 'ca\x00fé')[4:-4], b'tEXtTitle\x00caf\xe9')
+        self.assertEqual(png_make_text_chunk('Title', '你\x00好\ud800')[4:-4], b'iTXtTitle' + bytes(5) + '你好?'.encode('utf-8'))
 
 
 if __name__ == '__main__':

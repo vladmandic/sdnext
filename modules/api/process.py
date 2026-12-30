@@ -143,11 +143,13 @@ class APIProcess:
         with self.queue_lock:
             items = shared.detailer.predict(req.model, req.model, image)
             for item in items:
+                if item.item is None: # a detector may report a box without a crop
+                    continue
                 images.append(encode_pil_to_base64(item.item))
                 scores.append(item.score)
                 classes.append(item.cls)
                 labels.append(item.label)
-                boxes.append(item.box)
+                boxes.append([int(coord) for coord in item.box])
         shared.state.end(jobid, api=False)
         return ResFace(classes=classes, labels=labels, scores=scores, boxes=boxes, images=images)
 
@@ -208,7 +210,8 @@ class APIProcess:
             )
 
             with self.queue_lock:
-                result, _raw = shared.detailer.restore(np.array(image), p)
+                from modules import call_queue # pylint: disable=import-outside-toplevel
+                result, _raw = call_queue.run_on_gpu_thread(shared.detailer.restore, np.array(image), p)
 
             annotated_b64 = None
             if isinstance(result, list) and len(result) > 0:
@@ -290,8 +293,27 @@ class APIProcess:
     def set_upscalers(self, req: dict):
         reqDict = vars(req)
         script_args = reqDict.pop('script_args', None)
-        reqDict['extras_upscaler_1'] = reqDict.pop('upscaler_1', None)
-        reqDict['extras_upscaler_2'] = reqDict.pop('upscaler_2', None)
+        primary = reqDict.pop('upscaler_1', None)
+        secondary = reqDict.pop('upscaler_2', None)
+        visibility = reqDict['extras_upscaler_2_visibility']
+        if script_args and script_args.get('Upscale'):
+            # run_extras applies script overrides last. Consume the names here so they cannot undo validation.
+            if not isinstance(script_args['Upscale'], dict):
+                raise HTTPException(status_code=400, detail="Invalid Upscale arguments")
+            upscale = script_args['Upscale'].copy()
+            script_args['Upscale'] = upscale
+            primary = upscale.pop('upscaler_1_name', primary)
+            secondary = upscale.pop('upscaler_2_name', secondary)
+            visibility = upscale.get('upscaler_2_visibility', visibility)
+        names = [x.name for x in shared.sd_upscalers]
+        primary = helpers.validate_upscaler_name(primary, names)
+        if primary and primary != 'None' and secondary and secondary != 'None':
+            if not isinstance(visibility, (int, float)) or not 0 <= visibility <= 1:
+                raise HTTPException(status_code=400, detail="Invalid upscaler visibility")
+            if visibility > 0:
+                secondary = helpers.validate_upscaler_name(secondary, names)
+        reqDict['extras_upscaler_1'] = primary
+        reqDict['extras_upscaler_2'] = secondary
         return reqDict, script_args
 
     def extras_single_image_api(self, req: models.ReqProcessImage):
@@ -299,7 +321,9 @@ class APIProcess:
         reqDict, script_args = self.set_upscalers(req)
         reqDict['image'] = helpers.decode_base64_to_image(reqDict['image'])
         with self.queue_lock:
-            result = progress.run_tracked_task(
+            from modules import call_queue # pylint: disable=import-outside-toplevel
+            result = call_queue.run_on_gpu_thread(
+                progress.run_tracked_task,
                 f'task(api-process-{uuid4().hex})',
                 'Process',
                 postprocessing.run_extras,
@@ -318,7 +342,9 @@ class APIProcess:
         image_list = reqDict.pop('imageList', [])
         image_folder = [helpers.decode_base64_to_image(x.data) for x in image_list]
         with self.queue_lock:
-            result = progress.run_tracked_task(
+            from modules import call_queue # pylint: disable=import-outside-toplevel
+            result = call_queue.run_on_gpu_thread(
+                progress.run_tracked_task,
                 f'task(api-process-{uuid4().hex})',
                 'Process',
                 postprocessing.run_extras,

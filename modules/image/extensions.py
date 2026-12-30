@@ -47,12 +47,8 @@ def register_extensions():
     except Exception:
         pass
     try:
-        if int(sys.version_info.minor) >= 13:
-            install('scikit-build-core==1.1.2', ignore=True, quiet=True)
-            install('OpenEXR==3.3.5', 'OpenEXR', quiet=False, fallback=False, uv=False)
-        else:
-            install('OpenEXR==3.3.5', 'OpenEXR', quiet=False, fallback=False)
-        from modules.image.exr import register_openexr
+        from modules.image.exr import OPENEXR_VERSION, register_openexr
+        install(f'OpenEXR=={OPENEXR_VERSION}', 'OpenEXR', quiet=False, fallback=False)
         register_openexr()
     except Exception:
         pass

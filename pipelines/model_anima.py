@@ -111,6 +111,7 @@ def load_anima(checkpoint_info, diffusers_load_config=None):
     diffusers.pipelines.auto_pipeline.AUTO_TEXT2IMAGE_PIPELINES_MAPPING["anima"] = AnimaTextToImagePipeline
     diffusers.pipelines.auto_pipeline.AUTO_IMAGE2IMAGE_PIPELINES_MAPPING["anima"] = AnimaImageToImagePipeline
     diffusers.pipelines.auto_pipeline.AUTO_INPAINT_PIPELINES_MAPPING["anima"] = AnimaInpaintPipeline
+    diffusers.pipelines.modeling_llm_adapter = modeling_llm_adapter
     generic.set_pipeline('Anima', AnimaTextToImagePipeline)
 
     if repo_id is None or repo_id.lower() == 'none':

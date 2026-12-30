@@ -67,6 +67,12 @@ class ThrottleStatus(IntFlag):
         return ', '.join(self.active())
 
 
+def _chart_value(value):
+    try:
+        return float(value) # rocm-smi may report 'unknown' for missing keys; ResGPU.chart expects floats
+    except (TypeError, ValueError):
+        return 0.0
+
 def get_rocm_smi():
     try:
         with contextlib.nullcontext():
@@ -99,7 +105,7 @@ def get_rocm_smi():
                 'Throttle reason': str(ThrottleStatus(int(rocm_smi_data[key].get("throttle_status", 0)))),
             }
             name = rocm_smi_data[key].get('Device Name', 'unknown')
-            chart = (load["memory"], load["gpu"])
+            chart = (_chart_value(load["memory"]), _chart_value(load["gpu"]))
             devices.append({
                 'name': name,
                 'data': data,

@@ -35,10 +35,15 @@ function htmlEscape(text: string): string {
 }
 
 function parseLogLine(line: string): LogLine {
-  let str = line.replaceAll('\n', ' ').replaceAll('\\', '\\\\');
-  const tracebackIndex = str.indexOf('Traceback');
-  if (tracebackIndex !== -1) str = str.substring(0, tracebackIndex);
-  const parsed = JSON.parse(str) as Partial<LogLine>;
+  let parsed: Partial<LogLine>;
+  try {
+    parsed = JSON.parse(line) as Partial<LogLine>;
+  } catch {
+    let str = line.replaceAll('\n', ' ').replaceAll('\\', '\\\\');
+    const tracebackIndex = str.indexOf('Traceback');
+    if (tracebackIndex !== -1) str = str.substring(0, tracebackIndex);
+    parsed = JSON.parse(str) as Partial<LogLine>;
+  }
   return {
     created: Number(parsed.created ?? Date.now()),
     level: String(parsed.level ?? 'INFO'),

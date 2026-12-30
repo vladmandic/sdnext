@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from modules import errors, shared, scripts_manager, progress
 from modules.api import models, script, helpers
 from modules.processing import StableDiffusionProcessingTxt2Img, StableDiffusionProcessingImg2Img, process_images
+from modules.image.util import flatten
 from modules.paths import resolve_output_path
 
 
@@ -43,25 +44,29 @@ class APIGenerate:
             sanitize_str(request.script_args)
 
     def prepare_face_module(self, request):
-        if getattr(request, "face", None) is not None and (not request.alwayson_scripts or "face" not in request.alwayson_scripts.keys()):
+        face = getattr(request, "face", None) or getattr(request, "face_id", None) # legacy A1111 img2img payloads send face_id
+        if face is not None and (not request.alwayson_scripts or "face" not in request.alwayson_scripts.keys()):
             request.script_name = "face"
             request.script_args = [
-                request.face.mode,
-                request.face.source_images,
-                request.face.ip_model,
-                request.face.ip_override_sampler,
-                request.face.ip_cache_model,
-                request.face.ip_strength,
-                request.face.ip_structure,
-                request.face.id_strength,
-                request.face.id_conditioning,
-                request.face.id_cache,
-                request.face.pm_trigger,
-                request.face.pm_strength,
-                request.face.pm_start,
-                request.face.fs_cache
+                face.mode,
+                face.source_images,
+                face.ip_model,
+                face.ip_override_sampler,
+                face.ip_cache_model,
+                face.ip_strength,
+                face.ip_structure,
+                face.id_strength,
+                face.id_conditioning,
+                face.id_cache,
+                face.pm_trigger,
+                face.pm_strength,
+                face.pm_start,
+                face.fs_cache
             ]
-            del request.face
+            if hasattr(request, "face"):
+                del request.face
+            if hasattr(request, "face_id"):
+                del request.face_id
 
     def prepare_ip_adapter(self, request, p):
         if hasattr(request, "ip_adapter") and request.ip_adapter:
@@ -169,7 +174,7 @@ class APIGenerate:
         with self.queue_lock:
             p = StableDiffusionProcessingImg2Img(sd_model=shared.sd_model, **args)
             self.prepare_ip_adapter(img2imgreq, p)
-            p.init_images = [helpers.decode_base64_to_image(x) for x in init_images]
+            p.init_images = [helpers.decode_base64_to_image(x, preserve_transparency=True) for x in init_images]
             p.scripts = script_runner
             p.outpath_grids = resolve_output_path(shared.opts.outdir_grids, shared.opts.outdir_img2img_grids)
             p.outpath_samples = resolve_output_path(shared.opts.outdir_samples, shared.opts.outdir_img2img_samples)
@@ -181,6 +186,13 @@ class APIGenerate:
                 script_args = script.init_script_args(p, img2imgreq, self.default_script_arg_img2img, selectable_scripts, selectable_script_idx, script_runner)
                 p.script_args = tuple(script_args) # Need to pass args as tuple here
                 if selectable_scripts is not None:
+                    # Selected scripts can encode init images before processing.init() runs.
+                    fill = p.img2img_background_color
+                    if fill is None:
+                        fill = p.override_settings.get('img2img_background_color', shared.opts.img2img_background_color)
+                    for i, image in enumerate(p.init_images or []):
+                        if getattr(image, 'mode', None) == 'RGBA':
+                            p.init_images[i] = flatten(image, fill)
                     processed = scripts_manager.scripts_img2img.run(p, *script_args) # Need to pass args as list here
                 else:
                     processed = process_images(p)

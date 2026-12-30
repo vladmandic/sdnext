@@ -146,7 +146,7 @@ def post_log(req: models.ReqPostLog):
     def flat(s):
         return ' '.join((s or '').split()) # collapse newlines so client text cannot forge extra log lines
     if req.data is not None:
-        log.info(f'UI {flat(req.message)}: {flat(req.data)}')
+        log.info(f'UI {flat(req.message)}: {req.data}')
     elif req.message is not None:
         log.info(f'UI: {flat(req.message)}')
     elif req.debug is not None:

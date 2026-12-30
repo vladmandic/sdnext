@@ -1,5 +1,6 @@
 import os
 import time
+import functools
 import torch
 from PIL import Image
 
@@ -676,7 +677,12 @@ def run(model: str, *,
             p.close()
 
 
-def run_ltx(task_id,
+def run_ltx(*args, **kwargs):
+    # gradio adapter wrapper: pinned so the pipe and upscaler convs share one cuDNN thread-local plan cache
+    yield from call_queue.run_generator_on_gpu_thread(_run_ltx(*args, **kwargs))
+
+
+def _run_ltx(task_id,
             _ui_state,
             model: str,
             prompt: str,
@@ -799,3 +805,7 @@ def run_ltx(task_id,
         summary = timer.process.summary(min_time=0.25, total=False).replace('=', ' ')
         memory = shared.mem_mon.summary()
         yield res.video_path, f'Video | File {res.video_path} | Frames {res.num_frames} | Resolution {resolution} | f/s {fps} | it/s {its} ' + f"<div class='performance'><p>{summary} {memory}</p></div>"
+
+
+# expose the real signature to inspect-based argument binding (gradio, scheduler)
+functools.update_wrapper(run_ltx, _run_ltx)

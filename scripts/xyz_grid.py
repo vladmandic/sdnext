@@ -211,7 +211,7 @@ class XYZGridScript(scripts_manager.Script):
                         if m is not None:
                             start_val = int(m.group(1)) if m.group(1) is not None else val
                             end_val = int(m.group(2)) if m.group(2) is not None else val
-                            num = int(m.group(3)) if m.group(3) is not None else int(end_val-start_val)
+                            num = int(m.group(3)) if m.group(3) is not None else abs(end_val-start_val) + 1
                             valslist_ext += [int(x) for x in np.linspace(start=start_val, stop=end_val, num=max(2, num)).tolist()]
                             log.debug(f'XYZ grid range: start={start_val} end={end_val} num={max(2, num)} list={valslist}')
                         else:
@@ -228,7 +228,7 @@ class XYZGridScript(scripts_manager.Script):
                         if m is not None:
                             start_val = float(m.group(1)) if m.group(1) is not None else val
                             end_val = float(m.group(2)) if m.group(2) is not None else val
-                            num = int(m.group(3)) if m.group(3) is not None else int(end_val-start_val)
+                            num = int(m.group(3)) if m.group(3) is not None else int(round(abs(end_val-start_val), 2)) + 1
                             valslist_ext += [round(float(x), 2) for x in np.linspace(start=start_val, stop=end_val, num=max(2, num)).tolist()]
                             log.debug(f'XYZ grid range: start={start_val} end={end_val} num={max(2, num)} list={valslist}')
                         else:

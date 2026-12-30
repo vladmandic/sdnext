@@ -30,7 +30,10 @@ import asyncio
 import logging
 import tempfile
 import contextlib
+import base64
+import io
 from types import SimpleNamespace
+from unittest.mock import patch
 
 script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, script_dir)
@@ -218,6 +221,34 @@ def test_thumb_every_container():
     assert not failed, f'containers without a video thumbnail: {failed}'
 
 
+def test_thumb_cache_inputs():
+    def thumbnail_size(content):
+        encoded = content['data'].split(',', 1)[1]
+        with Image.open(io.BytesIO(base64.b64decode(encoded))) as image:
+            return image.size
+
+    fn = os.path.join(work_dir, 'cache-inputs.bmp')
+    mtime = 1_700_100_000
+    with patch.dict(shared.opts.data, extra_networks_card_size=72, browser_fixed_width=False):
+        Image.fromarray(textured(0)).save(fn)
+        os.utime(fn, (mtime, mtime))
+        first = thumb(fn)
+        assert thumbnail_size(first) == (128, 72), thumbnail_size(first)
+        Image.fromarray(textured(1)[::2, ::2]).save(fn)
+        os.utime(fn, (mtime, mtime))
+        assert thumb(fn)['data'] != first['data'], 'rewrite with another size returned the old thumbnail'
+        shared.opts.data['extra_networks_card_size'] = 36
+        assert thumbnail_size(thumb(fn)) == (64, 36), 'card size change was ignored'
+        shared.opts.data['browser_fixed_width'] = True
+        assert thumbnail_size(thumb(fn)) == (36, 20), 'fixed-width toggle was ignored'
+
+    retry = os.path.join(work_dir, 'cache-retry.png')
+    Image.fromarray(textured(2)).save(retry)
+    with patch.object(Image, 'open', side_effect=OSError('temporary read failure')):
+        assert thumb(retry) == {}, 'failed thumbnail build should be empty'
+    assert thumb(retry).get('data'), 'failed thumbnail build was cached'
+
+
 def test_thumb_image_and_uppercase_extension():
     image = make_image()
     content = thumb(image, exif=True)
@@ -330,6 +361,7 @@ def run_all():
     for fn in [
         test_thumb_every_container,
         test_thumb_image_and_uppercase_extension,
+        test_thumb_cache_inputs,
     ]:
         run_test(cat, fn)
     cat = category('preview')

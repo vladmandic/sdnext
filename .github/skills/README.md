@@ -64,6 +64,10 @@ This folder contains repo-local Copilot skills for recurring SD.Next tasks.
   File: `analyze-model/SKILL.md`
   Use when analyzing an external model URL to classify implementation style and estimate SD.Next porting difficulty before coding.
 
+- `discover-models`
+  File: `discover-models/SKILL.md`
+  Use when discovering the latest significant new base models on Hugging Face across text-to-image, image-to-image, text-to-video, and image-to-video categories, filtering out finetunes and LoRAs, then writing a fresh markdown report to `tmp/hf-models-report.md`.
+
 - `diffusers-code`
   File: `diffusers-code/SKILL.md`
   Use when creating or editing code to be compliant with Hugging Face diffusers conventions, including PR-ready change preparation for diffusers.

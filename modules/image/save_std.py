@@ -123,7 +123,7 @@ def save_image_std(image, fn, fmt, exifinfo='', pnginfo=None, metadata=True, raw
         else:
             rgb = np.asarray(image.convert('RGB'), dtype=np.float32) / 255.0
         linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-        save_exr(fn, linear, 'rec.709')
+        save_exr(fn, linear, 'rec.709', exifinfo=exifinfo or '')
         saved = True
     else:
         save_args = {'quality': opts.image_quality}

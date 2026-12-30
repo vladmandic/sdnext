@@ -78,6 +78,20 @@ def full_vqgan_decode(latents, model):
     return decoded
 
 
+def restore_vae_dtype(model):
+    """Undo the job-scoped VAE upcast kept by full_vae_encode/full_vae_decode and clear the marker so the next job starts from a clean vae."""
+    if model is None:
+        return
+    vae = getattr(model, 'vae', None)
+    orig_dtype = getattr(vae, 'orig_dtype', None)
+    if vae is None or orig_dtype is None:
+        return
+    if orig_dtype is not torch.float32 and vae.dtype != orig_dtype: # manual upcast was kept for the job; cast weights back
+        log.debug(f'VAE restore: dtype={vae.dtype} original={orig_dtype}')
+        model.vae = vae.to(dtype=orig_dtype)
+    del vae.orig_dtype
+
+
 def full_vae_decode(latents, model, use_job=True):
     t0 = time.time()
     if latents.ndim == 4 and latents.shape[1] == 3: # already decoded
@@ -94,7 +108,7 @@ def full_vae_decode(latents, model, use_job=True):
         sd_models.move_model(model.vae, devices.device)
 
     # sd_models.set_vae_options(model, vae=None, op='decode') # set during model load
-    upcast = (model.vae.dtype in (torch.float16, torch.bfloat16)) and (getattr(model.vae.config, 'force_upcast', False) or shared.opts.no_half_vae)
+    upcast = hasattr(model.vae, 'orig_dtype') or ((model.vae.dtype in (torch.float16, torch.bfloat16)) and (getattr(model.vae.config, 'force_upcast', False) or shared.opts.no_half_vae))
     if upcast:
         if hasattr(model.vae, 'orig_dtype'): # already upcast by a preceding encode/decode in this job; reuse it instead of re-casting weights
             pass
@@ -153,6 +167,8 @@ def full_vae_decode(latents, model, use_job=True):
     # upcast is kept for the rest of the job; repeated fp16<->fp32 casts per call cost more than the extra vram
     if use_job and hasattr(model.vae, "orig_dtype") and model.vae.orig_dtype is not torch.float32:
         log.debug(f'VAE decode: upcast kept dtype={model.vae.dtype} original={model.vae.orig_dtype}')
+    elif not use_job and hasattr(model.vae, "orig_dtype"): # live-preview decode is not job-scoped; restore the vae dtype immediately
+        restore_vae_dtype(model)
 
     # delete vae after OpenVINO compile
     if ('VAE' in shared.opts.cuda_compile) and getattr(shared.compiled_model_state, 'first_pass_vae', False) and (shared.opts.cuda_compile_backend == "openvino_fx" or shared.opts.cuda_compile_backend == "openvino"):
@@ -183,7 +199,7 @@ def full_vae_encode(image, model=None):
     log_debug(f'Encode vae="{vae_name}" dtype={model.vae.dtype} upcast={model.vae.config.get("force_upcast", None)}')
 
     sd_models.set_vae_options(model, vae=None, op='encode')
-    upcast = (model.vae.dtype in (torch.float16, torch.bfloat16)) and (getattr(model.vae.config, 'force_upcast', False) or shared.opts.no_half_vae)
+    upcast = hasattr(model.vae, 'orig_dtype') or ((model.vae.dtype in (torch.float16, torch.bfloat16)) and (getattr(model.vae.config, 'force_upcast', False) or shared.opts.no_half_vae))
     if upcast:
         if hasattr(model.vae, 'orig_dtype'): # already upcast by a preceding decode/encode in this job; reuse it
             pass

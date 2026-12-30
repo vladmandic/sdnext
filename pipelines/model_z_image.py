@@ -37,6 +37,10 @@ def load_z_image(checkpoint_info, diffusers_load_config=None):
     if devices.dtype == torch.float16:
         from pipelines.z_image.patch_fp16 import apply_patches
         apply_patches()
+    # hires/refine switches the pipeline to ZImageImg2ImgPipeline, whose upstream
+    # prepare_latents feeds the prompt dtype into the vae and mismatches a fp32 vae
+    from pipelines.z_image.patch_img2img_dtype import apply_patches as apply_img2img_patches
+    apply_img2img_patches()
 
     load_args, _quant_args = model_quant.get_dit_args(diffusers_load_config, allow_quant=False)
     log.debug(f'Load model: type=ZImage repo="{repo_id}" config={diffusers_load_config} offload={shared.opts.diffusers_offload_mode} dtype={devices.dtype} args={diffusers_load_config}')

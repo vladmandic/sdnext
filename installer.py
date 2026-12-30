@@ -30,7 +30,7 @@ class Torch(dict):
 # target commit hashes for specific packages
 diffusers_target = '425127b36f63574a259a2099f66400cae821c37c' # diffusers commit hash == 0.43.0.dev == 12-18-2026
 transformers_target = 'c748111b3bb4d97df452f0fe60e63c480beb6fe6' # transformers commit hash == 5.23.0.dev == 11-18-2026
-sdnq_target = '7565d4f478f6d62f3f5f9f659fe6761e7daa8e9f' # sdnq commit hash == 0.3.0.dev == 12-17-2026
+sdnq_target = '6336367db1f298ebab6a373e9a5d8189d8db2918' # sdnq commit hash == 0.3.2.dev == 12-29-2026
 
 git_commit = "unknown"
 diffusers_commit = "unknown"
@@ -72,6 +72,7 @@ args = Dot({
     'use_cuda': False,
     'use_rocm': False,
     'use_openvino': False,
+    'use_vulkan': False,
     'experimental': False,
     'test': False,
     'tls_selfsign': False,
@@ -883,9 +884,9 @@ def install_cuda():
     log.info('CUDA: nVidia toolkit detected')
     ts('cuda', t_start)
     if args.use_nightly:
-        cmd = os.environ.get('TORCH_COMMAND', '--upgrade --pre torch torchvision --index-url https://download.pytorch.org/whl/nightly/cu132 --extra-index-url https://download.pytorch.org/whl/nightly/cu130')
+        cmd = os.environ.get('TORCH_COMMAND', '--upgrade --pre torch torchvision --index-url https://download.pytorch.org/whl/nightly/cu132 --extra-index-url https://download.pytorch.org/whl/nightly/cu135')
     else:
-        cmd = os.environ.get('TORCH_COMMAND', 'torch==2.15.0+cu132 torchvision==0.29.2+cu132 --index-url https://download.pytorch.org/whl/cu132')
+        cmd = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+cu132 torchvision==0.29.2+cu132 --index-url https://download.pytorch.org/whl/cu132')
     return cmd
 
 
@@ -976,14 +977,23 @@ def install_rocm():
     else: # linux
         rocm_major, rocm_minor = (int(x) for x in rocm.version.split('.')) if rocm.version is not None else (0, 0)
         if args.use_nightly:
-            torch_command = os.environ.get('TORCH_COMMAND', '--upgrade --pre torch torchvision --index-url https://download.pytorch.org/whl/nightly/rocm10.1')
+            torch_command = os.environ.get('TORCH_COMMAND', '--upgrade --pre torch torchvision --index-url https://download.pytorch.org/whl/nightly/rocm10.2')
         else:
             if (rocm.version is None) or (rocm_major > 10): # assume the latest if version check fails
-                torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.15.0+rocm10.0 torchvision==0.29.2+rocm10.0 --index-url https://download.pytorch.org/whl/rocm10.0')
+                torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+rocm10.2 torchvision==0.29.2+rocm10.0 --index-url https://download.pytorch.org/whl/rocm10.2')
             else:
                 match rocm_major:
                     case 10: # amd skipped from 7 to 10
-                        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.15.0+rocm10.0 torchvision==0.29.2+rocm10.0 --index-url https://download.pytorch.org/whl/rocm10.0')
+                        if rocm_minor > 2: # latest is 10.2
+                            torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+rocm10.2 torchvision==0.29.2+rocm10.0 --index-url https://download.pytorch.org/whl/rocm10.2')
+                        else:
+                            match rocm_minor:
+                                case 2:
+                                    torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+rocm10.2 torchvision==0.29.2+rocm10.0 --index-url https://download.pytorch.org/whl/rocm10.2')
+                                case 1:
+                                    torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+rocm10.1 torchvision==0.29.2+rocm10.0 --index-url https://download.pytorch.org/whl/rocm10.1')
+                                case _:
+                                    torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.15.0+rocm10.0 torchvision==0.29.2+rocm10.0 --index-url https://download.pytorch.org/whl/rocm10.0')
                     case 7:
                         if rocm_minor > 2: # amd skipped from 7.2 to 7.14
                             torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.15.0+rocm7.14 torchvision==0.29.2+rocm7.14 --index-url https://download.pytorch.org/whl/rocm7.14')
@@ -1033,7 +1043,7 @@ def install_ipex():
     if args.use_nightly:
         torch_command = os.environ.get('TORCH_COMMAND', '--upgrade --pre torch torchvision --extra-index-url https://download.pytorch.org/whl/nightly/xpu')
     else:
-        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.14.1+xpu torchvision==0.29.1+xpu --extra-index-url https://download.pytorch.org/whl/xpu')
+        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+xpu torchvision==0.29.2+xpu --extra-index-url https://download.pytorch.org/whl/xpu')
 
     ts('ipex', t_start)
     return torch_command
@@ -1044,13 +1054,27 @@ def install_openvino():
     log.info('Backend: OpenVINO')
     os.environ.setdefault('PYTORCH_TRACING_MODE', 'TORCHFX')
     if sys.platform == 'darwin':
-        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.11.0 torchvision==0.26.0')
+        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0 torchvision==0.29.2')
     else:
-        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.11.0+cpu torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cpu')
+        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+cpu torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu')
 
     if not (args.skip_all or args.skip_requirements):
-        install(os.environ.get('OPENVINO_COMMAND', 'openvino==2026.4.1'), 'openvino')
+        install(os.environ.get('OPENVINO_COMMAND', 'openvino==2026.5.1'), 'openvino')
     ts('openvino', t_start)
+    return torch_command
+
+
+def install_vulkan():
+    t_start = time.time()
+    log.info('Backend: Vulkan')
+    if sys.platform == 'darwin':
+        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0 torchvision==0.29.2')
+    else:
+        torch_command = os.environ.get('TORCH_COMMAND', 'torch==2.16.0+cpu torchvision==0.29.2+cpu --index-url https://download.pytorch.org/whl/cpu')
+
+    if not (args.skip_all or args.skip_requirements):
+        install(os.environ.get('TORCHVULKAN_COMMAND', 'torchvulkan'), 'torchvulkan', no_deps=True)
+    ts('vulkan', t_start)
     return torch_command
 
 
@@ -1138,11 +1162,11 @@ def check_torch():
     if args.profile:
         pr = cProfile.Profile()
         pr.enable()
-    allow_cuda = not (args.use_rocm or args.use_ipex or args.use_openvino)
-    allow_rocm = not (args.use_cuda or args.use_ipex or args.use_openvino)
-    allow_ipex = not (args.use_cuda or args.use_rocm or args.use_openvino)
-    allow_openvino = not (args.use_cuda or args.use_rocm or args.use_ipex)
-    log.debug(f'Torch overrides: cuda={args.use_cuda} rocm={args.use_rocm} ipex={args.use_ipex} openvino={args.use_openvino} zluda={args.use_zluda}')
+    allow_cuda = not (args.use_rocm or args.use_ipex or args.use_openvino or args.use_vulkan)
+    allow_rocm = not (args.use_cuda or args.use_ipex or args.use_openvino or args.use_vulkan)
+    allow_ipex = not (args.use_cuda or args.use_rocm or args.use_openvino or args.use_vulkan)
+    allow_openvino = not (args.use_cuda or args.use_rocm or args.use_ipex or args.use_vulkan)
+    log.debug(f'Torch overrides: cuda={args.use_cuda} rocm={args.use_rocm} ipex={args.use_ipex} openvino={args.use_openvino} zluda={args.use_zluda} vulkan={args.use_vulkan}')
     # log.debug(f'Torch allowed: cuda={allow_cuda} rocm={allow_rocm} ipex={allow_ipex} openvino={allow_openvino}')
     torch_command = os.environ.get('TORCH_COMMAND', '')
 
@@ -1172,6 +1196,8 @@ def check_torch():
             torch_command = install_ipex()
         elif allow_openvino and args.use_openvino:
             torch_command = install_openvino()
+        elif args.use_vulkan:
+            torch_command = install_vulkan()
         # then try auto-detect
         elif is_cuda_available:
             torch_command = install_cuda()
@@ -1282,6 +1308,25 @@ def check_torch():
                     log.info(f'Torch detected: {gpu}')
             except Exception as e:
                 log.error(f'Torch: type=cuda/rocm {e}')
+
+        if args.use_vulkan:
+            try:
+                import torchvulkan
+                if torchvulkan.is_available():
+                    torch_info.set(type='vulkan', torchvulkan=torchvulkan.__version__)
+                    for device in range(torchvulkan.device_count()):
+                        props = torchvulkan.get_device_properties(device)
+                        gpu = {
+                            'gpu': props.name,
+                            'vram': round(props.total_memory / 1024 / 1024),
+                            'api': props.api_version,
+                        }
+                        gpu_info.append(gpu)
+                        log.info(f'Torch detected: {gpu}')
+                else:
+                    log.warning('Torch: Vulkan is selected but torchvulkan found no Vulkan device')
+            except Exception as e:
+                log.error(f'Torch: type=vulkan {e}')
 
         if hasattr(torch, "accelerator") and torch.accelerator.is_available():
             try:
@@ -1555,10 +1600,11 @@ def install_build():
     # if python 3.13 or higher install the following build requirements
     if int(sys.version_info.minor) >= 13:
         install('scikit-build-core==1.1.2', ignore=True, quiet=True)
+        # poetry-core is the build backend for the IP-Adapter git+ install below, which needs --no-build-isolation on 3.13+
+        install('poetry-core==2.5.0', ignore=True, quiet=True)
     if int(sys.version_info.minor) >= 15:
         install('meson-python==0.22.1', ignore=True, quiet=True)
         install('meson==1.12.1', ignore=True, quiet=True)
-    # install('poetry-core==2.5.0', ignore=True, quiet=True)
     # install('maturin==1.16.0', ignore=True, quiet=True)
     ts('build', t_start)
 
@@ -1579,7 +1625,11 @@ def install_optional():
     install('omegaconf==2.4.0', ignore=True, quiet=True)
     install('antlr4-python3-runtime==4.13.2', ignore=True, quiet=True)
     install('imagecodecs==2026.11.11', ignore=True, quiet=True)
-    install('git+https://github.com/tencent-ailab/IP-Adapter.git', 'ip_adapter', ignore=True, quiet=True)
+    if int(sys.version_info.minor) >= 13:
+        # uv builds with a stale overlay under 3.13 without --no-build-isolation, so poetry-core must be pre-installed (see install_build)
+        install('git+https://github.com/tencent-ailab/IP-Adapter.git', 'ip_adapter', ignore=True, quiet=True, no_build_isolation=True)
+    else:
+        install('git+https://github.com/tencent-ailab/IP-Adapter.git', 'ip_adapter', ignore=True, quiet=True)
     # install('git+https://github.com/openai/CLIP.git', 'clip', quiet=True, no_build_isolation=True)
     ts('optional', t_start)
 
@@ -1629,6 +1679,23 @@ def install_requirements():
     ts('requirements', t_start)
 
 
+# intel/llvm#22853: persistent cache crashes on first JIT with intel-sycl-rt<2026.3.0
+def set_sycl_cache():
+    if 'SYCL_CACHE_PERSISTENT' in os.environ:
+        return
+    sycl_rt = package_version('intel-sycl-rt')
+    persistent = True
+    if sycl_rt is not None:
+        try:
+            from packaging.version import Version
+            persistent = Version(sycl_rt) >= Version('2026.3.0')
+        except Exception:
+            pass
+    os.environ['SYCL_CACHE_PERSISTENT'] = '1' if persistent else '0'
+    if not persistent:
+        log.warning(f'XPU: intel-sycl-rt detected={sycl_rt} required=2026.3.0 persistent cache disabled')
+
+
 # set environment variables controlling the behavior of various libraries
 def set_environment():
     log.debug('Setting environment tuning')
@@ -1656,7 +1723,7 @@ def set_environment():
     os.environ.setdefault('RUNAI_STREAMER_LOG_LEVEL', 'DEBUG' if os.environ.get('SD_LOAD_DEBUG') else 'WARNING')
     os.environ.setdefault('RUNAI_STREAMER_MEMORY_LIMIT', '-1')
     os.environ.setdefault('SAFETENSORS_FAST_GPU', '1')
-    os.environ.setdefault('SYCL_CACHE_PERSISTENT', '1')
+    set_sycl_cache()
     os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '2')
     os.environ.setdefault('TF_ENABLE_ONEDNN_OPTS', '0')
     os.environ.setdefault('TOKENIZERS_PARALLELISM', '0')

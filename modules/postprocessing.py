@@ -1,12 +1,25 @@
 import os
 from PIL import Image
-from modules import shared, images, devices, errors, scripts_manager, scripts_postprocessing, infotext
+from modules import shared, images, devices, errors, scripts_manager, scripts_postprocessing, infotext, call_queue
 from modules.logger import log
 from modules.shared import opts
 from modules.paths import resolve_output_path
 
 
 def run_postprocessing(extras_mode,
+                       image,
+                       image_folder: list[object],
+                       input_dir,
+                       output_dir,
+                       video,
+                       show_extras_results,
+                       *args,
+                       save_output: bool = True):
+    # upscaler scripts run torch convolutions, so pin them to the shared gpu thread for a warm cuDNN cache
+    return call_queue.run_on_gpu_thread(_run_postprocessing, extras_mode, image, image_folder, input_dir, output_dir, video, show_extras_results, *args, save_output=save_output)
+
+
+def _run_postprocessing(extras_mode,
                        image,
                        image_folder: list[object],
                        input_dir,

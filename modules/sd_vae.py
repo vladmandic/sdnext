@@ -86,7 +86,7 @@ def load_vae_dict(filename: str):
 
 
 def get_filename(filepath: str):
-    if filepath.endswith(".json"):
+    if filepath.lower().endswith(".json"):
         return os.path.basename(os.path.dirname(filepath))
     else:
         return os.path.basename(filepath)
@@ -98,24 +98,25 @@ def refresh_vae_list():
     vae_dict.clear()
     vae_paths = []
     if sd_models.model_path is not None and os.path.isdir(sd_models.model_path):
-        vae_paths += [os.path.join(sd_models.model_path, 'VAE', '**/*.vae.safetensors')]
+        vae_paths.append((os.path.join(sd_models.model_path, 'VAE'), '.vae.safetensors'))
     if shared.opts.ckpt_dir is not None and os.path.isdir(shared.opts.ckpt_dir):
-        vae_paths += [os.path.join(shared.opts.ckpt_dir, '**/*.vae.safetensors')]
+        vae_paths.append((shared.opts.ckpt_dir, '.vae.safetensors'))
     if shared.opts.vae_dir is not None and os.path.isdir(shared.opts.vae_dir):
-        vae_paths += [os.path.join(shared.opts.vae_dir, '**/*.safetensors')]
+        vae_paths.append((shared.opts.vae_dir, '.safetensors'))
     vae_paths += [
-        os.path.join(sd_models.model_path, 'VAE', '**/*.json'),
-        os.path.join(shared.opts.vae_dir, '**/*.json'),
+        (os.path.join(sd_models.model_path, 'VAE'), '.json'),
+        (shared.opts.vae_dir, '.json'),
     ]
     candidates = []
-    for path in vae_paths:
-        candidates += glob.iglob(path, recursive=True)
+    for directory, suffix in vae_paths:
+        suffix_pattern = ''.join(f'[{char}{char.upper()}]' if char.isalpha() else char for char in suffix)
+        candidates += glob.iglob(os.path.join(directory, f'**/*{suffix_pattern}'), recursive=True)
     candidates = [os.path.abspath(path) for path in candidates]
     for filepath in candidates:
         name = get_filename(filepath)
         if name == 'VAE':
             continue
-        if filepath.endswith(".json"):
+        if filepath.lower().endswith(".json"):
             vae_dict[name] = os.path.dirname(filepath)
         else:
             vae_dict[name] = filepath

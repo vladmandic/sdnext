@@ -119,6 +119,7 @@ class ResVLMPrompts(BaseModel):
     promptgen: list[str] | None = Field(default=None, title="PromptGen", description="MiaoshouAI PromptGen fine-tune tasks: Analyze, Generate Tags, Mixed Caption, Mixed Caption+. Only available on PromptGen models.")
     moondream: list[str] | None = Field(default=None, title="Moondream", description="Moondream 2 and 3 tasks: Point at..., Detect all...")
     moondream2_only: list[str] | None = Field(default=None, title="Moondream 2 Only", description="Moondream 2 exclusive tasks: Detect Gaze. Not available in Moondream 3.")
+    toriigate: list[str] | None = Field(default=None, title="ToriiGate", description="ToriiGate 0.5 native caption formats: Long Thoughts, Structured Markdown, JSON Caption, Comic Markdown, Chroma Style. Only available on ToriiGate 0.5.")
     available: list[str] | None = Field(default=None, title="Available", description="Populated only when filtering by model. Contains the combined list of prompts available for the specified model.")
 
 class ItemTaggerModel(BaseModel):

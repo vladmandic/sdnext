@@ -195,6 +195,22 @@ def test_collision_keeps_component_budget():
             assert os.path.isfile(filename), f'missing "{filename}"'
 
 
+def test_existing_folder_is_reused_not_suffixed():
+    """Collision detection applies to image files only; an existing output folder is reused, never given a -N suffix."""
+    from modules.image.save import save_image
+    folder = os.path.join(work_dir, 'reuse-folder')
+    day = os.path.join(folder, '2026-12-24')
+    os.makedirs(day)
+    Image.new('RGB', (8, 8)).save(os.path.join(day, '00001-2026-12-24.png'))
+    with patch.dict(shared.opts.data, save_to_dirs=True, directories_filename_pattern='[date]',
+                    samples_filename_pattern='[seq]-[date]', save_images_add_number=True, save_txt=False):
+        for seed in (1001, 1002):
+            filename, _txt, _exif = save_image(Image.new('RGB', (8, 8)), path=folder, seed=seed, prompt='a cat', extension='png')
+        folders = sorted(entry for entry in os.listdir(folder) if os.path.isdir(os.path.join(folder, entry)))
+    assert folders == ['2026-12-24'], f'an existing folder was split into {folders}'
+    assert os.path.isfile(filename), f'missing "{filename}"'
+
+
 def test_numbered_grid_collision_keeps_suffix_and_sidecar():
     from modules.image.save import save_image
     folder = os.path.join(work_dir, 'numbered-grid')
@@ -481,6 +497,7 @@ def run_all():
         test_ascii_prompt_png_component_limit,
         test_multibyte_prompt_words_png_component_limit,
         test_collision_keeps_component_budget,
+        test_existing_folder_is_reused_not_suffixed,
         test_numbered_grid_collision_keeps_suffix_and_sidecar,
         test_save_image_into_folder_ending_in_underscore,
         test_save_image_sanitizes_generated_dir,

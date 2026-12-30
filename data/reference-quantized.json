@@ -195,21 +195,21 @@
     "size": 2.03
   },
   "Anima 1.1 Turbo sdnq-uint4": {
-    "path": "vladmandic/Anima-1.1-Turbo-sdnq-svd-dynamic-uint4",
+    "path": "SD-Next/Anima-1.1-Turbo-sdnq-uint4",
     "preview": "vladmandic--Anima-1.0-Turbo-sdnq-svd-dynamic-uint4.jpg",
     "desc": "Based on Anima 1.1: step-distilled and pre-quantized using SDNQ dynamic SVD uint4.",
     "date": "2026 August",
     "size": 2.03
   },
   "Anima 1.2 Turbo sdnq-uint4": {
-    "path": "vladmandic/Anima-1.2-Turbo-sdnq-svd-dynamic-uint4",
+    "path": "SD-Next/Anima-1.2-Turbo-sdnq-uint4",
     "preview": "vladmandic--Anima-1.0-Turbo-sdnq-svd-dynamic-uint4.jpg",
     "desc": "Based on Anima 1.2: step-distilled and pre-quantized using SDNQ dynamic SVD uint4.",
     "date": "2026 December",
     "size": 2.03
   },
   "Anima 1.2b Turbo sdnq-uint4": {
-    "path": "vladmandic/Anima-1.2b-Turbo-sdnq-svd-dynamic-uint4",
+    "path": "SD-Next/Anima-1.2b-Turbo-sdnq-uint4",
     "preview": "vladmandic--Anima-1.0-Turbo-sdnq-svd-dynamic-uint4.jpg",
     "desc": "Based on Anima 1.2b: step-distilled and pre-quantized using SDNQ dynamic SVD uint4.",
     "date": "2026 December",

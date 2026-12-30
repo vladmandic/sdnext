@@ -12,6 +12,12 @@ from openvino.properties import hint as ov_hints  # pylint: disable=no-name-in-m
 import torch
 from torch._dynamo.backends.common import fake_tensor_unsupported
 from torch._dynamo.backends.registry import register_backend
+from torch._dynamo.source import (
+    is_from_unspecialized_nn_module_source,
+    is_from_unspecialized_param_buffer_source,
+)
+
+from torch._subclasses.fake_tensor import FakeTensor
 from torch.fx.experimental.proxy_tensor import make_fx
 from torch.fx import GraphModule
 from torch.utils._pytree import tree_flatten
@@ -20,12 +26,17 @@ from modules import shared, devices
 from modules.logger import log
 
 
+def return_true(*args, **kwargs):
+    return True
+
 # Set default params
 subgraph_type = []
 torch._dynamo.config.cache_size_limit = max(64, torch._dynamo.config.cache_size_limit) # pylint: disable=protected-access
-torch._dynamo.eval_frame.check_if_dynamo_supported = lambda: True # pylint: disable=protected-access
+torch._dynamo.eval_frame.check_if_dynamo_supported = return_true # pylint: disable=protected-access
 if hasattr(torch._dynamo.config, "inline_inbuilt_nn_modules"): # pylint: disable=protected-access
     torch._dynamo.config.inline_inbuilt_nn_modules = False # pylint: disable=protected-access
+if hasattr(torch._dynamo.config, "use_recursive_dict_tags_for_guards"): # pylint: disable=protected-access
+    torch._dynamo.config.use_recursive_dict_tags_for_guards = True # pylint: disable=protected-access
 
 
 DEFAULT_OPENVINO_PYTHON_CONFIG = MappingProxyType(
@@ -69,8 +80,7 @@ class OpenVINOGraphModule(torch.nn.Module):
         self.gm = gm
         self.int_inputs = int_inputs
         self.partition_id = partition_id
-        self.executor_parameters = {"use_python_fusion_cache": use_python_fusion_cache,
-                                    "model_hash_str": model_hash_str}
+        self.executor_parameters = {"use_python_fusion_cache": use_python_fusion_cache, "model_hash_str": model_hash_str}
         self.file_name = file_name
 
     def __call__(self, *args):
@@ -358,8 +368,13 @@ def openvino_execute_partitioned(gm: GraphModule, *args, executor_parameters=Non
             signature = signature + "_" + str(idx-idx_minus) + ":" + type(input_data).__name__ + ":val(" + str(input_data) + ")"
 
     if signature not in shared.compiled_model_state.partitioned_modules:
-        shared.compiled_model_state.partitioned_modules[signature] = partition_graph(gm,  use_python_fusion_cache=use_python_fusion_cache,
-                                                        model_hash_str=model_hash_str, file_name=file_name, int_inputs=int_inputs)
+        shared.compiled_model_state.partitioned_modules[signature] = partition_graph(
+            gm,
+            use_python_fusion_cache=use_python_fusion_cache,
+            model_hash_str=model_hash_str,
+            file_name=file_name,
+            int_inputs=int_inputs,
+        )
 
     ov_inputs = []
     for arg in args:
@@ -402,29 +417,65 @@ def get_subgraph_type(tensor):
     return tensor
 
 
-@fake_tensor_unsupported
+def _materialize_fake_input(x):
+    if isinstance(x, FakeTensor):
+        shape = [int(s.node.shape_env.size_hint(s.node.expr) or 1) if isinstance(s, torch.SymInt) else int(s) for s in x.size()]
+        stride = [int(s.node.shape_env.size_hint(s.node.expr) or 1) if isinstance(s, torch.SymInt) else int(s) for s in x.stride()]
+        return torch.empty_strided(shape, stride, dtype=x.dtype, device=x.device)
+    return x
+
+
+def _extract_lifted_params(subgraph: GraphModule, example_inputs):
+    placeholders = [n for n in subgraph.graph.nodes if n.op == "placeholder"]
+    if len(placeholders) != len(example_inputs):
+        return {}, list(range(len(example_inputs))), [_materialize_fake_input(x) for x in example_inputs]
+
+    frozen_tensors = {}
+    preserved_indices = []
+    activation_inputs = []
+
+    for idx, (node, inp) in enumerate(zip(placeholders, example_inputs)):
+        grapharg = node.meta.get("grapharg")
+        real_tensor = None
+        if grapharg is not None and getattr(grapharg, "is_tensor", True):
+            src = getattr(grapharg, "source", None)
+            candidate = grapharg.example
+            if isinstance(candidate, torch.Tensor) and (
+                isinstance(candidate, torch.nn.Parameter)
+                or (
+                    src is not None
+                    and (
+                        is_from_unspecialized_param_buffer_source(src)
+                        or is_from_unspecialized_nn_module_source(src)
+                    )
+                )
+            ):
+                real_tensor = candidate
+
+        if real_tensor is not None:
+            frozen_tensors[idx] = real_tensor
+        else:
+            preserved_indices.append(idx)
+            activation_inputs.append(_materialize_fake_input(inp))
+
+    return frozen_tensors, preserved_indices, activation_inputs
+
+
 def openvino_fx(subgraph, example_inputs, options=None): # pylint: disable=unused-argument
     dont_use_faketensors = False
     executor_parameters = None
     inputs_reversed = False
     maybe_fs_cached_name = None
 
+    frozen_tensors, preserved_indices, activation_inputs = _extract_lifted_params(subgraph, example_inputs)
+    total_inputs = len(example_inputs)
+
     subgraph_type.clear()
     subgraph.apply(get_subgraph_type)
 
-    """
-    # SD 1.5 / SDXL VAE
+    # SD 1.5 / SDXL Text Encoder (torch<=2.11 fallback)
     if (
-        subgraph_type[0] is torch.nn.modules.conv.Conv2d and
-        subgraph_type[1] is torch.nn.modules.conv.Conv2d and
-        subgraph_type[2] is torch.nn.modules.normalization.GroupNorm and
-        subgraph_type[3] is torch.nn.modules.activation.SiLU
-    ):
-        pass
-    """
-
-    # SD 1.5 / SDXL Text Encoder
-    if (
+        len(subgraph_type) >= 4 and
         subgraph_type[0] is torch.nn.modules.sparse.Embedding and
         subgraph_type[1] is torch.nn.modules.sparse.Embedding and
         subgraph_type[2] is torch.nn.modules.normalization.LayerNorm and
@@ -434,9 +485,15 @@ def openvino_fx(subgraph, example_inputs, options=None): # pylint: disable=unuse
 
     # Create a hash to be used for caching
     shared.compiled_model_state.model_hash_str = ""
-    subgraph.apply(generate_subgraph_str)
-    #shared.compiled_model_state.model_hash_str = shared.compiled_model_state.model_hash_str + sha256(subgraph.code.encode('utf-8')).hexdigest()
-    shared.compiled_model_state.model_hash_str = sha256(shared.compiled_model_state.model_hash_str.encode('utf-8')).hexdigest()
+    if frozen_tensors:
+        for idx in sorted(frozen_tensors):
+            shared.compiled_model_state.model_hash_str += sha256(str(frozen_tensors[idx]).encode("utf-8")).hexdigest()
+    else:
+        subgraph.apply(generate_subgraph_str)
+    shared.compiled_model_state.model_hash_str = sha256(shared.compiled_model_state.model_hash_str.encode("utf-8")).hexdigest()
+
+    # Use only non-frozen runtime inputs from here on
+    example_inputs = activation_inputs
 
     # Check if the model was fully supported and already cached
     example_inputs.reverse()
@@ -449,40 +506,39 @@ def openvino_fx(subgraph, example_inputs, options=None): # pylint: disable=unuse
         if os.path.isfile(maybe_fs_cached_name + ".xml") and os.path.isfile(maybe_fs_cached_name + ".bin"):
             example_inputs_reordered = []
             if os.path.isfile(maybe_fs_cached_name + ".txt"):
-                f = open(maybe_fs_cached_name + ".txt", "r", encoding="utf-8")
-                for input_data in example_inputs:
-                    shape = f.readline()
-                    if str(input_data.size()) != shape:
-                        for idx1, input_data1 in enumerate(example_inputs):
-                            if str(input_data1.size()).strip() == str(shape).strip():
-                                example_inputs_reordered.append(example_inputs[idx1])
+                with open(maybe_fs_cached_name + ".txt", "r", encoding="utf-8") as f:
+                    for input_data in example_inputs:
+                        shape = f.readline()
+                        if str(input_data.size()) != shape:
+                            for idx1, input_data1 in enumerate(example_inputs):
+                                if str(input_data1.size()).strip() == str(shape).strip():
+                                    example_inputs_reordered.append(example_inputs[idx1])
                 example_inputs = example_inputs_reordered
 
             if dont_use_faketensors or shared.opts.openvino_disable_memory_cleanup:
                 pass
             else:
-                # Delete unused subgraphs
                 from modules.sd_models_utils import convert_to_faketensors
                 subgraph = subgraph.apply(convert_to_faketensors)
                 devices.torch_gc(force=True, reason='openvino')
 
-            # Model is fully supported and already cached. Run the cached OV model directly.
             compiled_model = openvino_compile_cached_model(maybe_fs_cached_name, *example_inputs)
 
             def _call(*args):
+                runtime_args = [args[i] for i in preserved_indices]
                 if (shared.compiled_model_state.cn_model != [] and str(shared.compiled_model_state.cn_model) in maybe_fs_cached_name):
                     args_reordered = []
                     if os.path.isfile(maybe_fs_cached_name + ".txt"):
-                        f = open(maybe_fs_cached_name + ".txt", "r", encoding="utf-8")
-                        for input_data in args:
-                            shape = f.readline()
-                            if str(input_data.size()) != shape:
-                                for idx1, input_data1 in enumerate(args):
-                                    if str(input_data1.size()).strip() == str(shape).strip():
-                                        args_reordered.append(args[idx1])
-                    args = args_reordered
+                        with open(maybe_fs_cached_name + ".txt", "r", encoding="utf-8") as f:
+                            for input_data in runtime_args:
+                                shape = f.readline()
+                                if str(input_data.size()) != shape:
+                                    for idx1, input_data1 in enumerate(runtime_args):
+                                        if str(input_data1.size()).strip() == str(shape).strip():
+                                            args_reordered.append(runtime_args[idx1])
+                        runtime_args = args_reordered
 
-                res = execute_cached(compiled_model, *args)
+                res = execute_cached(compiled_model, *runtime_args)
                 shared.compiled_model_state.partition_id = shared.compiled_model_state.partition_id + 1
                 return res
             return _call
@@ -491,7 +547,20 @@ def openvino_fx(subgraph, example_inputs, options=None): # pylint: disable=unuse
 
     if inputs_reversed:
         example_inputs.reverse()
-    model = make_fx(subgraph)(*example_inputs)
+
+    if frozen_tensors:
+        def _frozen_forward(*runtime_args):
+            full_args = [None] * total_inputs
+            for idx, t in frozen_tensors.items():
+                full_args[idx] = t.detach()
+            for pos, orig_idx in enumerate(preserved_indices):
+                full_args[orig_idx] = runtime_args[pos]
+            return subgraph(*full_args)
+        trace_target = _frozen_forward
+    else:
+        trace_target = subgraph
+
+    model = make_fx(trace_target)(*example_inputs)
     for node in model.graph.nodes:
         if node.target == torch.ops.aten.mul_.Tensor:
             node.target = torch.ops.aten.mul.Tensor
@@ -503,13 +572,13 @@ def openvino_fx(subgraph, example_inputs, options=None): # pylint: disable=unuse
     compiled_model = partitioner.make_partitions(model, options=None)
 
     if executor_parameters is not None and 'model_hash_str' in executor_parameters:
-        # Check if the model is fully supported.
         fully_supported = partitioner.check_fully_supported(compiled_model)
         if fully_supported:
             executor_parameters["model_hash_str"] += "_fs"
 
     def _call(*args):
-        res = execute(compiled_model, *args, executor="openvino", executor_parameters=executor_parameters, file_name=maybe_fs_cached_name)
+        runtime_args = [args[i] for i in preserved_indices]
+        res = execute(compiled_model, *runtime_args, executor="openvino", executor_parameters=executor_parameters, file_name=maybe_fs_cached_name)
         return res
     return _call
 

@@ -39,6 +39,14 @@ class Server: # set server and save options here or use command line arguments
     labels: bool = False
 
 
+def boolean(value: str) -> bool: # argparse passes a string and bool('False') is True
+    if value.lower() in ('true', 'yes', 'on', '1'):
+        return True
+    if value.lower() in ('false', 'no', 'off', '0', ''):
+        return False
+    raise argparse.ArgumentTypeError(f'expected true or false, got "{value}"')
+
+
 logging.basicConfig(level = logging.INFO, format = '%(asctime)s %(levelname)s: %(message)s')
 log = logging.getLogger(__name__)
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -85,13 +93,19 @@ def merge(images: list[Image.Image], horizontal: bool, labels: list[str] | None 
     w = max([i.size[0] for i in images])
     h = max([i.size[1] for i in images])
     image = Image.new('RGB', size = (cols * w, rows * h), color = 'black')
-    font = ImageFont.truetype('DejaVuSansMono', 1024 // 32)
+    font = None
+    if labels is not None and len(images) == len(labels):
+        font_size = 1024 // 32
+        try:
+            font = ImageFont.truetype('DejaVuSansMono', font_size)
+        except OSError:
+            font = ImageFont.load_default(size=font_size)
     for i, img in enumerate(images):
         x = i % cols * w
         y = i // cols * h
         img.thumbnail((w, h), Image.Resampling.LANCZOS)
         image.paste(img, box=(x, y))
-        if labels is not None and len(images) == len(labels):
+        if font is not None and labels is not None:
             ctx = ImageDraw.Draw(image)
             ctx.text((x + 1, y + 1), labels[i], font = font, fill = (0, 0, 0))
             ctx.text((x, y), labels[i], font = font, fill = (255, 255, 255))
@@ -163,9 +177,9 @@ if __name__ == "__main__":
     parser.add_argument('--y', type=str, required=False, default=None, help='file to use for y-axis values')
     parser.add_argument('--folder', type=str, required=False, default='/tmp', help='folder to use for saving images')
     parser.add_argument('--name', type=str, required=False, default=str(round(time.time())), help='name prefix to use for saving images and grids')
-    parser.add_argument('--image', type=bool, required=False, default=False, help='save individual images')
-    parser.add_argument('--grid', type=bool, required=False, default=True, help='save image grids')
-    parser.add_argument('--labels', type=bool, required=False, default=True, help='draw image labels')
+    parser.add_argument('--image', type=boolean, required=False, default=False, help='save individual images')
+    parser.add_argument('--grid', type=boolean, required=False, default=True, help='save image grids')
+    parser.add_argument('--labels', type=boolean, required=False, default=True, help='draw image labels')
     parser.add_argument('--url', type=str, required=False, default='http://127.0.0.1:7860', help='server url')
     parser.add_argument('--user', type=str, required=False, default=None, help='server user')
     parser.add_argument('--password', type=str, required=False, default=None, help='server password')

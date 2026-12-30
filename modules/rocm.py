@@ -149,10 +149,8 @@ class Agent:
     def get_gfx_version(self) -> str | None:
         if self.gfx_version is None:
             return None
-        elif self.gfx_version >= 0x1201 and self.gfx_version < 0x1250:
-            return "12.5.0"
-        elif self.gfx_version >= 0x1200 and self.gfx_version < 0x1201:
-            return "12.0.1"
+        elif self.gfx_version >= 0x1200:
+            return None # 12.0.1 is RX 9070, 12.0.0 is RX 9060
         elif self.gfx_version >= 0x1100 and self.gfx_version < 0x1200:
             return "11.0.0"
         elif self.gfx_version == 0x1010:
@@ -232,8 +230,13 @@ def get_version() -> str | None:
                 # hipconfig requires Perl
                 return os.path.basename(environment.path) or os.path.basename(os.path.dirname(environment.path))
             else:
-                result, _ = run(["hipconfig", "--version"], cwd=os.path.join(environment.path, 'bin'))
-                arr = result.stdout.split(".")
+                if os.path.exists(os.path.join(environment.path, ".info/version")):
+                    with open(os.path.join(environment.path, ".info/version"), "r", encoding="utf-8") as f:
+                        result = f.read().strip()
+                else:
+                    result, _ = run(["hipconfig", "--version"], cwd=os.path.join(environment.path, 'bin'))
+                    result = result.stdout
+                arr = result.split(".")
                 return f'{arr[0]}.{arr[1]}' if len(arr) >= 2 else None
         elif isinstance(environment, PythonPackageEnvironment):
             # If rocm-sdk package is installed, the hip library may be used by PyTorch.

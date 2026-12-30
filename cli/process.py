@@ -132,7 +132,7 @@ def upscale_restore_image(res: Result, upscale: bool = False):
     if res.image.width >= options.process.target_size and res.image.height >= options.process.target_size:
         upscale = False
     if upscale:
-        kwargs.upscaler_1 = 'SwinIR_4x'
+        kwargs.upscaler_1 = 'SwinIR 4x GAN'
         kwargs.upscaling_resize = 2
         res.ops.append('upscale')
     if upscale:

@@ -104,17 +104,32 @@ def setup_logging(debug: bool = False):
             asyncio_logger.addHandler(handler)
 
 
+def origin_allowed(origin: str, host: str | None, origins: list[str], cors_regex: str | None) -> bool:
+    """An origin is allowed when it matches the server host or an operator-configured CORS origin."""
+    if host and urlparse(origin).netloc.casefold() == host.casefold():
+        return True
+    return '*' in origins or origin in origins or bool(cors_regex and re.fullmatch(cors_regex, origin))
+
+
 def is_cross_origin(req: Request, origins: list[str], cors_regex: str | None) -> bool:
     if req.method in ('GET', 'HEAD', 'OPTIONS'):
         return False
     origin = req.headers.get('origin')
-    if origin and ('*' in origins or origin in origins or (cors_regex and re.fullmatch(cors_regex, origin))):
+    if origin and origin_allowed(origin, req.headers.get('host'), origins, cors_regex):
         return False
     cross = req.headers.get('sec-fetch-site', '').lower() == 'cross-site'
     host = req.headers.get('host')
     if origin:
         cross = cross or not host or urlparse(origin).netloc.casefold() != host.casefold()
     return cross
+
+
+def validate_ws_origin(ws: WebSocket, origins: list[str], cors_regex: str | None) -> bool:
+    """Validate the Origin header of a WebSocket handshake; the HTTP cross-origin middleware does not run for WebSocket scopes."""
+    origin = ws.headers.get('origin')
+    if not origin:
+        return True # non-browser client; no cross-site context
+    return origin_allowed(origin, ws.headers.get('host') or ws.url.netloc, origins, cors_regex)
 
 
 def setup_middleware(app: FastAPI, cmd_opts):

@@ -37,7 +37,7 @@ def validate_sampler_name(name):
     raise HTTPException(status_code=404, detail="Sampler not found")
 
 
-def decode_base64_to_image(encoding, quiet=False, keep_alpha=False, preserve_mode=False, convert=True):
+def decode_base64_to_image(encoding, quiet=False, keep_alpha=False, preserve_mode=False, convert=True, *, preserve_transparency=False):
     if encoding is None:
         return None
     if isinstance(encoding, str) and encoding.startswith("upload:"):
@@ -72,7 +72,9 @@ def decode_base64_to_image(encoding, quiet=False, keep_alpha=False, preserve_mod
             if preserve_mode:
                 image.load()
                 return image.copy()
-            return image.convert('RGBA') if keep_alpha else image.convert('RGB')
+            if keep_alpha or (preserve_transparency and image.has_transparency_data):
+                return image.convert('RGBA')
+            return image.convert('RGB')
         except (UnidentifiedImageError, Image.DecompressionBombError):
             status_code = 400 # clear input rejection: unidentifiable image or active pixel limit; keep ambiguous Pillow/decoder errors at 500
             raise
@@ -133,11 +135,19 @@ def encode_file_to_base64(fn: str, max_bytes: int = MAX_B64_BYTES) -> str | None
         return None
 
 
-def upscaler_to_index(name: str):
+def upscaler_to_index(name: str, names=None):
+    if names is None:
+        names = [x.name for x in shared.sd_upscalers]
     try:
-        return [x.name.lower() for x in shared.sd_upscalers].index(name.lower())
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Invalid upscaler, needs to be one of these: {' , '.join([x.name for x in shared.sd_upscalers])}") from e
+        return [x.lower() for x in names].index(name.lower())
+    except (AttributeError, ValueError) as e:
+        raise HTTPException(status_code=400, detail=f"Invalid upscaler, needs to be one of these: {' , '.join(names)}") from e
+
+
+def validate_upscaler_name(name, names):
+    if name in (None, '', 'None') or name in names:
+        return name
+    return names[upscaler_to_index(name, names)]
 
 
 def sanitize_filename(filename):
@@ -193,9 +203,11 @@ def validate_path(fn: str, allowed_dirs: list[str] | None = None, allowed_folder
     decoded = unquote(fn).replace('%3A', ':')
     sanitized = sanitize_filename(decoded)
     resolved = Path(sanitized).resolve()
-    if not any(folder in resolved.parents for folder in allowed):
+    logical = Path(os.path.abspath(sanitized)) # lexically normalized form that preserves symlinks
+    # a path may reach an allowed folder through a symlink, or be the allowed folder itself; accept either form
+    if not any(folder == path or folder in path.parents for path in (logical, resolved) for folder in allowed):
         if debug:
-            log.error(f'API validate allowed: fn="{fn}" sanitized="{sanitized}" resolved="{resolved}" parents={resolved.parents} allowed={allowed}')
+            log.error(f'API validate allowed: fn="{fn}" sanitized="{sanitized}" logical="{logical}" resolved="{resolved}" allowed={allowed}')
         raise HTTPException(status_code=403, detail=f"file not allowed: {resolved}")
     if resolved.is_dir():
         if allowed_folder:

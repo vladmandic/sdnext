@@ -59,6 +59,20 @@ def test_choice_list_resolves():
     assert out in ('woman with red dress <lora:x:1.0>', 'woman with blue dress <lora:x:1.0>'), out
 
 
+def test_choice_keeps_text_after_colon():
+    options = ('poster, title: summer sale', 'poster, title: winter sale')
+    seen = {styles.apply_curly_braces_to_prompt('poster, {title: summer sale|title: winter sale}', seed=seed) for seed in range(1, 21)}
+    assert seen == set(options), seen
+    out = styles.apply_curly_braces_to_prompt('{subject: a woman, background: a beach}', seed=1)
+    assert out == 'subject: a woman, background: a beach', out
+
+
+def test_choice_weight_is_not_part_of_the_text():
+    for prompt in ('woman with {blonde:0.6|red:0} hair', 'woman with {blonde:8:|red:0} hair', 'woman with {blonde: 2 |red:0:} hair'):
+        out = styles.apply_curly_braces_to_prompt(prompt, seed=1)
+        assert out == 'woman with blonde hair', (prompt, out)
+
+
 def test_text_before_json_is_not_a_caption():
     out = styles.apply_curly_braces_to_prompt('photo of {"a":1} <lora:x:1.0>', seed=1)
     assert '{' not in out and '}' not in out, out
@@ -147,6 +161,8 @@ def run_tests():
         test_json_caption_with_network_tag_untouched,
         test_json_caption_with_comma_and_two_tags_untouched,
         test_choice_list_resolves,
+        test_choice_keeps_text_after_colon,
+        test_choice_weight_is_not_part_of_the_text,
         test_text_before_json_is_not_a_caption,
         test_native_literal_parentheses_keep_comma,
         test_native_literal_parentheses_keep_space,
