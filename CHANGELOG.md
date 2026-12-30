@@ -29,6 +29,10 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - request and response schema validation improvements
   - default params handling improvements
   - response error codes handling improvements
+- [SD.Next Launcher](https://github.com/vladmandic/sdnext-launcher)
+  - update [release](https://github.com/vladmandic/sdnext-launcher/releases)
+  - support for Vulkan
+  - update packages to latest versions
 - **Other**
   - rename NudeNet to Nude Detect
   - add `[unet]` as filename template token
