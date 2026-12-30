@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import runpy
@@ -18,7 +19,8 @@ PLATFORM_URL = f'{API_URL}/sdapi/v1/platform'
 class TestCLIInfo(unittest.TestCase):
     def test_info_requests_platform_and_prints_returned_fields(self):
         fields = {'arch': 'aarch64', 'torch': '2.14.1+cpu'}
-        response = SimpleNamespace(status_code=200, reason='OK', url=PLATFORM_URL, json=lambda: fields)
+        body = json.dumps(fields).encode()
+        response = SimpleNamespace(status_code=200, reason='OK', url=PLATFORM_URL, content=body, json=lambda: json.loads(body))
         with (
             patch.object(sys, 'argv', [str(CLI_PATH), 'info']),
             patch.object(sys, 'path', [str(CLI_PATH.parent), *sys.path]),
