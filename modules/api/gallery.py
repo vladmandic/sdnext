@@ -3,7 +3,7 @@ import os
 import time
 import base64
 from secrets import compare_digest
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
@@ -11,6 +11,7 @@ from starlette.websockets import WebSocket, WebSocketState
 from pydantic import BaseModel, Field # pylint: disable=no-name-in-module
 from PIL import Image
 from modules import shared, images, files_cache, modelstats
+from modules.api.middleware import validate_ws_origin
 from modules.logger import log
 from modules.paths import resolve_output_path
 from modules.video_models.video_codecs import is_video_file
@@ -243,7 +244,9 @@ def register_api(api): # register api
             unique_folders.append(f)
             if (shared.demo is not None) and (path not in shared.demo.allowed_paths):
                 debug(f'Browser folders allow: {path}')
-                shared.demo.allowed_paths.append(path)
+                resolved = resolve_output_path(path)
+                shared.demo.allowed_paths.append(resolved)
+        shared.demo.allowed_paths = sorted(set(shared.demo.allowed_paths)) # remove duplicates
         if os.environ.get('SD_PATH_DEBUG', None):
             log.trace(f'Path allowed: why=gallery allowed={shared.demo.allowed_paths}')
         debug(f'Browser folders: {unique_folders}')
@@ -295,10 +298,17 @@ def register_api(api): # register api
             log.error(f'WS unauthorized: client={ws.client.host}')
             await ws.close(code=1008)
             return
+        cmd_opts = shared.cmd_opts
+        origins = [x.strip() for x in (cmd_opts.cors_origins or '').split(',') if x.strip()]
+        if not validate_ws_origin(ws, origins, cmd_opts.cors_regex):
+            log.error(f'WS cross-origin: client={ws.client.host} origin="{ws.headers.get("origin")}"')
+            await ws.close(code=1008)
+            return
         try:
             await manager.connect(ws)
             folder = await ws.receive_text()
-            folder = unquote(folder).replace('%3A', ':')
+            from modules.api import helpers
+            folder = helpers.validate_path(folder, allowed_folder=True) # containment, same as the http variant
             t0 = time.time()
             numFiles = 0
             files = files_cache.list_files(folder, recursive=True)
@@ -313,6 +323,9 @@ def register_api(api): # register api
             await manager.send(ws, '#END#')
             t1 = time.time()
             log.debug(f'Gallery: type=ws folder="{folder}" files={numFiles} time={t1-t0:.3f}')
+        except HTTPException as e:
+            log.warning(f'WS folder rejected: client={ws.client.host} code={e.status_code} {e.detail}')
+            await ws.close(code=1008)
         except Exception as e:
             debug(f'WS error: {e}')
         manager.disconnect(ws)

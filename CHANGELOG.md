@@ -1,8 +1,8 @@
 # Change Log for SD.Next
 
-## Update for 2026-12-29
+## Update for 2026-12-30
 
-### Highlights for 2026-12-29
+### Highlights for 2026-12-30
 
 Primarily a **Service pack release** with close to 50 fixes  
 And also a few new major updates:
@@ -13,8 +13,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
 
 [Home](https://vladmandic.github.io/sdnext/) | [ChangeLog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) | [Docs](https://vladmandic.github.io/sdnext-docs/) | [Discord](https://discord.com/invite/sd-next-federal-batch-inspectors-1101998836328697867) | [Sponsor](https://github.com/sponsors/vladmandic)  
 
-
-### Details for 2026-12-29
+### Details for 2026-12-30
 
 - Update [SD.Next Home](https://vladmandic.github.io/sdnext/)  
 - **Compute**
@@ -37,8 +36,11 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - a1111: add compatibility shim for `infotext_utils`
   - api: accept json objects in the log endpoint, thanks @Jackmeson1
   - api: correct typecast for int types, thanks @Jackmeson1
+  - api: improve path validation to correctly handle symlinks and allowed folders
   - api: keep the current checkpoint when lookup fails, thanks @Jackmeson1
+  - cli: handle border for image grids, thanks @Honorllq
   - cli: improve bool checks, thanks @monlex13
+  - cli: include the response body in the sdapi info fixture, thanks @Honorllq
   - cli: preserve exif in txt2img output, thanks @Jackmeson1
   - cli: sdapi use correct endpoints, thanks @Jackmeson1
   - cli: stop reporting successful interrupts as errors, thanks @Jackmeson1
@@ -46,6 +48,7 @@ See [changelog](https://github.com/vladmandic/sdnext/blob/dev/CHANGELOG.md) belo
   - dlss: return 422 for invalid operation selections, thanks @Jackmeson1
   - gallery: improved cache invalidation, thanks @Jackmeson1
   - gallery: preserve thumbnail validation status codes, thanks @Jackmeson1
+  - gallery: secure file access over websocket connections
   - generate: keep returning a previous error on valid new requests, thanks @Jackmeson1
   - grid: fallback to system font, thanks @Jackmeson1
   - grid: include every value in a range without a count, thanks @whoashish115

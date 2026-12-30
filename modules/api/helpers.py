@@ -203,9 +203,11 @@ def validate_path(fn: str, allowed_dirs: list[str] | None = None, allowed_folder
     decoded = unquote(fn).replace('%3A', ':')
     sanitized = sanitize_filename(decoded)
     resolved = Path(sanitized).resolve()
-    if not any(folder in resolved.parents for folder in allowed):
+    logical = Path(os.path.abspath(sanitized)) # lexically normalized form that preserves symlinks
+    # a path may reach an allowed folder through a symlink, or be the allowed folder itself; accept either form
+    if not any(folder == path or folder in path.parents for path in (logical, resolved) for folder in allowed):
         if debug:
-            log.error(f'API validate allowed: fn="{fn}" sanitized="{sanitized}" resolved="{resolved}" parents={resolved.parents} allowed={allowed}')
+            log.error(f'API validate allowed: fn="{fn}" sanitized="{sanitized}" logical="{logical}" resolved="{resolved}" allowed={allowed}')
         raise HTTPException(status_code=403, detail=f"file not allowed: {resolved}")
     if resolved.is_dir():
         if allowed_folder:
