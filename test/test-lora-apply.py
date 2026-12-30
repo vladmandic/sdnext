@@ -47,7 +47,7 @@ modules.cmd_args.parsed, _ = modules.cmd_args.parser.parse_known_args([])
 from modules.errors import log  # pylint: disable=wrong-import-position
 from modules import devices  # pylint: disable=wrong-import-position
 from modules.lora import lora_common as l  # pylint: disable=wrong-import-position
-from modules.lora.lora_apply import network_apply_direct, network_apply_weights, network_backup_weights, pristine_weight  # pylint: disable=wrong-import-position
+from modules.lora.lora_apply import assign_weight, network_apply_direct, network_apply_weights, network_backup_weights, pristine_weight  # pylint: disable=wrong-import-position
 
 devices.device = torch.device('cpu')  # apply moves operands to devices.device; keep the suite off the gpu
 
@@ -268,6 +268,18 @@ def test_backup_pristine_weight_is_the_stored_copy():
     return True
 
 
+def test_assign_weight_supports_inference_tensors():
+    """Parameters created under inference mode reject versioned in-place writes outside it."""
+    with torch.inference_mode():
+        module, w0, _b0 = make_linear(32, 8)
+    parameter = module.weight
+    assert parameter.is_inference(), 'test setup did not create an inference tensor'
+    assign_weight(module, torch.full_like(w0, 0.5), device=CPU)
+    assert module.weight is parameter, 'assign_weight replaced the parameter instead of writing in place'
+    assert_close(module.weight.detach(), torch.full_like(w0, 0.5), 'weight')
+    return True
+
+
 def inpaint_conv_in():
     """A 9-input conv_in as inpaint UNets carry it, with a copy of its weight."""
     torch.manual_seed(0)
@@ -307,6 +319,7 @@ def run_tests():
         test_fuse_mismatched_weight_delta_is_refused,
         test_fuse_bias_delta_without_a_bias_is_refused,
         test_fuse_inpaint_conv_in_takes_the_delta_as_given,
+        test_assign_weight_supports_inference_tensors,
     ]:
         run_test(CAT_FUSE, fn)
 
