@@ -170,7 +170,8 @@ def assign_weight(self: torch.nn.Module, new_weight: torch.Tensor, device: torch
     from modules.sd_offload_balanced_pin import invalidate_cpu_master
     invalidate_cpu_master(self)
     if isinstance(target, torch.nn.Parameter) and target.shape == new_weight.shape and target.dtype == new_weight.dtype and target.device == new_weight.device:
-        target.data.copy_(new_weight)
+        with devices.write_tensor(target) as writable:
+            writable.copy_(new_weight)
     elif bias:
         self.bias = torch.nn.Parameter(new_weight, requires_grad=False)
     else:
