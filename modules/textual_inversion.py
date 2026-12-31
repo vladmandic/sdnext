@@ -144,12 +144,15 @@ def insert_vectors(embedding, tokenizers, text_encoders, hiddensizes):
                 continue
             idx = hiddensizes.index(size)
             unk_token_id = tokenizers[idx].convert_tokens_to_ids(tokenizers[idx].unk_token)
-            if text_encoders[idx].get_input_embeddings().weight.data.shape[0] != len(tokenizers[idx]):
+            embedding_layer = text_encoders[idx].get_input_embeddings()
+            if embedding_layer.weight.shape[0] != len(tokenizers[idx]):
                 text_encoders[idx].resize_token_embeddings(len(tokenizers[idx]))
+                embedding_layer = text_encoders[idx].get_input_embeddings()
             for token, v in zip(embedding.tokens, vector.unbind(), strict=False):
                 token_id = tokenizers[idx].convert_tokens_to_ids(token)
                 if token_id > unk_token_id:
-                    text_encoders[idx].get_input_embeddings().weight.data[token_id] = v
+                    with devices.write_tensor(embedding_layer.weight) as weight:
+                        weight[token_id] = v
 
 
 class Embedding:

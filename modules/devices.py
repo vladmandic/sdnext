@@ -814,6 +814,17 @@ def llm_context():
         yield
 
 
+@contextlib.contextmanager
+def write_tensor(tensor: torch.Tensor):
+    """Yield a tensor for in-place mutation, preserving parameter version tracking and supporting inference tensors."""
+    if tensor.is_inference():
+        with torch.inference_mode():
+            yield tensor
+    else:
+        with torch.no_grad():
+            yield tensor
+
+
 def torch_reset() -> None:
     """
     Resets PyTorch execution graph, flushes VRAM caches, and syncs streams.
