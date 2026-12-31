@@ -98,7 +98,7 @@ async def main():
             elif os.path.isdir(arg):
                 for root, _dirs, files in os.walk(arg):
                     for f in files:
-                        _caption, _keywords, _style = await caption(os.path.join(root, f))
+                        await caption(os.path.join(root, f))
             else:
                 log.error({ 'caption unknown file type': arg })
         else:
