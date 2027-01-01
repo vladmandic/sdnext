@@ -47,7 +47,7 @@ class TestAPIUploadPut(unittest.IsolatedAsyncioTestCase):
 
 class TestCheckFile(unittest.TestCase):
     def test_rejects_executable_folders(self):
-        protected_folders = ('extensions', 'extensions-builtin', 'scripts', 'modules', 'pipelines')
+        protected_folders = ('venv', 'extensions', 'extensions-builtin', 'scripts', 'modules', 'pipelines')
         with tempfile.TemporaryDirectory() as root:
             with patch.object(upload.paths, 'script_path', root), patch.object(upload.paths, 'data_path', root):
                 with patch.object(upload.os.path, 'isdir', return_value=True):
@@ -64,10 +64,28 @@ class TestCheckFile(unittest.TestCase):
                     with self.assertRaises(HTTPException):
                         upload.check_file('upload.bin', 'Scripts', '')
 
+    def test_rejects_python_environment_prefix(self):
+        with tempfile.TemporaryDirectory() as root:
+            env = Path(root) / 'myenv'
+            (env / 'lib').mkdir(parents=True)
+            with patch.object(upload.paths, 'script_path', root), patch.object(upload.paths, 'data_path', root), patch.object(upload.sys, 'prefix', str(env)):
+                with patch.object(upload.os.path, 'isdir', return_value=True):
+                    with self.assertRaises(HTTPException) as exc:
+                        upload.check_file('upload.bin', 'myenv/lib', '')
+                    self.assertEqual(exc.exception.status_code, 400)
+                    self.assertEqual(exc.exception.detail, 'Uploads to executable folders are not allowed')
+
     def test_allows_other_folders(self):
         with tempfile.TemporaryDirectory() as root:
             target = str(Path(root) / 'uploads' / 'upload.bin')
             with patch.object(upload.paths, 'script_path', root), patch.object(upload.paths, 'data_path', root):
+                with patch.object(upload.os.path, 'isdir', return_value=True), patch('modules.api.helpers.validate_path', return_value=target):
+                    self.assertEqual(upload.check_file('upload.bin', 'uploads', ''), target)
+
+    def test_allows_other_folders_when_prefix_is_data_root(self):
+        with tempfile.TemporaryDirectory() as root:
+            target = str(Path(root) / 'uploads' / 'upload.bin')
+            with patch.object(upload.paths, 'script_path', root), patch.object(upload.paths, 'data_path', root), patch.object(upload.sys, 'prefix', root):
                 with patch.object(upload.os.path, 'isdir', return_value=True), patch('modules.api.helpers.validate_path', return_value=target):
                     self.assertEqual(upload.check_file('upload.bin', 'uploads', ''), target)
 

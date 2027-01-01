@@ -91,6 +91,15 @@ class TestAPIUploadPath(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 400, response.text)
         self.assertEqual(response.json()['detail'], 'Uploads to executable folders are not allowed')
 
+    async def test_rejects_venv_folder(self):
+        folder = self.data_dir / 'venv'
+        folder.mkdir()
+        (self.working_dir / folder.name).mkdir()
+        response = await self.put_file(folder.name)
+        self.assertEqual(response.status_code, 400, response.text)
+        self.assertEqual(response.json()['detail'], 'Uploads to executable folders are not allowed')
+        self.assertFalse((folder / self.filename).exists())
+
 
 if __name__ == '__main__':
     unittest.main()

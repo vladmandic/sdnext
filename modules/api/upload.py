@@ -1,5 +1,6 @@
 import asyncio
 import os
+import sys
 import tempfile
 from pathlib import Path
 from pydantic import BaseModel
@@ -56,13 +57,17 @@ def check_file(filename, path, overwrite):
     else:
         fn = os.path.join(paths.data_path, fn)
     target = Path(fn).resolve()
-    protected_folders = {'extensions', 'extensions-builtin', 'scripts', 'modules', 'pipelines'}
-    protected_paths = (
+    protected_folders = {'venv', 'extensions', 'extensions-builtin', 'scripts', 'modules', 'pipelines'}
+    protected_paths = [
         (Path(root) / folder).resolve()
         for root in (paths.script_path, paths.data_path)
         for folder in protected_folders
-    )
-    protected_paths = (*protected_paths, Path(paths.extensions_dir).resolve())
+    ]
+    protected_paths.append(Path(paths.extensions_dir).resolve())
+    # protect the active python environment: .pth files in site-packages are imported at startup
+    env_prefix = Path(sys.prefix).resolve()
+    if len(env_prefix.parts) > 1 and env_prefix != Path(paths.data_path).resolve():
+        protected_paths.append(env_prefix)
     if any(is_within_path(target, folder) for folder in protected_paths):
         raise HTTPException(status_code=400, detail="Uploads to executable folders are not allowed")
     from modules.api import helpers

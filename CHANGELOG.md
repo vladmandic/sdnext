@@ -1,5 +1,11 @@
 # Change Log for SD.Next
 
+## Update for 2027-01-01
+
+- **Fixes**
+  - cli `image-search`, thanks @Honorllq
+  - `GHSA-ff7f-97wp-w6c5` upload endpoint reject `venv` folder, thanks @SSJCorpSec for reporting
+
 ## Update for 2026-12-30
 
 ### Highlights for 2026-12-30
