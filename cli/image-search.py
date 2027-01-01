@@ -31,7 +31,7 @@ class ImageDB:
         self.cache_dir = cache_dir
         self.processor: transformers.AutoImageProcessor = None
         self.model: transformers.AutoModel = None
-        self.tokenizer = transformers.AutoTokenizer = None
+        self.tokenizer: transformers.AutoTokenizer = None
         self.device: torch.device = device
         self.dtype: torch.dtype = dtype
         self.dimension = 768 if 'clip' in model else 384
@@ -106,6 +106,7 @@ class ImageDB:
                 else:
                     processed = self.processor(images=query, return_tensors="pt").to(device=self.device, dtype=self.dtype)
                     results = self.model.get_image_features(**processed)
+                results = getattr(results, 'pooler_output', results)
             elif 'dino' in self.repo:
                 processed = self.processor(images=query, return_tensors="pt").to(device=self.device, dtype=self.dtype)
                 results = self.model(**processed)
@@ -134,7 +135,7 @@ class ImageDB:
             return
         self.log(f'db: search k={k} d={d}')
         if embed is not None:
-            distances, indexes = self.index.search(embed, k)
+            distances, indexes = self.index.search(embed, min(k, self.index.ntotal))
             records = self.df.iloc[indexes[0]]
             for record, distance in zip(records.iterrows(), distances[0]):
                 if d <= 0 or distance <= d:
@@ -144,7 +145,7 @@ class ImageDB:
             for record in records.iterrows():
                 yield dct(record, mode='filename')
         if metadata is not None:
-            records = self.df[self.df['metadata'].str.contains(filename, na=False, case=False)]
+            records = self.df[self.df['metadata'].str.contains(metadata, na=False, case=False)]
             for record in records.iterrows():
                 yield dct(record, mode='metadata')
 
